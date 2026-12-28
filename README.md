@@ -2,12 +2,16 @@
 
 ## About
 
-This project downloads the latest GHCN V4 QCU (quality controlled unadjusted, or raw) monthly station data and generates an annual, global, land-only mean temperature anomaly series using gridded anomalies. It also downloads the adjusted global land temperature anomaly series from NASA GISS and from the Climatic Research Unit at the University of East Anglia, so the raw series can be compared with them.
+simpleTemp asks one question: what does global land warming look like if you average the thermometer readings with no adjustments at all?
+
+It downloads the latest GHCN-Monthly v4 station data from NOAA and builds a land temperature series from the unadjusted readings. It then runs NOAA's adjusted readings for the same stations through exactly the same steps, so the gap between the two lines is the adjustments and nothing else. The published land records from NASA GISS and the Climatic Research Unit are shown alongside for reference.
+
+The site is at https://simpletemp.alanjones.dev. Every view (region, years, baseline, map settings) is kept in the address, so a copied link reopens the same view.
 
 There are two parts:
 
-- **The pipeline** (`main.py` and `scripts/`), written in Python with pandas. It downloads the source files, builds the three annual series and writes them to `public/data/temperature.json`. The intermediate series are also saved as CSV files in `data/clean/` for further analysis.
-- **The website** (`public/`), a static page with no server behind it. It reads that one JSON file, puts the three series on a common baseline, and draws them along with the difference between the raw series and each adjusted record.
+- **The pipeline** (`main.py` and `scripts/`), written in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region) and `public/data/grid.json` (annual values per grid box, for the map). The monthly series are also saved as CSV files in `data/clean/` for further analysis.
+- **The website** (`public/`), a static page with no server behind it. It reads those files, puts every series on a common baseline, and draws them.
 
 ## Setup
 
@@ -43,13 +47,27 @@ pip3 install -r requirements.txt
 python3 main.py
 ```
 
-This downloads about 50 MB of source data into `data/raw/` and takes a minute or two. To rebuild from files you have already downloaded:
+This downloads about 100 MB of source data into `data/raw/` and takes a minute or two, nearly all of it downloading. To rebuild from files you have already downloaded:
 
 ```bash
 python3 main.py --skip-download
 ```
 
-The run stops without touching the published file if a download fails or a series looks wrong (gaps, a stale source, or an end year earlier than the one already published). A year is only included once it is over and has all twelve months of data, so the previous year appears from February.
+The run stops without touching the published files if a download fails or a series looks wrong (gaps, a stale source, implausible values, or an end year earlier than the one already published).
+
+The newest month is published once its land coverage reaches 80% of the average of the twelve months before it, because stations report late. A calendar year is only shown as an annual value once it is over and has all twelve months, from February onwards.
+
+## To run the tests
+
+The tests run the method on small made-up inputs where the right answer is known: station offsets cancel, a crowded grid box counts once, a known trend is recovered exactly, readings that failed quality control are dropped, and so on.
+
+```bash
+python3 -m unittest discover tests
+```
+
+```bash
+node --test tests/stats.test.mjs
+```
 
 ## To view the site locally
 
@@ -79,18 +97,32 @@ npx wrangler deploy
 
 ## Keeping the data current
 
-`.github/workflows/update-data.yml` runs the pipeline on the 20th of each month and commits the refreshed `public/data/temperature.json` to `main`, which triggers a redeploy. It can also be run on demand from the repository's **Actions** tab. GitHub pauses scheduled workflows in repositories with no activity for 60 days; the monthly data commit counts as activity.
+`.github/workflows/update-data.yml` runs the tests and then the pipeline on the 20th of each month and commits the refreshed files in `public/data/` to `main`, which triggers a redeploy. It can also be run on demand from the repository's **Actions** tab. GitHub pauses scheduled workflows in repositories with no activity for 60 days; the monthly data commit counts as activity.
 
-## GHCN Analysis Overview
+The link-preview picture (`public/share.png`) and the map's land outline (`public/data/land.json`, from Natural Earth, public domain) are not rebuilt each month. `scripts/make_share_image.js` and `scripts/build_land_outline.py` recreate them if the look of the site changes.
 
-This dataset is a global land average. The method I used is extremely simple (so I've called the dataset simpleTemp), and applies no adjustments or corrections to the raw data whatsoever. The basic outline is as follows:
+## How the series is built
 
-- The stations are averaged into 5x5 grids. This is because some areas of the globe have a higher station density than others, so those areas will be unequally weighted if the stations are simply averaged individually.
-- The grid boxes are spatially weighted, since boxes nearer the poles are smaller than boxes nearer the equator, and some boxes are partially covered by ocean (this is only meant to be land temperature).
-- The series represents the average of the monthly anomalies. This is because stations can be moved over time, or come on and offline, so the anomalies prevents spurious trends from being introduced into the data.
+The method is deliberately simple, which is where the name comes from. Each step is one function, and the page describes the same four steps in the same order.
 
-Importantly, I have omitted any additional processing steps (adjustments), including:
+1. **Read the stations** (`scripts/ghcn_grid.py`, `read_release`). Every monthly mean temperature in the unadjusted file (QCU) is used as reported. The only readings left out are the ones NOAA's own quality control has flagged as failing a check. The unadjusted file keeps those readings and marks them with a flag; about 2% of values carry one.
+2. **Turn readings into anomalies** (`station_anomalies`). Each reading becomes its difference from that station's own 1961-1990 average for the same calendar month. A station needs at least 15 of those 30 years, month by month, to be used. Stations move, open and close over time, and anomalies keep that from introducing false trends.
+3. **Average stations into grid boxes** (`grid_release`). Stations are averaged into 5x5 degree boxes, because some areas have far more stations than others and would otherwise dominate.
+4. **Average the boxes** (`scripts/regions.py`, `regional_mean`). Boxes are weighted by their area (boxes shrink towards the poles) and by how much of each is land. For the global series the two hemispheres are averaged separately and combined by land area, so that the better-covered Northern Hemisphere does not stand in for the gaps in the Southern.
 
-- There is no correction made for time of observation bias. This produces a very small bias for the whole globe, but is significant for regional changes, particularly in the contiguous US, where the station network is particularly dense and transient.
-- There is no homogenization applied. This means that urbanization bias and station moves are not accounted for. This, again, only produces a slight bias for the global mean trend, but can be significant at the regional level.
-- There is no spatial interpolation for grid boxes that have no stations - these cells are simply absent from the dataset. As a result, the polar regions are under-sampled, and because the Arctic is one of the fastest warming regions on Earth, this produces a negative bias in the global trend. This approach is similar to that used by HadCRUT in versions below 5, and consequently my analysis is most similar to HadCRUT.
+The adjusted series goes through the same four steps, starting from NOAA's adjusted file (QCF) instead.
+
+Regional series use the same steps over fewer boxes. The contiguous US series uses only stations in the lower 48 states.
+
+### What it leaves out
+
+- There is no correction for time of observation bias. This is small for the globe but large for the contiguous US, where it accounts for most of the gap between the raw and adjusted lines.
+- There is no homogenization, so station moves, instrument changes and urban growth are left in. This, again, is a slight effect on the global trend and can be significant regionally.
+- There is no interpolation into grid boxes without stations: those boxes are simply absent. The polar regions are under-sampled, and because the Arctic is one of the fastest warming regions on Earth, this biases the global trend low. This is the approach HadCRUT took before version 5, so the result is closest to CRUTEM.
+
+### Uncertainty
+
+Two kinds are shown.
+
+- **Trend intervals.** Each trend comes with a two-sigma interval from the least-squares fit, widened for the fact that one year resembles the next (an AR(1) correction using the lag-one autocorrelation of the residuals).
+- **Coverage uncertainty** (`scripts/regions.py`, `coverage_uncertainty`). For each year, that year's pattern of occupied boxes is laid over every year of 1961-1990, the best-observed period, and the average of what is left is compared with the average of the whole field. The root mean square of those differences is the one-sigma error for a year with that coverage. It is a lower bound: the 1961-1990 fields have gaps of their own, and measurement error is not included.

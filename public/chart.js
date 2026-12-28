@@ -1,10 +1,17 @@
-// A small SVG line-chart renderer shared by both figures and by the PNG export.
+// A small SVG line-chart renderer shared by the figures and by the PNG export.
 //
 // A "model" describes one chart:
-//   years   contiguous list of years on the x axis
+//   xs      evenly spaced x positions, in years (a month sits at year + a fraction)
+//   labels  what the readout calls each point: "1998" or "Mar 1998"
+//   domain  [first, last] extent of the x axis, in years
 //   layers  lines to draw: { id, color, kind: 'annual' | 'smooth' | 'trend', values, faded }
+//   bands   shaded ranges behind the lines: { color, low, high }
 //   rows    what the hover readout lists: { id, name, color, values }
 //   symmetric / minHalfRange   centre the y axis on zero (used by the difference chart)
+//   zeroBased   start the y axis at zero (counts and percentages)
+//   format      turns a value into readout text; defaults to signed degrees
+//   tickFormat  turns an axis tick into text; defaults to plain numbers
+//   pointNoun   "year" or "month", for the keyboard instructions
 
 import { isNumber, niceTicks } from './stats.js';
 
@@ -39,12 +46,22 @@ export function readTheme() {
     grid: role('--grid'),
     axis: role('--axis'),
     series: {
-      ghcn: role('--series-ghcn'),
+      raw: role('--series-raw'),
+      adjusted: role('--series-adjusted'),
       giss: role('--series-giss'),
       crutem: role('--series-crutem'),
     },
+    map: {
+      land: role('--map-land'),
+      coast: role('--map-coast'),
+      middle: role('--map-middle'),
+      cool: [1, 2, 3, 4, 5].map((step) => role(`--map-cool-${step}`)),
+      warm: [1, 2, 3, 4, 5].map((step) => role(`--map-warm-${step}`)),
+    },
   };
 }
+
+const degrees = (value) => `${formatNumber(value, 2, { sign: true })} °C`;
 
 function yearTicks(firstYear, lastYear, plotWidth) {
   const maxLabels = Math.max(2, Math.floor(plotWidth / 58));
@@ -57,8 +74,10 @@ function yearTicks(firstYear, lastYear, plotWidth) {
 function valueDomain(model) {
   let low = Infinity;
   let high = -Infinity;
-  for (const layer of model.layers) {
-    for (const value of layer.values) {
+  const lists = model.layers.map((layer) => layer.values);
+  for (const band of model.bands || []) lists.push(band.low, band.high);
+  for (const values of lists) {
+    for (const value of values) {
       if (!isNumber(value)) continue;
       if (value < low) low = value;
       if (value > high) high = value;
@@ -68,6 +87,7 @@ function valueDomain(model) {
     low = -1;
     high = 1;
   }
+  if (model.zeroBased) return niceTicks(0, Math.max(high, 1) * 1.04, 5);
   if (model.symmetric) {
     const half = Math.max(Math.abs(low), Math.abs(high), model.minHalfRange || 0);
     low = -half;
@@ -77,7 +97,7 @@ function valueDomain(model) {
   return niceTicks(low - padding, high + padding, 6);
 }
 
-function linePath(years, values, x, y) {
+function linePath(xs, values, x, y) {
   let path = '';
   let penDown = false;
   values.forEach((value, i) => {
@@ -85,9 +105,29 @@ function linePath(years, values, x, y) {
       penDown = false;
       return;
     }
-    path += `${penDown ? 'L' : 'M'}${x(years[i]).toFixed(1)},${y(value).toFixed(1)}`;
+    path += `${penDown ? 'L' : 'M'}${x(xs[i]).toFixed(1)},${y(value).toFixed(1)}`;
     penDown = true;
   });
+  return path;
+}
+
+/** Closed outline of the area between two series, one piece per unbroken run. */
+function bandPath(xs, low, high, x, y) {
+  let path = '';
+  let run = [];
+  const close = () => {
+    if (run.length > 1) {
+      const top = run.map((i) => `${x(xs[i]).toFixed(1)},${y(high[i]).toFixed(1)}`);
+      const bottom = run.reverse().map((i) => `${x(xs[i]).toFixed(1)},${y(low[i]).toFixed(1)}`);
+      path += `M${top.join('L')}L${bottom.join('L')}Z`;
+    }
+    run = [];
+  };
+  xs.forEach((_, i) => {
+    if (isNumber(low[i]) && isNumber(high[i])) run.push(i);
+    else close();
+  });
+  close();
   return path;
 }
 
@@ -103,13 +143,13 @@ export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
     top: margin.top,
     bottom: height - margin.bottom,
   };
-  const firstYear = model.years[0];
-  const lastYear = model.years[model.years.length - 1];
+  const [firstYear, lastYear] = model.domain;
   const { ticks, decimals } = valueDomain(model);
   const yLow = ticks[0];
   const yHigh = ticks[ticks.length - 1];
+  const tickText = model.tickFormat || ((tick) => formatNumber(tick, decimals));
 
-  const x = (year) => plot.left + ((year - firstYear) / Math.max(1, lastYear - firstYear)) * (plot.right - plot.left);
+  const x = (year) => plot.left + ((year - firstYear) / Math.max(1e-9, lastYear - firstYear)) * (plot.right - plot.left);
   const y = (value) => plot.bottom - ((value - yLow) / (yHigh - yLow)) * (plot.bottom - plot.top);
 
   const text = { 'font-family': FONT, 'font-size': 12 * scale, fill: theme.secondary };
@@ -122,16 +162,22 @@ export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
       stroke: isZero ? theme.axis : theme.grid, 'stroke-width': 1,
     }, parent);
     const label = svgElement('text', { ...text, x: plot.left - 8 * scale, y: y(tick), 'text-anchor': 'end', 'dominant-baseline': 'central' }, parent);
-    label.textContent = formatNumber(tick, decimals);
+    label.textContent = tickText(tick);
   }
 
   // Year labels along the bottom edge.
   svgElement('line', { x1: plot.left, x2: plot.right, y1: plot.bottom, y2: plot.bottom, stroke: theme.axis, 'stroke-width': 1 }, parent);
-  for (const year of yearTicks(firstYear, lastYear, (plot.right - plot.left) / scale)) {
+  for (const year of yearTicks(Math.ceil(firstYear), Math.floor(lastYear), (plot.right - plot.left) / scale)) {
     svgElement('line', { x1: x(year), x2: x(year), y1: plot.bottom, y2: plot.bottom + 4 * scale, stroke: theme.axis, 'stroke-width': 1 }, parent);
     const anchor = x(year) > plot.right - 16 ? 'end' : x(year) < plot.left + 16 ? 'start' : 'middle';
     const label = svgElement('text', { ...text, x: x(year), y: plot.bottom + 17 * scale, 'text-anchor': anchor }, parent);
     label.textContent = String(year);
+  }
+
+  // An uncertainty band is a wash of its line's colour, behind everything else.
+  for (const band of model.bands || []) {
+    const d = bandPath(model.xs, band.low, band.high, x, y);
+    if (d) svgElement('path', { d, fill: band.color, 'fill-opacity': 0.18, stroke: 'none' }, parent);
   }
 
   // Lines, back to front: faded annual values, then trends, then the lines carrying the story.
@@ -141,7 +187,7 @@ export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
   );
   for (const layer of layers) {
     const attributes = {
-      d: linePath(model.years, layer.values, x, y),
+      d: linePath(model.xs, layer.values, x, y),
       fill: 'none',
       stroke: layer.color,
       'stroke-width': 2 * scale,
@@ -199,10 +245,11 @@ export function createChart(container, { label }) {
     size = measure();
     svg.replaceChildren();
     svg.setAttribute('viewBox', `0 0 ${size.width} ${size.height}`);
-    svg.setAttribute('aria-label', `${label} Use the left and right arrow keys to read values year by year.`);
+    const noun = model.pointNoun || 'year';
+    svg.setAttribute('aria-label', `${model.label || label} Use the left and right arrow keys to read values ${noun} by ${noun}.`);
     scales = drawChart(svg, model, size, theme);
     hoverLayer = svgElement('g', { 'pointer-events': 'none' }, svg);
-    if (activeIndex !== null && activeIndex < model.years.length) showYear(activeIndex, false);
+    if (activeIndex !== null && activeIndex < model.xs.length) showYear(activeIndex, false);
     else hideReadout();
   }
 
@@ -214,8 +261,9 @@ export function createChart(container, { label }) {
 
   function showYear(index, announce) {
     activeIndex = index;
-    const year = model.years[index];
-    const xPosition = scales.x(year);
+    const year = model.labels[index];
+    const xPosition = scales.x(model.xs[index]);
+    const format = model.format || degrees;
     hoverLayer.replaceChildren();
     svgElement('line', {
       x1: xPosition, x2: xPosition, y1: scales.plot.top, y2: scales.plot.bottom,
@@ -243,7 +291,7 @@ export function createChart(container, { label }) {
       key.style.setProperty('--key', row.color);
       const number = document.createElement('span');
       number.className = 'tooltip-value';
-      number.textContent = isNumber(value) ? `${formatNumber(value, 2, { sign: true })} °C` : 'no data';
+      number.textContent = isNumber(value) ? format(value) : 'no data';
       const name = document.createElement('span');
       name.className = 'tooltip-name';
       name.textContent = row.name;
@@ -276,9 +324,11 @@ export function createChart(container, { label }) {
     const bounds = svg.getBoundingClientRect();
     const xInChart = ((event.clientX - bounds.left) / bounds.width) * size.width;
     const { plot } = scales;
-    const fraction = (xInChart - plot.left) / (plot.right - plot.left);
-    const index = Math.round(fraction * (model.years.length - 1));
-    return Math.min(model.years.length - 1, Math.max(0, index));
+    const [first, last] = model.domain;
+    const xValue = first + ((xInChart - plot.left) / (plot.right - plot.left)) * (last - first);
+    const step = model.xs.length > 1 ? model.xs[1] - model.xs[0] : 1;
+    const index = Math.round((xValue - model.xs[0]) / step);
+    return Math.min(model.xs.length - 1, Math.max(0, index));
   }
 
   svg.addEventListener('pointermove', (event) => {
@@ -293,7 +343,7 @@ export function createChart(container, { label }) {
   svg.addEventListener('blur', hideReadout);
   svg.addEventListener('keydown', (event) => {
     if (!model || !model.rows.length) return;
-    const last = model.years.length - 1;
+    const last = model.xs.length - 1;
     let next = null;
     if (event.key === 'ArrowRight') next = activeIndex === null ? last : Math.min(last, activeIndex + 1);
     else if (event.key === 'ArrowLeft') next = activeIndex === null ? last : Math.max(0, activeIndex - 1);

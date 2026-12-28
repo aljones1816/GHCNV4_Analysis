@@ -1,7 +1,7 @@
 name: Update temperature data
 
-# Rebuilds public/data/temperature.json from the latest source files and
-# commits it. Cloudflare redeploys the site when the commit lands on main.
+# Rebuilds the data files in public/data from the latest source files and
+# commits them. Cloudflare redeploys the site when the commit lands on main.
 on:
   schedule:
     # 06:17 UTC on the 20th of each month, after the sources publish the previous month
@@ -30,7 +30,12 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Download sources and rebuild the data file
+      - name: Check the method on made-up inputs
+        run: |
+          python -m unittest discover tests
+          node --test tests/stats.test.mjs
+
+      - name: Download sources and rebuild the data files
         run: python main.py
 
       - name: Commit the refreshed data
