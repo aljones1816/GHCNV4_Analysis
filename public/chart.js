@@ -6,9 +6,14 @@
 //   domain  [first, last] extent of the x axis, in years
 //   layers  lines to draw: { id, color, kind: 'annual' | 'smooth' | 'trend', values, faded }
 //   bands   shaded ranges behind the lines: { color, low, high }
-//   rows    what the hover readout lists: { id, name, color, values }
+//   rows    what the hover readout lists: { id, name, color, values }; a row can carry
+//           its own `format`, and `mark: false` for a value that has no place on the y axis
 //   symmetric / minHalfRange   centre the y axis on zero (used by the difference chart)
 //   zeroBased   start the y axis at zero (counts and percentages)
+//   range       [low, high] to hold the y axis still while the lines move
+//   spans       shaded stretches of years behind the lines: { from, to, label }
+//   events      a dashed line at one moment: { at, label }
+//   notes       a few words beside a line, in data coordinates: { x, y, text }
 //   format      turns a value into readout text; defaults to signed degrees
 //   tickFormat  turns an axis tick into text; defaults to plain numbers
 //   pointNoun   "year" or "month", for the keyboard instructions
@@ -87,6 +92,7 @@ function valueDomain(model) {
     low = -1;
     high = 1;
   }
+  if (model.range) return niceTicks(model.range[0], model.range[1], 6);
   if (model.zeroBased) return niceTicks(0, Math.max(high, 1) * 1.04, 5);
   if (model.symmetric) {
     const half = Math.max(Math.abs(low), Math.abs(high), model.minHalfRange || 0);
@@ -154,6 +160,20 @@ export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
 
   const text = { 'font-family': FONT, 'font-size': 12 * scale, fill: theme.secondary };
 
+  // Shaded stretches of years go underneath everything, gridlines included.
+  for (const span of model.spans || []) {
+    const left = Math.max(plot.left, x(span.from));
+    const right = Math.min(plot.right, x(span.to));
+    if (right <= left) continue;
+    svgElement('rect', {
+      x: left, y: plot.top, width: right - left, height: plot.bottom - plot.top, fill: theme.ink, 'fill-opacity': 0.07,
+    }, parent);
+    if (span.label) {
+      const label = svgElement('text', { ...text, x: left + 5 * scale, y: plot.top + 14 * scale }, parent);
+      label.textContent = span.label;
+    }
+  }
+
   // Horizontal gridlines and value labels; the zero line reads as the baseline.
   for (const tick of ticks) {
     const isZero = Math.abs(tick) < 1e-9;
@@ -206,14 +226,37 @@ export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
     if (attributes.d) svgElement('path', attributes, parent);
   }
 
+  // A moment something happened: a dashed line the full height of the plot, named at the top.
+  for (const event of model.events || []) {
+    const at = x(event.at);
+    if (at < plot.left || at > plot.right) continue;
+    svgElement('line', {
+      x1: at, x2: at, y1: plot.top, y2: plot.bottom,
+      stroke: theme.secondary, 'stroke-width': scale, 'stroke-dasharray': `${3 * scale} ${3 * scale}`,
+    }, parent);
+    // The name goes to the right of the line where it fits, clear of anything written at the left edge.
+    const onRight = plot.right - at >= event.label.length * 6.5 * scale;
+    const label = svgElement('text', {
+      ...text, x: at + (onRight ? 6 : -6) * scale, y: plot.top + 14 * scale, 'text-anchor': onRight ? 'start' : 'end',
+    }, parent);
+    label.textContent = event.label;
+  }
+
+  for (const note of model.notes || []) {
+    const label = svgElement('text', { ...text, x: x(note.x) + 4 * scale, y: y(note.y) - 7 * scale }, parent);
+    label.textContent = note.text;
+  }
+
   return { x, y, plot };
 }
 
 /**
  * Mount an interactive chart in `container`. Call update(model) whenever the
- * data, the settings or the theme change.
+ * data, the settings or the theme change. `shape` sets the height as a share
+ * of the width, between a least and a most, for charts that sit in a stack.
  */
-export function createChart(container, { label }) {
+export function createChart(container, { label, shape = {} }) {
+  const { ratio = 0.5, least = 250, most = 400 } = shape;
   const svg = svgElement('svg', { tabindex: 0, role: 'group' }, null);
   container.appendChild(svg);
 
@@ -236,7 +279,7 @@ export function createChart(container, { label }) {
 
   function measure() {
     const width = Math.max(280, Math.round(container.clientWidth));
-    const height = Math.round(Math.min(400, Math.max(250, width * 0.5)));
+    const height = Math.round(Math.min(most, Math.max(least, width * ratio)));
     return { width, height };
   }
 
@@ -278,7 +321,7 @@ export function createChart(container, { label }) {
     const spoken = [];
     for (const row of model.rows) {
       const value = row.values[index];
-      if (isNumber(value)) {
+      if (isNumber(value) && row.mark !== false) {
         svgElement('circle', {
           cx: xPosition, cy: scales.y(value), r: 4,
           fill: row.color, stroke: theme.surface, 'stroke-width': 2,
@@ -291,7 +334,7 @@ export function createChart(container, { label }) {
       key.style.setProperty('--key', row.color);
       const number = document.createElement('span');
       number.className = 'tooltip-value';
-      number.textContent = isNumber(value) ? format(value) : 'no data';
+      number.textContent = isNumber(value) ? (row.format || format)(value) : 'no data';
       const name = document.createElement('span');
       name.className = 'tooltip-name';
       name.textContent = row.name;

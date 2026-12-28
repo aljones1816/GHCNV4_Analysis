@@ -97,6 +97,8 @@ const state = {
 };
 
 let data = null;
+let dataFailed = false;
+let explainer = null; // the examples on the "How it works" tab, once it has been opened
 let grid = null;      // the map data of the view on show, once it has loaded
 let land = null;
 const grids = {};     // surface -> its map data, or 'loading' or 'failed'
@@ -1089,12 +1091,62 @@ function setUpTheme() {
     }
     label();
     render();
+    if (explainer) explainer.render();
   });
   media.addEventListener('change', () => {
     label();
     render();
+    if (explainer) explainer.render();
   });
   label();
+}
+
+/* ---------- The two tabs: the data, and how it works ---------- */
+
+// Which tab is on show is held in the address, after the #. "#how-it-works"
+// opens the explanations and "#idea-trend" opens them at one idea; anything
+// else is the data.
+function setUpTabs() {
+  const explain = byId('how-it-works');
+  const links = [...document.querySelectorAll('.views a')];
+  const titles = { data: document.title, explain: 'How it works: anomalies, baselines, grid boxes and adjustments | simpleTemp' };
+  let building = null;
+
+  const show = () => {
+    // getElementById takes any text, so a mistyped address simply finds nothing.
+    const target = byId(window.location.hash.slice(1));
+    const explaining = Boolean(target) && explain.contains(target);
+    explain.hidden = !explaining;
+    byId('the-data').hidden = explaining;
+    document.title = titles[explaining ? 'explain' : 'data'];
+    for (const link of links) {
+      if ((link.dataset.view === 'explain') === explaining) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    if (!explaining) return;
+
+    // The examples are only fetched and drawn when someone opens the tab.
+    building ??= import('./explain.js').then((module) => {
+      explainer = module.createExplainer(explain, { data: () => data, failed: () => dataFailed });
+    });
+    // The examples change the height of the page, so find the place once they are drawn.
+    building.then(() => {
+      if (target === explain) window.scrollTo(0, 0);
+      else target.scrollIntoView();
+    }).catch((error) => console.error(error));
+  };
+
+  // Going back to the data keeps its settings, which are in the address before the #.
+  links.find((link) => link.dataset.view === 'data').addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    if (window.location.hash) window.history.pushState(null, '', `${window.location.pathname}${window.location.search}`);
+    show();
+    window.scrollTo(0, 0);
+  });
+  window.addEventListener('hashchange', show);
+  window.addEventListener('popstate', show);
+  show();
 }
 
 /* ---------- The address holds the view, so a copied link reopens it ---------- */
@@ -1228,12 +1280,15 @@ function renderColophon() {
 
 async function start() {
   setUpTheme();
+  setUpTabs();
   try {
     const response = await fetch('data/temperature.json');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     data = await response.json();
   } catch (error) {
     console.error(error);
+    dataFailed = true;
+    if (explainer) explainer.render();
     document.querySelector('#figure-series .plot-message').textContent =
       'The temperature data didn’t load. Reload the page to try again.';
     for (const id of ['figure-difference', 'figure-coverage', 'figure-map', 'controls', 'detail']) byId(id).hidden = true;
@@ -1259,6 +1314,7 @@ async function start() {
   setUpMap();
   renderColophon();
   render();
+  if (explainer) explainer.render();
 }
 
 start();

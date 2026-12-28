@@ -13,7 +13,7 @@ The site is at https://simpletemp.alanjones.dev. Every view (land or ocean, regi
 There are two parts:
 
 - **The pipeline** (`main.py` and `scripts/`), written in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region), and `public/data/grid.json` and `public/data/grid-ocean.json` (annual values per grid box, for the two maps). The monthly series are also saved as CSV files in `data/clean/` for further analysis.
-- **The website** (`public/`), a static page with no server behind it. It reads those files, puts every series on a common baseline, and draws them.
+- **The website** (`public/`), a static page with no server behind it. It reads those files, puts every series on a common baseline, and draws them. It has two tabs. **The data** is the charts. **How it works** (`public/explain.js`) explains the ideas the charts rest on (anomalies, baselines, grid boxes, box sizes, trends and adjustments), each with a small example to change. The examples of anomalies, grid boxes and adjustments use invented stations and say so; the baseline and trend examples use the site's real global land series. `#how-it-works` in the address opens that tab, and `#idea-trend` and the like open it at one idea.
 
 ## Replicate it yourself
 
@@ -131,7 +131,7 @@ The run stops without touching the published files if a download fails or a seri
 
 The newest month is published once its coverage reaches 80% of the average of the twelve months before it, because stations and ships report late. A calendar year is only shown as an annual value once it is over and has all twelve months, from February onwards.
 
-The page's own arithmetic (baselines, averages, trends) has tests too:
+The page's own arithmetic (baselines, averages, trends, and the examples on the How it works tab) has tests too:
 
 ```bash
 node --test tests/stats.test.mjs
