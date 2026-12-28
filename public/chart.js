@@ -4,8 +4,10 @@
 //   xs      evenly spaced x positions, in years (a month sits at year + a fraction)
 //   labels  what the readout calls each point: "1998" or "Mar 1998"
 //   domain  [first, last] extent of the x axis, in years
-//   layers  lines to draw: { id, color, kind: 'annual' | 'smooth' | 'trend', values, faded }
-//   bands   shaded ranges behind the lines: { color, low, high }
+//   layers  lines to draw: { id, color, kind: 'annual' | 'smooth' | 'trend', values, faded };
+//           `thin` and `dashed` set a supporting line apart from the ones carrying the story
+//   bands   shaded ranges behind the lines: { color, low, high }; `opacity` makes one stronger,
+//           and `xs` gives one its own x positions where the model's are too coarse
 //   rows    what the hover readout lists: { id, name, color, values }; a row can carry
 //           its own `format`, and `mark: false` for a value that has no place on the y axis
 //   symmetric / minHalfRange   centre the y axis on zero (used by the difference chart)
@@ -196,8 +198,8 @@ export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
 
   // An uncertainty band is a wash of its line's colour, behind everything else.
   for (const band of model.bands || []) {
-    const d = bandPath(model.xs, band.low, band.high, x, y);
-    if (d) svgElement('path', { d, fill: band.color, 'fill-opacity': 0.18, stroke: 'none' }, parent);
+    const d = bandPath(band.xs || model.xs, band.low, band.high, x, y);
+    if (d) svgElement('path', { d, fill: band.color, 'fill-opacity': band.opacity ?? 0.18, stroke: 'none' }, parent);
   }
 
   // Lines, back to front: faded annual values, then trends, then the lines carrying the story.
@@ -221,6 +223,15 @@ export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
     if (layer.kind === 'trend') {
       attributes['stroke-width'] = 1.5 * scale;
       attributes['stroke-dasharray'] = `${6 * scale} ${4 * scale}`;
+      attributes['stroke-linecap'] = 'butt';
+    }
+    if (layer.thin) {
+      attributes['stroke-width'] = 1.25 * scale;
+      attributes['stroke-opacity'] = 0.9;
+    }
+    if (layer.dashed) {
+      attributes['stroke-width'] = 1.5 * scale;
+      attributes['stroke-dasharray'] = `${5 * scale} ${4 * scale}`;
       attributes['stroke-linecap'] = 'butt';
     }
     if (attributes.d) svgElement('path', attributes, parent);
@@ -254,8 +265,11 @@ export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
  * Mount an interactive chart in `container`. Call update(model) whenever the
  * data, the settings or the theme change. `shape` sets the height as a share
  * of the width, between a least and a most, for charts that sit in a stack.
+ * `onReadout` hears which point the reader is on (null for none), and
+ * readout(index) shows a point from outside, so that two charts of the same
+ * years can be read together.
  */
-export function createChart(container, { label, shape = {} }) {
+export function createChart(container, { label, shape = {}, onReadout = () => {} }) {
   const { ratio = 0.5, least = 250, most = 400 } = shape;
   const svg = svgElement('svg', { tabindex: 0, role: 'group' }, null);
   container.appendChild(svg);
@@ -374,16 +388,25 @@ export function createChart(container, { label, shape = {} }) {
     return Math.min(model.xs.length - 1, Math.max(0, index));
   }
 
+  const point = (index, announce) => {
+    showYear(index, announce);
+    onReadout(index);
+  };
+  const leave = () => {
+    hideReadout();
+    onReadout(null);
+  };
+
   svg.addEventListener('pointermove', (event) => {
-    if (model && model.rows.length) showYear(indexFromPointer(event), false);
+    if (model && model.rows.length) point(indexFromPointer(event), false);
   });
   svg.addEventListener('pointerdown', (event) => {
-    if (model && model.rows.length) showYear(indexFromPointer(event), false);
+    if (model && model.rows.length) point(indexFromPointer(event), false);
   });
   svg.addEventListener('pointerleave', (event) => {
-    if (event.pointerType === 'mouse') hideReadout();
+    if (event.pointerType === 'mouse') leave();
   });
-  svg.addEventListener('blur', hideReadout);
+  svg.addEventListener('blur', leave);
   svg.addEventListener('keydown', (event) => {
     if (!model || !model.rows.length) return;
     const last = model.xs.length - 1;
@@ -392,10 +415,10 @@ export function createChart(container, { label, shape = {} }) {
     else if (event.key === 'ArrowLeft') next = activeIndex === null ? last : Math.max(0, activeIndex - 1);
     else if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = last;
-    else if (event.key === 'Escape') hideReadout();
+    else if (event.key === 'Escape') leave();
     if (next === null) return;
     event.preventDefault();
-    showYear(next, true);
+    point(next, true);
   });
 
   new ResizeObserver(() => {
@@ -407,6 +430,11 @@ export function createChart(container, { label, shape = {} }) {
       model = nextModel;
       theme = nextTheme;
       render();
+    },
+    readout(index) {
+      if (!model || !scales) return;
+      if (index === null || index >= model.xs.length || !model.rows.length) hideReadout();
+      else showYear(index, false);
     },
   };
 }

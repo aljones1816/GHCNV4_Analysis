@@ -498,7 +498,7 @@
           </p>
           <nav class="jump" aria-label="On this page">
             <a href="#idea-anomaly">Anomalies</a>
-            <a href="#idea-sample">Why use them</a>
+            <a href="#idea-sample">Why anomalies</a>
             <a href="#idea-stations">Stations that close</a>
             <a href="#idea-baseline">Baselines</a>
             <a href="#idea-boxes">Grid boxes</a>
@@ -510,25 +510,27 @@
 
         <section class="idea" id="idea-anomaly" aria-labelledby="idea-anomaly-title">
           <div class="idea-text">
+            <p class="idea-term">Anomalies</p>
             <h2 id="idea-anomaly-title">An anomaly is a reading compared with what is usual</h2>
             <p>
               A thermometer reading on its own says little about warming. 12 °C is a mild month
               on a mountain and a cold one in a desert, and every station swings through the
               seasons by far more than the climate has changed.
             </p>
-            <p>
+            <p class="idea-more">
               So each reading is compared with the same station’s usual value for that month of
               the year. The difference is the anomaly: how much warmer or cooler than usual it
-              was, in that place, at that time of year. A July of 24.6 °C where Julys usually
-              average 23.4 °C is an anomaly of +1.2 °C.
+              was, in that place, at that time of year.
+              <span id="anomaly-worked">In October 2018 the mountain village read 7.4 °C. Its Octobers usually average 5.3 °C, so the anomaly was +2.1 °C.</span>
             </p>
-            <p>
-              Switch between the stations. Their readings could hardly be more different. Their
-              anomalies are all on the same footing, a degree or two either side of zero, and
-              the seasons are gone.
+            <p class="idea-more">
+              The three stations’ readings could hardly be more different. Their anomalies are
+              all on the same footing, a few degrees either side of zero, and the seasons are
+              gone.
             </p>
           </div>
           <figure class="figure demo" id="demo-anomaly">
+            <p class="demo-task">Switch between the stations, and point at a month to see the sum.</p>
             <p class="figure-sub">Three invented stations, five years of monthly readings.</p>
             <div class="demo-controls">
               <fieldset class="control">
@@ -536,11 +538,12 @@
                 <div class="control-row choices" data-role="station"></div>
               </fieldset>
             </div>
+            <p class="demo-result" data-role="result" aria-live="polite"></p>
             <div class="panel">
-              <h3>Readings, °C</h3>
+              <h3>Readings, °C. The shaded gap is the anomaly.</h3>
               <div class="legend">
                 <span class="legend-item"><span class="legend-key" style="--key: var(--series-raw)"></span>Reading</span>
-                <span class="legend-item"><span class="legend-key" style="--key: var(--series-adjusted)"></span>Usual for the month</span>
+                <span class="legend-item"><span class="legend-key dashed" style="--key: var(--series-adjusted)"></span>Usual for the month</span>
               </div>
               <div class="plot" data-role="plot-readings"></div>
             </div>
@@ -548,12 +551,12 @@
               <h3>Anomalies: each reading minus what is usual, °C</h3>
               <div class="plot" data-role="plot-anomalies"></div>
             </div>
-            <figcaption data-role="result" aria-live="polite"></figcaption>
           </figure>
         </section>
 
         <section class="idea" id="idea-sample" aria-labelledby="idea-sample-title">
           <div class="idea-text">
+            <p class="idea-term">Why anomalies</p>
             <h2 id="idea-sample-title">A few stations can’t give the temperature, but they can give the change</h2>
             <p>
               Suppose the truth were known. This invented region has 48 squares, each with a
@@ -561,68 +564,65 @@
               Across all of them the usual temperature is 15.0 °C, and this year is 1.0 °C
               warmer than that.
             </p>
-            <p>
-              In real life only some squares have a thermometer. Click squares to choose which.
-              A straight average of the readings mostly tells you where the stations happen to
-              be. Put them in hot squares and the region looks hot, whatever kind of year it
-              was.
+            <p class="idea-more">
+              In real life only some squares have a thermometer. A straight average of the
+              readings mostly tells you where the stations happen to be. Put them in hot
+              squares and the region looks hot, whatever kind of year it was.
             </p>
-            <p>
-              Now compare each station with its own usual value and average those differences.
+            <p class="idea-more">
+              Now compare each station with its own usual value and average those anomalies.
               Hot and cold squares stop mattering, because this year was about a degree warmer
-              than usual in nearly all of them. Switch what the colours show to see why: the
-              temperatures are all over the place, and the differences from usual are much the
-              same everywhere.
+              than usual in all of them. The temperatures are all over the place. The anomalies
+              are much the same everywhere.
             </p>
-            <p>
-              Much the same, not identical. This year the north warmed more than the south, so
-              stations in one corner still miss part of the picture. Anomalies get far closer
-              to the truth. They cannot measure squares that nobody visited.
+            <p class="idea-more">
+              Much the same, not identical. This year the north warmed a little more than the
+              south, so stations in one corner still miss part of the picture. Anomalies get
+              far closer to the truth. They cannot measure squares that nobody visited.
             </p>
           </div>
           <figure class="figure demo" id="demo-sample">
-            <p class="figure-sub">An invented region with north at the top. Click a square to put a station on it or take it off.</p>
+            <p class="demo-task">Click squares to put stations on them, then switch the grid to anomalies.</p>
+            <p class="figure-sub">An invented region with north at the top. Every square shows its true value. The ringed squares have a station.</p>
             <div class="demo-controls">
               <fieldset class="control">
                 <legend>Put stations on</legend>
                 <div class="control-row choices" data-role="pattern"></div>
               </fieldset>
               <fieldset class="control">
-                <legend>Colours and numbers show</legend>
+                <legend>Show on the grid</legend>
                 <div class="control-row choices" data-role="show"></div>
               </fieldset>
             </div>
+            <div class="misses" data-role="misses"></div>
             <div class="sample-grid" data-role="grid"></div>
             <div class="grid-legend" data-role="legend"></div>
-            <div class="table-scroll compare" data-role="compare"></div>
-            <figcaption data-role="result" aria-live="polite"></figcaption>
+            <p class="demo-result" data-role="result" aria-live="polite"></p>
           </figure>
         </section>
 
         <section class="idea" id="idea-stations" aria-labelledby="idea-stations-title">
           <div class="idea-text">
+            <p class="idea-term">Stations that close</p>
             <h2 id="idea-stations-title">Anomalies keep the average honest when stations come and go</h2>
             <p>
               The same thing happens over time, because stations open and close. If the
               readings themselves are averaged, losing a cold station makes the average jump up
               and losing a hot one makes it drop, although nowhere got any warmer or cooler.
             </p>
-            <p>
+            <p class="idea-more">
               Anomalies don’t have this problem. Each station is compared with itself, so a
               mountain station and a desert station both sit near zero, and the average hardly
               notices when one of them drops out.
             </p>
-            <p>
-              Here all three stations warm at the same steady rate. Close one, move the year it
-              closes, and compare the two ways of averaging.
-            </p>
-            <p class="idea-note">
+            <p class="idea-more idea-note">
               To be compared with itself a station needs a usual value. On this site that takes
               readings in at least 15 of the 30 years from 1961 to 1990, and stations without
               them are left out.
             </p>
           </div>
           <figure class="figure demo" id="demo-stations">
+            <p class="demo-task">Close a station, then move the year it closes.</p>
             <p class="figure-sub">The same three invented stations, each warming 0.2 °C a decade. One point per year.</p>
             <div class="demo-controls">
               <fieldset class="control">
@@ -632,9 +632,14 @@
               <div class="control">
                 <label for="stations-year">Closes in <output id="stations-year-value" for="stations-year"></output></label>
                 <div class="control-row">
-                  <input type="range" id="stations-year" min="1976" max="2015" step="1" value="1990" />
+                  <input type="range" id="stations-year" min="1976" max="2010" step="1" value="1990" />
                 </div>
               </div>
+            </div>
+            <div class="demo-answer">
+              <p class="stats-title">Apparent warming: the last ten years against the first ten</p>
+              <dl class="stats" data-role="stats"></dl>
+              <p class="demo-result" data-role="result" aria-live="polite"></p>
             </div>
             <div class="legend">
               <span class="legend-item"><span class="legend-key" style="--key: var(--series-raw)"></span>Average of the stations reporting</span>
@@ -648,31 +653,30 @@
               <h3>Averaging the anomalies, °C</h3>
               <div class="plot" data-role="plot-anomalies"></div>
             </div>
-            <dl class="stats" data-role="stats"></dl>
-            <figcaption data-role="result" aria-live="polite"></figcaption>
           </figure>
         </section>
 
         <section class="idea" id="idea-baseline" aria-labelledby="idea-baseline-title">
           <div class="idea-text">
+            <p class="idea-term">Baselines</p>
             <h2 id="idea-baseline-title">The baseline decides where zero is, and nothing else</h2>
             <p>
               “Usual” has to mean the average over some fixed run of years. That run is the
               baseline. This site starts on 1961–1990, when weather stations covered more of the
               land than in any other thirty years.
             </p>
-            <p>
+            <p class="idea-more">
               A different baseline slides the whole line up or down. It changes what the numbers
               are measured from, so +1.0 °C means something different on each. It does not
               change the shape of the line or how much it has warmed.
             </p>
-            <p>
-              Drag the baseline along the real record and watch the warming stay put. NASA
-              publishes its record against 1951–1980 and the UK against 1961–1990, which is why
-              the site puts every line on one baseline before comparing them.
+            <p class="idea-more">
+              NASA publishes its record against 1951–1980 and the UK against 1961–1990, which is
+              why the site puts every line on one baseline before comparing them.
             </p>
           </div>
           <figure class="figure demo" id="demo-baseline">
+            <p class="demo-task">Drag the baseline along the record and watch the warming stay put.</p>
             <p class="figure-sub">Real data: the whole globe, land and ocean, raw readings. One point per year.</p>
             <div class="demo-controls">
               <div class="control">
@@ -682,7 +686,7 @@
                 </div>
               </div>
               <fieldset class="control">
-                <legend>The three the site offers</legend>
+                <legend>Baselines on the data tab</legend>
                 <div class="control-row choices" data-role="offered">
                   <button type="button" class="quiet-button" data-start="1951">1951–1980</button>
                   <button type="button" class="quiet-button" data-start="1961">1961–1990</button>
@@ -690,60 +694,68 @@
                 </div>
               </fieldset>
             </div>
+            <div class="demo-answer">
+              <dl class="stats" data-role="stats"></dl>
+              <p class="demo-result" data-role="result" aria-live="polite"></p>
+            </div>
             <div class="plot" data-role="plot"><p class="plot-message">Loading temperature data…</p></div>
-            <dl class="stats" data-role="stats"></dl>
-            <figcaption data-role="result" aria-live="polite"></figcaption>
           </figure>
         </section>
 
         <section class="idea" id="idea-boxes" aria-labelledby="idea-boxes-title">
           <div class="idea-text">
+            <p class="idea-term">Grid boxes</p>
             <h2 id="idea-boxes-title">Grid boxes stop crowded places counting extra</h2>
             <p>
               Stations are not spread evenly. Europe and the United States have thousands, and
               much of Africa, the Amazon and the Arctic have a handful. Averaging every station
               equally would mostly measure the places with the most thermometers.
             </p>
-            <p>
+            <p class="idea-more">
               So the globe is divided into boxes 5° on a side. The stations inside each box are
               averaged first, and then the boxes are averaged. A box with two hundred stations
               and a box with one each count once.
             </p>
-            <p>
-              Add stations to the crowded box. The average of every station drifts towards it.
-              The average of the boxes does not move. Take a box down to no stations and it
-              drops out altogether: this site leaves empty boxes empty and does not fill them
-              in from their neighbours.
+            <p class="idea-more">
+              A box with no stations drops out altogether. This site leaves empty boxes empty
+              and does not fill them in from their neighbours.
             </p>
           </div>
           <figure class="figure demo" id="demo-boxes">
+            <p class="demo-task">Add stations to Box A, then take another box down to none.</p>
             <p class="figure-sub">Four invented boxes of the same size. Each dot is a station.</p>
+            <div class="demo-answer">
+              <p class="stats-title">Average warming of the four boxes</p>
+              <dl class="stats" data-role="stats"></dl>
+              <p class="demo-result" data-role="result" aria-live="polite"></p>
+            </div>
             <div class="boxes" data-role="boxes"></div>
-            <dl class="stats" data-role="stats"></dl>
-            <figcaption data-role="result" aria-live="polite"></figcaption>
           </figure>
         </section>
 
         <section class="idea" id="idea-area" aria-labelledby="idea-area-title">
           <div class="idea-text">
+            <p class="idea-term">Box sizes</p>
             <h2 id="idea-area-title">Boxes near the poles are smaller, so they count for less</h2>
             <p>
               A box 5° on a side is about 556 km from south to north wherever it is. From west
               to east it is 556 km at the equator and narrows to nothing at the poles, because
-              the lines of longitude close in on each other.
+              the lines of longitude close in on each other. So when the boxes are averaged,
+              each one is weighted by its true area.
             </p>
-            <p>
-              When the boxes are averaged, each one is weighted by its true area and by how much
-              of it is land, or sea in the ocean view. The northern and southern halves of the
-              world are averaged separately and then combined, so that the better-covered north
-              does not stand in for the gaps in the south.
-            </p>
-            <p>
+            <p class="idea-more">
               The map on this site draws every box the same size so that it stays readable.
               This picture draws them to scale.
             </p>
+            <p class="idea-more idea-note">
+              A box also counts by how much of it is land, or sea in the ocean view. And the
+              northern and southern halves of the world are averaged separately and then
+              combined, so that the better-covered north does not stand in for the gaps in the
+              south.
+            </p>
           </div>
           <figure class="figure demo" id="demo-area">
+            <p class="demo-task">Drag the slider, or click a row of the picture.</p>
             <p class="figure-sub">Every 5° box on the globe, drawn at its true width.</p>
             <div class="demo-controls">
               <div class="control">
@@ -753,14 +765,21 @@
                 </div>
               </div>
             </div>
-            <div class="plot globe" data-role="plot"></div>
-            <dl class="stats" data-role="stats"></dl>
-            <figcaption data-role="result" aria-live="polite"></figcaption>
+            <div class="demo-answer with-picture">
+              <div class="box-pair" data-role="pair" aria-hidden="true"></div>
+              <dl class="stats" data-role="stats"></dl>
+              <p class="demo-result" data-role="result" aria-live="polite"></p>
+            </div>
+            <div class="globe">
+              <div class="globe-marks" aria-hidden="true"><span>North Pole</span><span>Equator</span><span>South Pole</span></div>
+              <div class="plot" data-role="plot"></div>
+            </div>
           </figure>
         </section>
 
         <section class="idea" id="idea-trend" aria-labelledby="idea-trend-title">
           <div class="idea-text">
+            <p class="idea-term">Trends</p>
             <h2 id="idea-trend-title">Warming is measured along a straight line</h2>
             <p>
               One year can be warm or cool for reasons that have nothing to do with the long
@@ -768,17 +787,19 @@
               the yearly values best and reads off how far that line rises from its first year
               to its last.
             </p>
-            <p>
-              That rise is the number in the large tiles at the top of the data. The slope of
-              the line is the “change per decade”.
+            <p class="idea-more">
+              That rise is the number in
+              <a href="./" data-view="data">the large tiles at the top of the data</a>. The
+              slope of the line is the “change per decade”.
             </p>
-            <p>
+            <p class="idea-more">
               The ± says how far off the slope could be, given how much the years scatter
-              around the line. Over a century it is small. Shorten the span to ten or fifteen
-              years and it can grow larger than the trend itself.
+              around the line. The shaded wedge draws it. Over a century it is thin. Over ten
+              or fifteen years it can open wider than the trend itself.
             </p>
           </div>
           <figure class="figure demo" id="demo-trend">
+            <p class="demo-task">Move the two ends, or try a short span such as 1998–2012.</p>
             <p class="figure-sub">Real data: the whole globe, land and ocean, raw readings, against the 1961–1990 average. One point per year.</p>
             <div class="demo-controls">
               <div class="control">
@@ -798,18 +819,22 @@
                 <div class="control-row choices" data-role="spans"></div>
               </fieldset>
             </div>
+            <div class="demo-answer">
+              <dl class="stats" data-role="stats"></dl>
+              <p class="demo-result" data-role="result" aria-live="polite"></p>
+            </div>
             <div class="legend">
-              <span class="legend-item"><span class="legend-key thin" style="--key: var(--series-raw)"></span>Yearly values</span>
-              <span class="legend-item"><span class="legend-key dashed" style="--key: var(--series-raw)"></span>Best-fitting straight line</span>
+              <span class="legend-item"><span class="legend-key" style="--key: var(--series-raw)"></span>Yearly values</span>
+              <span class="legend-item"><span class="legend-key" style="--key: var(--ink)"></span>Best-fitting straight line</span>
+              <span class="legend-item"><span class="legend-swatch"></span>Where the line could lie (the ±)</span>
             </div>
             <div class="plot" data-role="plot"><p class="plot-message">Loading temperature data…</p></div>
-            <dl class="stats" data-role="stats"></dl>
-            <figcaption data-role="result" aria-live="polite"></figcaption>
           </figure>
         </section>
 
         <section class="idea" id="idea-adjustments" aria-labelledby="idea-adjustments-title">
           <div class="idea-text">
+            <p class="idea-term">Adjustments</p>
             <h2 id="idea-adjustments-title">An adjustment removes a jump the weather didn’t cause</h2>
             <p>
               Over a century almost every station changes in some way. It is moved up the hill,
@@ -817,24 +842,25 @@
               of day. Each change can shift everything it reports afterwards by a fraction of a
               degree.
             </p>
-            <p>
+            <p class="idea-more">
               A shift like that is hard to see in the station’s own readings, but it stands out
               against its neighbours. Nearby stations share the same weather, so subtracting
               their average leaves a nearly flat line with a step where the station changed. An
               adjustment measures the step and shifts the earlier readings to match the later
               ones.
             </p>
-            <p>
-              Move the station and choose the size of the jump. A jump downwards hides warming
-              and a jump upwards invents it, so corrections go both ways.
+            <p class="idea-more">
+              A jump downwards hides warming and a jump upwards invents it, so corrections go
+              both ways.
             </p>
-            <p>
+            <p class="idea-more">
               The raw line on this site skips this for every station. The adjusted line is what
               NOAA gets after doing it. The gap between the two is everything that corrections
               like this one add up to.
             </p>
           </div>
           <figure class="figure demo" id="demo-adjustment">
+            <p class="demo-task">Move the station, change the size of the jump, then correct it.</p>
             <p class="figure-sub">An invented station and the average of its neighbours, as anomalies. One point per year.</p>
             <div class="demo-controls">
               <div class="control">
@@ -851,25 +877,34 @@
               </div>
               <div class="control">
                 <div class="control-row">
-                  <label class="check"><input type="checkbox" id="move-correct" /> Correct the jump</label>
+                  <button type="button" class="quiet-button" id="move-correct" aria-pressed="false">Correct the jump</button>
                 </div>
               </div>
+            </div>
+            <div class="demo-answer">
+              <p class="stats-title">Change per decade</p>
+              <dl class="stats" data-role="stats"></dl>
+              <p class="demo-result" data-role="result" aria-live="polite"></p>
             </div>
             <div class="legend">
               <span class="legend-item"><span class="legend-key" style="--key: var(--series-raw)"></span>Station as reported</span>
               <span class="legend-item" data-role="corrected-key"><span class="legend-key" style="--key: var(--series-adjusted)"></span>Station after correction</span>
+              <span class="legend-item"><span class="legend-key thin" style="--key: var(--ink-secondary)"></span>Average of its neighbours</span>
             </div>
             <div class="panel">
-              <h3>The station’s anomalies, °C</h3>
+              <h3>The station and its neighbours, °C</h3>
               <div class="plot" data-role="plot-station"></div>
             </div>
             <div class="panel">
               <h3>The station minus the average of its neighbours, °C</h3>
               <div class="plot" data-role="plot-difference"></div>
             </div>
-            <dl class="stats" data-role="stats"></dl>
-            <figcaption data-role="result" aria-live="polite"></figcaption>
           </figure>
+        </section>
+
+        <section class="idea-end">
+          <h2>Now see these ideas in the real record</h2>
+          <p><a class="quiet-button share-button" href="./" data-view="data">Go to the data</a></p>
         </section>
       </main>
 

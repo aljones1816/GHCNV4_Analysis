@@ -14,6 +14,7 @@ const EN_DASH = '\u2013';
 const PLUS_MINUS = '\u00b1';
 const DEGREES = '\u00a0°C';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 // Two charts stacked in one example are each shorter than a chart on its own.
@@ -24,6 +25,7 @@ const signed = (value, decimals = 2) => `${formatNumber(value, decimals, { sign:
 const plain = (value, decimals = 1) => `${formatNumber(value, decimals)}${DEGREES}`;
 const yearsFrom = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => first + i);
 const extent = (lists) => [Math.min(...lists.flat()), Math.max(...lists.flat())];
+const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 function element(tag, properties = {}, children = []) {
   const node = Object.assign(document.createElement(tag), properties);
@@ -91,6 +93,51 @@ function globalRawYearly(data, baseline) {
   return periodMeans(rebaselineMonthly(data.monthly.combined.raw, data.first_year, baseline), count, ALL_MONTHS);
 }
 
+/** Whichever of the theme's ink and surface reads better on a fill given as #rrggbb. */
+function textOn(fill, theme) {
+  const luminance = (hex) => {
+    const match = /^#([0-9a-f]{6})$/i.exec(hex);
+    if (!match) return null;
+    const [r, g, b] = [0, 2, 4]
+      .map((at) => parseInt(match[1].slice(at, at + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [on, ink, surface] = [fill, theme.ink, theme.surface].map(luminance);
+  if (on === null || ink === null || surface === null) return theme.ink;
+  const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  return contrast(on, ink) >= contrast(on, surface) ? theme.ink : theme.surface;
+}
+
+/**
+ * Shading between a line and the level it is measured from: warm where the
+ * line is above it, cool where it is below. A point is added wherever the two
+ * cross, so that each colour stops exactly at the crossing.
+ */
+function gapBands(xs, values, level, theme) {
+  const at = [];
+  const line = [];
+  const floor = [];
+  xs.forEach((x, i) => {
+    at.push(x);
+    line.push(values[i]);
+    floor.push(level[i]);
+    if (i === xs.length - 1) return;
+    const here = values[i] - level[i];
+    const next = values[i + 1] - level[i + 1];
+    if (here * next >= 0) return;
+    const part = here / (here - next);
+    const crossing = level[i] + part * (level[i + 1] - level[i]);
+    at.push(x + part * (xs[i + 1] - x));
+    line.push(crossing);
+    floor.push(crossing);
+  });
+  return [
+    { xs: at, color: theme.map.warm[2], low: floor, high: line.map((value, i) => Math.max(value, floor[i])), opacity: 0.45 },
+    { xs: at, color: theme.map.cool[2], low: line.map((value, i) => Math.min(value, floor[i])), high: floor, opacity: 0.45 },
+  ];
+}
+
 /* ---------- An anomaly is a reading compared with what is usual ---------- */
 
 function anomalyExample(root) {
@@ -100,12 +147,33 @@ function anomalyExample(root) {
   const records = STATIONS.map((station) => monthlyReadings(station, YEARS));
   const xs = Array.from({ length: YEARS * 12 }, (_, i) => FIRST + Math.floor(i / 12) + ((i % 12) + 0.5) / 12);
   const labels = xs.map((_, i) => `${MONTHS[i % 12]} ${FIRST + Math.floor(i / 12)}`);
-  // One pair of axes for all three stations, so switching shows how far apart they are.
-  const readingRange = extent(records.flatMap((record) => [record.readings, record.usual]));
+  const zero = xs.map(() => 0);
+  // Each station gets thirty degrees of axis around its own climate: the same
+  // scale for all three, close enough in that the gap between the lines shows.
+  const readingRange = (station) => {
+    const centre = Math.round(station.average / 5) * 5;
+    return [centre - 15, centre + 15];
+  };
   const anomalyRange = extent(records.map((record) => record.anomalies));
-  const readings = createChart(part('plot-readings'), { label: '', shape: STACKED });
-  const anomalies = createChart(part('plot-anomalies'), { label: '', shape: STACKED });
+  // Pointing at a month in one chart picks out the same month in the other.
+  const charts = {};
+  charts.readings = createChart(part('plot-readings'), {
+    label: '', shape: STACKED, onReadout: (index) => charts.anomalies.readout(index),
+  });
+  charts.anomalies = createChart(part('plot-anomalies'), {
+    label: '', shape: STACKED, onReadout: (index) => charts.readings.readout(index),
+  });
   let chosen = 0;
+
+  // The sum in the words beside the example, done on the first station's most unusual month.
+  const worked = root.querySelector('#anomaly-worked');
+  if (worked) {
+    const record = records[0];
+    const at = record.anomalies.indexOf(Math.max(...record.anomalies));
+    const month = FULL_MONTHS[at % 12];
+    worked.textContent = `In ${month} ${FIRST + Math.floor(at / 12)} the ${STATIONS[0].name.toLowerCase()} read ${plain(record.readings[at])}. `
+      + `Its ${month}s usually average ${plain(record.usual[at])}, so the anomaly was ${signed(record.anomalies[at], 1)}.`;
+  }
 
   const draw = (theme) => {
     const station = STATIONS[chosen];
@@ -113,13 +181,14 @@ function anomalyExample(root) {
     const shared = { xs, labels, domain: [FIRST, FIRST + YEARS], pointNoun: 'month' };
     const anomalyRow = { name: 'Anomaly', color: theme.series.raw, values: record.anomalies, format: (value) => signed(value, 1) };
     mark();
-    readings.update({
+    charts.readings.update({
       ...shared,
       label: `Line chart of five years of monthly readings at the ${station.name.toLowerCase()}, beside what is usual for each month.`,
-      range: readingRange,
+      range: readingRange(station),
       format: plain,
+      bands: gapBands(xs, record.readings, record.usual, theme),
       layers: [
-        { id: 'usual', color: theme.series.adjusted, kind: 'annual', values: record.usual },
+        { id: 'usual', color: theme.series.adjusted, kind: 'annual', values: record.usual, dashed: true },
         { id: 'reading', color: theme.series.raw, kind: 'annual', values: record.readings },
       ],
       rows: [
@@ -128,10 +197,11 @@ function anomalyExample(root) {
         { ...anomalyRow, color: 'transparent', mark: false },
       ],
     }, theme);
-    anomalies.update({
+    charts.anomalies.update({
       ...shared,
       label: `Line chart of the same readings at the ${station.name.toLowerCase()} as anomalies.`,
       range: anomalyRange,
+      bands: gapBands(xs, record.anomalies, zero, theme),
       layers: [{ id: 'anomaly', color: theme.series.raw, kind: 'annual', values: record.anomalies }],
       rows: [anomalyRow],
     }, theme);
@@ -165,11 +235,13 @@ function sampleExample(root) {
     { name: 'None', squares: [] },
   ];
   // Temperatures are coloured by how far they sit from the region's usual 15 °C,
-  // differences from usual on the steps the map on the data tab uses.
+  // anomalies on the steps the map on the data tab uses.
   const views = [
     { id: 'reading', name: 'Temperature this year', edges: [1, 3, 6, 9, 12], centre: 15, ends: ['Colder', '°C', 'Hotter'] },
-    { id: 'anomaly', name: 'Difference from usual', edges: [0.25, 0.75, 1.5, 2.5, 4], centre: 0, ends: ['Cooler than usual', '°C', 'Warmer than usual'] },
+    { id: 'anomaly', name: 'Anomaly (difference from usual)', edges: [0.25, 0.75, 1.5, 2.5, 4], centre: 0, ends: ['Cooler than usual', '°C', 'Warmer than usual'] },
   ];
+  // The bars that show how far off each average is share one scale, this many degrees either way.
+  const FARTHEST = 10;
   const chosen = new Set(patterns[0].squares);
   let view = views[0];
 
@@ -222,44 +294,61 @@ function sampleExample(root) {
     ];
   };
 
+  /** One way of averaging: what the stations say, the truth, and a bar for the distance between them. */
+  const miss = (name, said, truth, error, offBy) => {
+    const share = (Math.min(FARTHEST, Math.abs(error)) / FARTHEST) * 50;
+    const bar = element('span', { className: 'miss-bar' });
+    bar.style.setProperty('--from', `${error < 0 ? 50 - share : 50}%`);
+    bar.style.setProperty('--size', `${share}%`);
+    bar.hidden = share === 0;
+    return [
+      element('div', { className: 'miss-text' }, [
+        element('p', { className: 'miss-name', textContent: name }),
+        element('p', { className: 'miss-value' }, [element('strong', { textContent: said }), ` against a true ${truth}`]),
+      ]),
+      element('div', { className: 'miss-track' }, [bar]),
+      element('p', { className: 'miss-off', textContent: offBy }),
+    ];
+  };
+
   const draw = (theme) => {
     markPattern();
     markView();
     for (const [index, { square, button, value }] of cells.entries()) {
       const has = chosen.has(index);
-      button.style.setProperty('--fill', binColor(square[view.id] - view.centre, view.edges, theme.map));
+      const fill = binColor(square[view.id] - view.centre, view.edges, theme.map);
+      button.style.setProperty('--fill', fill);
+      button.style.setProperty('--on-fill', textOn(fill, theme));
       button.classList.toggle('has-station', has);
       button.setAttribute('aria-pressed', String(has));
-      value.textContent = has ? formatNumber(square[view.id], 1, { sign: view.id === 'anomaly' }) : '';
+      value.textContent = formatNumber(square[view.id], 1, { sign: view.id === 'anomaly' });
     }
     part('legend').replaceChildren(...scale(theme));
 
     const { truth, reading, anomaly } = regionEstimates(region, [...chosen]);
     const count = chosen.size;
-    const readingError = count ? reading - truth.reading : 0;
-    const anomalyError = count ? anomaly - truth.anomaly : 0;
+    const one = count === 1;
+    // How far off, worked out from the numbers as shown, so the three always add up for the reader.
+    const shown = (value, decimals) => Number(value.toFixed(decimals));
+    const readingError = count ? shown(reading, 1) - shown(truth.reading, 1) : 0;
+    const anomalyError = count ? shown(anomaly, 2) - shown(truth.anomaly, 2) : 0;
     const exact = (error, decimals) => Number(formatNumber(Math.abs(error), decimals)) === 0;
     const off = (error, decimals) => {
-      if (!count) return EN_DASH;
-      return exact(error, decimals) ? 'Nothing' : `${plain(Math.abs(error), decimals)} too ${error > 0 ? 'high' : 'low'}`;
+      if (!count) return '';
+      return exact(error, decimals) ? 'Spot on' : `${plain(Math.abs(error), decimals)} too ${error > 0 ? 'high' : 'low'}`;
     };
-    const row = (name, cells) => element('tr', {}, [
-      element('th', { scope: 'row', textContent: name }),
-      ...cells.map((textContent) => element('td', { textContent })),
-    ]);
-    const heading = (textContent) => element('th', { scope: 'col', textContent });
-    part('compare').replaceChildren(element('table', {}, [
-      element('thead', {}, [element('tr', {}, [
-        heading('Averaging'),
-        heading('The truth'),
-        heading(count > 1 ? `Your ${count} stations` : `Your station${count ? '' : 's'}`),
-        heading('Off by'),
-      ])]),
-      element('tbody', {}, [
-        row('Temperatures', [plain(truth.reading), count ? plain(reading) : EN_DASH, off(readingError, 1)]),
-        row('Differences from usual', [signed(truth.anomaly), count ? signed(anomaly) : EN_DASH, off(anomalyError, 2)]),
-      ]),
-    ]));
+    part('misses').replaceChildren(
+      element('p', { className: 'miss-title', textContent: `How far off ${one ? 'is your station' : `are your ${count ? `${count} ` : ''}stations`}?` }),
+      element('div', { className: 'miss-ends' }, ['Too low', 'The truth', 'Too high'].map((textContent) => element('span', { textContent }))),
+      ...miss(
+        one ? 'Its temperature' : 'Straight average of their temperatures',
+        count ? plain(reading) : EN_DASH, plain(truth.reading), readingError, off(readingError, 1),
+      ),
+      ...miss(
+        one ? 'Its anomaly' : 'Average of their anomalies',
+        count ? signed(anomaly) : EN_DASH, signed(truth.anomaly), anomalyError, off(anomalyError, 2),
+      ),
+    );
 
     if (!count) {
       result.textContent = 'Click a square to put a station on it.';
@@ -267,18 +356,23 @@ function sampleExample(root) {
     }
     const sentences = [];
     if (Math.abs(readingError) < 0.5) {
-      sentences.push('These stations happen to sit in squares that average out like the whole region, so even the straight average lands close.');
+      sentences.push(one
+        ? 'This station happens to sit in a square much like the region as a whole, so even its own temperature lands close.'
+        : 'These stations happen to sit in squares that average out like the whole region, so even the straight average lands close.');
     } else {
-      sentences.push(`These stations sit in squares that are ${readingError > 0 ? 'hotter' : 'colder'} than the region as a whole, `
-        + `so their straight average says more about where they are than about this year.`);
+      const side = readingError > 0 ? 'hotter' : 'colder';
+      sentences.push(one
+        ? `This station sits in a square that is ${side} than the region as a whole, so its temperature says more about where it is than about this year.`
+        : `These stations sit in squares that are ${side} than the region as a whole, so their straight average says more about where they are than about this year.`);
     }
     if (exact(anomalyError, 2)) {
-      sentences.push('Their anomalies land on the truth.');
+      sentences.push(one ? 'Its anomaly lands on the truth.' : 'Their anomalies land on the truth.');
     } else if (Math.abs(anomalyError) < 0.1) {
-      sentences.push(`Their anomalies land within ${plain(Math.abs(anomalyError), 2)} of the truth.`);
+      sentences.push(`${one ? 'Its anomaly lands' : 'Their anomalies land'} within ${plain(Math.abs(anomalyError), 2)} of the truth.`);
     } else {
-      sentences.push(`Their anomalies are ${Math.abs(readingError) > 4 * Math.abs(anomalyError) ? 'far closer' : 'close'}, `
-        + `and what is left is the ${anomalyError > 0 ? 'south' : 'north'} going unmeasured: the north warmed more than the south this year.`);
+      const closer = Math.abs(readingError) > 4 * Math.abs(anomalyError) ? 'far closer' : 'close';
+      sentences.push(`${one ? 'Its anomaly is' : 'Their anomalies are'} ${closer}. What is left is the ${anomalyError > 0 ? 'south' : 'north'} `
+        + 'going unmeasured: the north warmed a little more than the south this year.');
     }
     result.textContent = sentences.join(' ');
   };
@@ -302,6 +396,7 @@ function stationsExample(root) {
   const { figure, part, stats, result } = setUp(root, 'demo-stations');
   const FIRST = 1950;
   const LAST = 2020;
+  const DECADE = 10;
   const years = yearsFrom(FIRST, LAST);
   const labels = years.map(String);
   const records = yearlyRecords(FIRST, LAST, 0.2);
@@ -360,26 +455,24 @@ function stationsExample(root) {
     readings.update(readingModel, theme);
     anomalies.update(anomalyModel, theme);
 
-    // Warming the way the site measures it: the rise along the best-fitting straight line.
-    const rise = (values) => {
-      const fit = linearTrend(years, values);
-      return (fit.perDecade * (fit.lastYear - fit.firstYear)) / 10;
-    };
+    // Warming a reader can check against the picture: the last ten years against the first ten.
+    const apparent = (values) => mean(values.slice(-DECADE)) - mean(values.slice(0, DECADE));
     showStats(stats, [
-      { label: `Warming ${FIRST}${EN_DASH}${LAST}, averaging the readings`, value: signed(rise(readingModel.rows[0].values)) },
-      { label: 'Averaging the anomalies', value: signed(rise(anomalyModel.rows[0].values)) },
+      { label: 'Averaging the readings', value: signed(apparent(readingModel.rows[0].values)) },
+      { label: 'Averaging the anomalies', value: signed(apparent(anomalyModel.rows[0].values)), note: 'what this site does' },
     ]);
 
     if (!closed) {
-      result.textContent = 'With every station reporting throughout, the two ways of averaging agree.';
+      result.textContent = 'With every station reporting throughout, the two ways of averaging agree, and both show the warming the stations really had.';
       return;
     }
     // What the average of the readings does the moment the station goes, with the weather taken out.
     const before = closeYear - 1 - FIRST;
     const others = records.filter((_, i) => i !== closes);
     const jump = averageAcross(others)[before] - averageAcross(records)[before];
-    result.textContent = `When the ${closed.name.toLowerCase()} closes, the average of the readings ${jump > 0 ? 'jumps' : 'drops'} `
-      + `${plain(Math.abs(jump))}, although no thermometer read any differently. The average of the anomalies carries on as before.`;
+    result.textContent = `When the ${closed.name.toLowerCase()} closes in ${closeYear}, the average of the readings ${jump > 0 ? 'jumps' : 'drops'} `
+      + `${plain(Math.abs(jump))}, although no thermometer read any differently. That is the gap between the two numbers above. `
+      + 'The average of the anomalies carries on as before.';
   };
 
   const mark = choiceButtons(part('closes'), options, (option) => option.index === closes, (option) => {
@@ -433,10 +526,10 @@ function baselineExample(root, source) {
 
     const fit = linearTrend(years, values);
     showStats(stats, [
-      { label: `${last}, against ${name}`, value: signed(values[values.length - 1]) },
+      { label: `${last}, against ${name}`, value: signed(values[values.length - 1]), note: 'changes with the baseline' },
       { label: `Change per decade, ${first}${EN_DASH}${last}`, value: signed(fit.perDecade), note: 'the same on every baseline' },
     ]);
-    result.textContent = `The shaded years average zero by definition, and every other year is measured from there.`;
+    result.textContent = 'The shaded years average zero by definition, and every other year is measured from there.';
   };
 
   slider.addEventListener('input', () => draw(readTheme()));
@@ -455,9 +548,9 @@ function boxesExample(root) {
   const { part, stats, result } = setUp(root, 'demo-boxes');
   const MOST = 24;
   const boxes = [
-    { name: 'Box A', change: 2.0, stations: 12, fill: '--map-warm-3' },
-    { name: 'Box B', change: 1.0, stations: 3, fill: '--map-warm-2' },
-    { name: 'Box C', change: 0.6, stations: 1, fill: '--map-warm-1' },
+    { name: 'Box A', change: 2.0, stations: 12, fill: '--map-warm-4' },
+    { name: 'Box B', change: 1.0, stations: 3, fill: '--map-warm-3' },
+    { name: 'Box C', change: 0.6, stations: 1, fill: '--map-warm-2' },
     { name: 'Box D', change: 0.4, stations: 1, fill: '--map-warm-1' },
   ];
 
@@ -515,7 +608,7 @@ function boxesExample(root) {
     const { everyStation, everyBox } = boxAverages(boxes);
     showStats(stats, [
       { label: 'Counting every station equally', value: everyStation === null ? EN_DASH : signed(everyStation) },
-      { label: 'Counting every box equally', value: everyBox === null ? EN_DASH : signed(everyBox) },
+      { label: 'Counting every box equally', value: everyBox === null ? EN_DASH : signed(everyBox), note: 'what this site does' },
     ]);
 
     const total = boxes.reduce((sum, box) => sum + box.stations, 0);
@@ -534,7 +627,8 @@ function boxesExample(root) {
     } else if (share === boxShare) {
       sentences.push('The stations are spread evenly over the boxes, so the two averages agree.');
     } else {
-      sentences.push(`${fullest.name} has ${fullest.stations} of the ${total} stations. It makes up ${share}% of the first average and ${boxShare}% of the second.`);
+      sentences.push(`${fullest.name} has ${fullest.stations} of the ${total} stations. It makes up ${share}% of the average that counts every station, `
+        + `and ${boxShare}% of the one that counts every box.`);
     }
     if (empty.length) {
       const names = empty.map((box) => box.name).join(' and ').replace(/ and (?=.* and )/g, ', ');
@@ -564,8 +658,19 @@ function areaExample(root) {
       const left = 180 + (column - 180 / SIZE) * width;
       d += `M${(left + width * 0.07).toFixed(2)},${(90 - lat - SIZE / 2 + 0.3).toFixed(2)}h${(width * 0.86).toFixed(2)}v${SIZE - 0.6}h${(-width * 0.86).toFixed(2)}z`;
     }
-    rows.push({ lat, path: svgElement('path', { d }, svg) });
+    rows.push({ lat, path: svgElement('path', { d, 'stroke-width': 0.5 }, svg) });
   }
+
+  // One box at the equator beside one from the chosen row, to the same scale.
+  const pairBox = (className) => {
+    const shape = element('span', { className: `pair-shape ${className}` });
+    const name = element('span', { className: 'pair-name' });
+    return { shape, name, holder: element('div', { className: 'pair-box' }, [shape, name]) };
+  };
+  const atEquator = pairBox('');
+  const atRow = pairBox('chosen');
+  atEquator.name.textContent = 'At the equator';
+  part('pair').replaceChildren(atEquator.holder, atRow.holder);
 
   const band = (lat) => {
     const south = lat - SIZE / 2;
@@ -577,10 +682,15 @@ function areaExample(root) {
     const chosen = Number(slider.value);
     const name = band(chosen);
     figure.querySelector('#area-lat-value').textContent = name;
-    for (const { lat, path } of rows) path.setAttribute('fill', lat === chosen ? theme.series.raw : theme.axis);
+    for (const { lat, path } of rows) {
+      path.setAttribute('fill', lat === chosen ? theme.series.raw : theme.axis);
+      path.setAttribute('stroke', lat === chosen ? theme.ink : 'none');
+    }
     svg.setAttribute('aria-label', `Every 5° box on the globe drawn at its true width, widest at the equator and narrowing to a point at each pole. The row at ${name} is picked out.`);
 
     const shape = boxShape(chosen, SIZE);
+    atRow.shape.style.setProperty('--share', shape.weight);
+    atRow.name.textContent = `At ${name}`;
     const km = (value) => `${Math.round(value).toLocaleString('en-US')}\u00a0km`;
     showStats(stats, [
       { label: 'South to north', value: km(shape.heightKm) },
@@ -593,7 +703,8 @@ function areaExample(root) {
   };
 
   slider.addEventListener('input', () => draw(readTheme()));
-  // Pointing at a row in the picture picks it, the same as the slider.
+  // Clicking a row in the picture picks it, the same as the slider. A finger
+  // dragged over the picture scrolls the page, so only a mouse picks by dragging.
   const pick = (event) => {
     const bounds = svg.getBoundingClientRect();
     const lat = 90 - ((event.clientY - bounds.top) / bounds.height) * 180;
@@ -601,9 +712,9 @@ function areaExample(root) {
     slider.value = Math.max(Number(slider.min), Math.min(Number(slider.max), centre));
     draw(readTheme());
   };
-  svg.addEventListener('pointerdown', pick);
+  svg.addEventListener('click', pick);
   svg.addEventListener('pointermove', (event) => {
-    if (event.buttons === 1) pick(event);
+    if (event.pointerType === 'mouse' && event.buttons === 1) pick(event);
   });
   return draw;
 }
@@ -658,22 +769,33 @@ function trendExample(root, source) {
 
     const years = yearsFrom(first, last);
     const values = globalRawYearly(data, BASELINE);
-    const chosen = values.map((value, i) => (years[i] >= start && years[i] <= end ? value : null));
+    const inSpan = (year) => year >= start && year <= end;
+    const chosen = values.map((value, i) => (inSpan(years[i]) ? value : null));
     const fit = linearTrend(years, chosen);
-    const line = years.map((year) => (year >= start && year <= end ? fit.at(year) : null));
+    const line = years.map((year) => (inSpan(year) ? fit.at(year) : null));
+    // The ± is on the slope, so the lines it allows pivot about the middle of the span and fan out towards its ends.
+    const middle = (fit.firstYear + fit.lastYear) / 2;
+    const reach = (year) => ((fit.interval ?? 0) / 10) * Math.abs(year - middle);
     plot.chart.update({
       label: `Line chart of global temperature from raw readings, with the best-fitting straight line through ${start} to ${end}.`,
       xs: years,
       labels: years.map(String),
       domain: [first, last],
       spans: [{ from: start, to: end }],
+      bands: [{
+        color: theme.ink,
+        opacity: 0.16,
+        low: line.map((value, i) => (value === null ? null : value - reach(years[i]))),
+        high: line.map((value, i) => (value === null ? null : value + reach(years[i]))),
+      }],
       layers: [
-        { id: 'raw', color: theme.series.raw, kind: 'annual', values, faded: true },
-        { id: 'raw', color: theme.series.raw, kind: 'trend', values: line },
+        { id: 'all', color: theme.series.raw, kind: 'annual', values, faded: true },
+        { id: 'chosen', color: theme.series.raw, kind: 'annual', values: chosen },
+        { id: 'fit', color: theme.ink, kind: 'annual', values: line },
       ],
       rows: [
         { name: 'Yearly value', color: theme.series.raw, values },
-        { name: 'Straight line', color: theme.series.raw, values: line, mark: false },
+        { name: 'Straight line', color: theme.ink, values: line, mark: false },
       ],
     }, theme);
 
@@ -687,7 +809,7 @@ function trendExample(root, source) {
       { label: `Rise along the line, ${start}${EN_DASH}${end}`, value: signed(rise) },
     ]);
     result.textContent = fit.interval > Math.abs(fit.perDecade)
-      ? `Over these ${length} years the ${PLUS_MINUS} is larger than the trend. A span this short can’t say on its own whether it warmed or cooled.`
+      ? `Over these ${length} years the ${PLUS_MINUS} is larger than the trend: the shaded wedge has room for a line that slopes down. A span this short can’t say on its own whether it warmed or cooled.`
       : `${formatNumber(fit.perDecade, 2, { sign: true })}${DEGREES} a decade for ${length} years comes to ${signed(rise)}.`;
   };
 
@@ -720,13 +842,14 @@ function adjustmentExample(root) {
   const largest = Number(moveJump.max);
   const still = movedStation(FIRST, LAST, PER_DECADE, FIRST, 0);
   const [lowest, highest] = extent([still.station]);
+  let on = false;
 
   const draw = (theme) => {
     const year = Number(moveYear.value);
     const jump = Number(moveJump.value);
-    const on = correct.checked;
     figure.querySelector('#move-year-value').textContent = year;
     figure.querySelector('#move-jump-value').textContent = signed(jump, 1);
+    correct.setAttribute('aria-pressed', String(on));
     correctedKey.hidden = !on;
 
     const { years, neighbours, station: reported } = movedStation(FIRST, LAST, PER_DECADE, year, jump);
@@ -739,15 +862,15 @@ function adjustmentExample(root) {
       domain: [FIRST, LAST],
       events: [{ at: year - 0.5, label: 'Station moves' }],
     };
-    const lines = (asReported, asCorrected) => {
+    const lines = (asReported, asCorrected, others = []) => {
       const list = [{ id: 'raw', name: 'As reported', color: theme.series.raw, kind: 'annual', values: asReported }];
       if (on) list.unshift({ id: 'adjusted', name: 'After correction', color: theme.series.adjusted, kind: 'annual', values: asCorrected });
-      return { layers: list, rows: [...list].reverse() };
+      return { layers: [...others, ...list], rows: [...list].reverse().concat(others) };
     };
     station.update({
       ...shared,
-      ...lines(reported, corrected),
-      label: 'Line chart of the station’s yearly anomalies, as reported and after correction.',
+      ...lines(reported, corrected, [{ id: 'neighbours', name: 'Neighbours', color: theme.secondary, kind: 'annual', values: neighbours, thin: true }]),
+      label: 'Line chart of the station’s yearly anomalies beside the average of its neighbours, as reported and after correction.',
       range: [lowest - largest, highest + largest],
     }, theme);
     gap.update({
@@ -759,9 +882,9 @@ function adjustmentExample(root) {
 
     const perDecade = (values) => signed(linearTrend(years, values).perDecade);
     showStats(stats, [
-      { label: 'Change per decade, neighbours', value: perDecade(neighbours) },
+      { label: 'Neighbours', value: perDecade(neighbours), color: theme.secondary },
       { label: 'Station as reported', value: perDecade(reported), color: theme.series.raw },
-      ...(on ? [{ label: 'Station after correction', value: perDecade(corrected), color: theme.series.adjusted }] : []),
+      { label: 'Station after correction', value: on ? perDecade(corrected) : EN_DASH, color: theme.series.adjusted },
     ]);
 
     if (jump === 0) {
@@ -769,14 +892,20 @@ function adjustmentExample(root) {
         ? `With no jump the step measures ${signed(measured)}, which is only the weather. The correction changes next to nothing.`
         : 'With no jump, the station and its neighbours tell the same story and the lower chart stays flat.';
     } else if (on) {
-      result.textContent = `The step in the lower chart measures ${signed(measured)}. Shifting every reading before ${year} by that much flattens the line. `
-        + 'It no longer sits on zero, which does no harm: a constant gap disappears once the station is compared with itself.';
+      result.textContent = `The step in the lower chart measures ${signed(measured)}. Shifting every reading before ${year} by that much `
+        + `brings the station into line with its neighbours, and the lower chart is flat again. `
+        + `The station now warms ${perDecade(corrected)} a decade against their ${perDecade(neighbours)}.`;
     } else {
-      result.textContent = `The move leaves a step of about ${signed(measured, 1)} in the lower chart, where the shared weather cancels out. Tick “Correct the jump” to take it out.`;
+      result.textContent = `The move leaves a step of about ${signed(measured, 1)} in the lower chart, where the shared weather cancels out. `
+        + `As reported, the station ${jump < 0 ? 'shows less warming than' : 'shows more warming than'} its neighbours. Press “Correct the jump” to take the step out.`;
     }
   };
 
-  for (const control of [moveYear, moveJump, correct]) control.addEventListener('input', () => draw(readTheme()));
+  for (const control of [moveYear, moveJump]) control.addEventListener('input', () => draw(readTheme()));
+  correct.addEventListener('click', () => {
+    on = !on;
+    draw(readTheme());
+  });
   return draw;
 }
 

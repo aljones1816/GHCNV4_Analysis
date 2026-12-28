@@ -1141,6 +1141,7 @@ function setUpTheme() {
 function setUpTabs() {
   const explain = byId('how-it-works');
   const links = [...document.querySelectorAll('.views a')];
+  const toData = document.querySelectorAll('a[data-view="data"]');
   const titles = { data: document.title, explain: 'How it works: anomalies, baselines, grid boxes and adjustments | simpleTemp' };
   let building = null;
 
@@ -1169,13 +1170,15 @@ function setUpTabs() {
   };
 
   // Going back to the data keeps its settings, which are in the address before the #.
-  links.find((link) => link.dataset.view === 'data').addEventListener('click', (event) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-    event.preventDefault();
-    if (window.location.hash) window.history.pushState(null, '', `${window.location.pathname}${window.location.search}`);
-    show();
-    window.scrollTo(0, 0);
-  });
+  for (const link of toData) {
+    link.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      if (window.location.hash) window.history.pushState(null, '', `${window.location.pathname}${window.location.search}`);
+      show();
+      window.scrollTo(0, 0);
+    });
+  }
   window.addEventListener('hashchange', show);
   window.addEventListener('popstate', show);
   show();

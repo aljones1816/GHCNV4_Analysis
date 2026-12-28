@@ -114,7 +114,7 @@ test('stations in hot squares give the wrong temperature but nearly the right ch
   const hottest = [...all].sort((a, b) => region.squares[b].usual - region.squares[a].usual).slice(0, 8);
   const hot = regionEstimates(region, hottest);
   assert.ok(hot.reading - truth.reading > 5);
-  assert.ok(Math.abs(hot.anomaly - truth.anomaly) < 0.4);
+  assert.ok(Math.abs(hot.anomaly - truth.anomaly) < 0.2);
 
   assert.equal(regionEstimates(region, []).reading, null);
 });

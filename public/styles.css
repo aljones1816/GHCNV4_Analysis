@@ -926,13 +926,14 @@ tbody tr:last-child > * {
 .jump {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 1.25rem;
-  margin-top: 1.25rem;
+  gap: 0 1.25rem;
+  margin-top: 1rem;
   font-size: 0.9375rem;
   font-weight: 600;
 }
 
 .jump a {
+  padding: 0.4rem 0;
   color: var(--ink-secondary);
 }
 
@@ -972,6 +973,14 @@ tbody tr:last-child > * {
   margin-top: 0.875rem;
 }
 
+/* The name of the idea, as the links at the top of the page call it. */
+.idea-text .idea-term {
+  margin: 0 0 0.4rem;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--ink-secondary);
+}
+
 .idea-text .idea-note {
   font-size: 0.9375rem;
   color: var(--ink-secondary);
@@ -1003,8 +1012,47 @@ tbody tr:last-child > * {
   opacity: 0.45;
 }
 
+/* What to do with the example comes first and reads as its title. */
+.demo-task {
+  max-width: 34em;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.demo-task + .figure-sub {
+  margin-top: 0.3rem;
+}
+
+/* What the example comes to sits under the controls, above the picture. */
+.demo-answer {
+  margin-top: 1.125rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.demo-answer .stats {
+  margin-top: 0;
+}
+
+.stats-title {
+  margin-bottom: 0.6rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.demo-result {
+  max-width: 46em;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.demo-result:empty {
+  display: none;
+}
+
 .demo > .plot,
-.demo > .panel {
+.demo > .panel,
+.demo > .globe {
   margin-top: 1rem;
 }
 
@@ -1014,10 +1062,6 @@ tbody tr:last-child > * {
 
 .demo .panel .legend {
   margin-top: 0;
-}
-
-.demo figcaption {
-  color: var(--ink);
 }
 
 /* The numbers an example comes down to */
@@ -1068,11 +1112,12 @@ tbody tr:last-child > * {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 3px;
+  max-width: 34rem;
   margin-top: 1rem;
   container-type: inline-size;
 }
 
-/* A square nobody measures is a faint version of its colour. */
+/* Every square shows its true value. A station is a ring and a pill, so the colour stays the value's alone. */
 .square {
   display: grid;
   place-items: center;
@@ -1080,13 +1125,14 @@ tbody tr:last-child > * {
   padding: 0;
   border: 0;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--fill) 50%, var(--surface));
+  background: var(--fill);
+  color: var(--on-fill);
   font: inherit;
   cursor: pointer;
 }
 
 .square.has-station {
-  background: var(--fill);
+  box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 3.5px var(--surface);
 }
 
 .square:hover {
@@ -1100,41 +1146,105 @@ tbody tr:last-child > * {
 }
 
 .square-value {
-  padding: 0 0.4em;
+  padding: 0 0.35em;
   border-radius: 1em;
+  font-size: clamp(0.625rem, 2.6cqi, 0.8125rem);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.has-station .square-value {
   background: var(--surface);
   color: var(--ink);
-  font-size: clamp(0.625rem, 2.5cqi, 0.8125rem);
+  font-weight: 700;
+}
+
+/* How far each way of averaging lands from the truth, on one scale */
+
+.misses {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(6rem, 1fr) minmax(0, 8.5rem);
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-top: 1.125rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.miss-title {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.miss-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
+}
+
+.miss-title,
+.miss-text {
+  grid-column: 1;
+}
+
+.miss-ends {
+  grid-column: 2;
+}
+
+.miss-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.miss-value {
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+}
+
+.miss-value strong {
+  margin-right: 0.15em;
+  font-size: 1.375rem;
+  font-weight: 720;
+  font-stretch: 80%;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* The truth is the line down the middle; the bar is the distance from it. */
+.miss-track {
+  position: relative;
+  height: 1.25rem;
+  border-radius: 3px;
+  background: var(--wash);
+}
+
+.miss-track::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: var(--ink);
+}
+
+.miss-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--from);
+  width: max(3px, var(--size));
+  background: var(--series-raw);
+}
+
+.miss-off {
+  font-size: 0.9375rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  line-height: 1.55;
-}
-
-.square-value:empty {
-  display: none;
-}
-
-/* The truth beside what the stations say, both ways of averaging */
-.compare {
-  margin-top: 1rem;
-}
-
-.compare th,
-.compare td:last-child {
-  white-space: normal;
-}
-
-.compare th:first-child,
-.compare td:first-child {
-  padding-left: 0;
-}
-
-.compare td {
-  font-size: 1rem;
-}
-
-.compare td:nth-child(3) {
-  font-weight: 700;
 }
 
 .grid-legend {
@@ -1214,14 +1324,151 @@ tbody tr:last-child > * {
   text-align: center;
 }
 
-.globe svg {
-  cursor: pointer;
-  touch-action: none;
+/* The globe's boxes to scale, with the poles and the equator named beside it */
+
+.globe {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
 }
 
+.globe-marks {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  line-height: 1;
+  color: var(--ink-secondary);
+  text-align: right;
+}
+
+.globe svg {
+  display: block;
+  cursor: pointer;
+}
+
+.demo-answer.with-picture {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0 1.5rem;
+}
+
+.with-picture .stats {
+  column-gap: 1.75rem;
+}
+
+.with-picture .demo-result {
+  grid-column: 1 / -1;
+}
+
+/* One box at the equator beside one from the chosen row */
+.box-pair {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.pair-box {
+  display: grid;
+  gap: 0.35rem;
+  width: 5.5rem;
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
+}
+
+.pair-shape {
+  width: calc(3.25rem * var(--share, 1));
+  height: 3.25rem;
+  border-radius: 2px;
+  background: var(--axis);
+}
+
+.pair-shape.chosen {
+  min-width: 1px;
+  background: var(--series-raw);
+}
+
+/* The wedge a trend's ± allows, as the legend shows it */
+.legend-swatch {
+  width: 1.25rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+/* Where the page ends: back to the charts */
+.idea-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  padding-top: clamp(1.75rem, 4vw, 2.75rem);
+  border-top: 1px solid var(--border);
+}
+
+.idea-end h2 {
+  font-size: clamp(1.375rem, 1.15rem + 0.9vw, 1.75rem);
+  font-weight: 720;
+  font-stretch: 82%;
+  line-height: 1.12;
+}
+
+.idea-end .quiet-button {
+  display: inline-flex;
+  align-items: center;
+  height: 2.75rem;
+  padding: 0 1.125rem;
+  text-decoration: none;
+}
+
+/* In one column the example comes straight after the opening paragraph, and the rest of the words follow it. */
 @media (max-width: 62rem) {
   .idea {
     grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .idea-text {
+    display: contents;
+  }
+
+  .idea > .demo {
+    order: 1;
+    margin-top: 1.25rem;
+  }
+
+  .idea-text .idea-more {
+    order: 2;
+  }
+
+  .idea-text :not(.idea-more) + .idea-more {
+    margin-top: 1.25rem;
+  }
+}
+
+/* Fingers need more to aim at than a mouse does. */
+@media (pointer: coarse) {
+  .explain .quiet-button {
+    min-height: 2.75rem;
+  }
+
+  .views a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  .explain .stepper .quiet-button {
+    width: 2.75rem;
+  }
+
+  .explain input[type="range"] {
+    height: 2.75rem;
+  }
+
+  .jump a {
+    padding: 0.7rem 0;
   }
 }
 
@@ -1315,10 +1562,32 @@ tbody tr:last-child > * {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .compare th,
-  .compare td {
-    padding-right: 0.25rem;
-    padding-left: 0.5rem;
+  /* The words on a line of their own, then the bar with how far off it is. */
+  .misses {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.4rem 0.75rem;
+  }
+
+  .miss-title,
+  .miss-text {
+    grid-column: 1 / -1;
+  }
+
+  .miss-ends {
+    grid-column: 1;
+  }
+
+  .miss-text:not(:first-of-type) {
+    margin-top: 0.4rem;
+  }
+
+  .miss-off {
+    min-width: 6.75rem;
+  }
+
+  .demo-answer.with-picture {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem 0;
   }
 
   .control-end {

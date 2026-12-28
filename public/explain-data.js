@@ -91,7 +91,7 @@ export function averageAcross(series) {
  * An invented region cut into squares. Each square has a temperature that is
  * usual for it (cold in the north and on the mountains in the north-west, hot
  * in the south) and a reading for this year. This year is warmer than usual
- * everywhere, and more so in the north.
+ * everywhere, and a little more so in the north.
  *
  * Over the whole region the usual temperature averages exactly 15.0 °C and
  * this year exactly 1.0 °C more, so there is a known answer to compare with.
@@ -107,7 +107,7 @@ export function knownRegion(columns = 8, rows = 6) {
     const north = 1 - row / (rows - 1);
     const onMountain = (row === 1 || row === 2) && (column === 1 || column === 2);
     usual.push(24 - 14 * north + 0.3 * column + 1.2 * random() - (onMountain ? 5 : 0));
-    change.push(0.75 + 0.5 * north + 0.1 * random());
+    change.push(0.87 + 0.26 * north + 0.08 * random());
   }
   // Shift every square alike so the average lands on the target, in whole tenths of a degree.
   const settle = (values, target) => {
@@ -190,8 +190,10 @@ export function boxShape(lat, size = 5) {
 
 /**
  * A station and the average of its neighbours, as yearly anomalies. They
- * share the region's warming and its warm and cool years. From `moveYear`
- * on, everything the station reports is off by `jump`.
+ * share the region's warming and its warm and cool years. In `moveYear` the
+ * station's readings shift by `jump`. Where it stands now is taken as the
+ * footing it shares with its neighbours, so it is the years before the move
+ * that sit apart from them.
  */
 export function movedStation(firstYear, lastYear, perDecade, moveYear, jump) {
   const count = lastYear - firstYear + 1;
@@ -203,7 +205,7 @@ export function movedStation(firstYear, lastYear, perDecade, moveYear, jump) {
   return {
     years,
     neighbours: region.map((value) => value + 0.05 * nearby()),
-    station: region.map((value, i) => value + 0.12 * own() + (years[i] >= moveYear ? jump : 0)),
+    station: region.map((value, i) => value + 0.12 * own() - (years[i] < moveYear ? jump : 0)),
   };
 }
 
