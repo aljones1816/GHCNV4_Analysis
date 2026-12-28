@@ -4,6 +4,7 @@ Any failed download raises, so a scheduled run stops instead of
 publishing a partial update.
 """
 
+import re
 import shutil
 import tarfile
 import time
@@ -21,6 +22,16 @@ GISS_URL = ('https://data.giss.nasa.gov/gistemp/graphs_v4/graph_data/'
 # CRUTEM5.0_gl.txt stopped updating in mid-2025; 5.2 is the maintained file.
 CRUTEM_URL = 'https://crudata.uea.ac.uk/cru/data/temperature/CRUTEM5.2_{area}.txt'
 CRUTEM_AREAS = ('gl', 'nh', 'sh')
+
+# Sea surface temperature. ICOADS is NOAA's archive of ship and buoy reports,
+# here as the plain monthly average of the readings in each 2x2 degree box,
+# with no adjustments: "enh" from every kind of instrument, "std" from ships
+# alone. HadSST4 is the Met Office's adjusted record on a 5x5 degree grid; its
+# file name carries a version number, so the name is read off the download page.
+ICOADS_URL = 'https://downloads.psl.noaa.gov/Datasets/icoads/2degree/{kind}/sst.mean.nc'
+ICOADS_KINDS = ('enh', 'std')
+HADSST_PAGE = 'https://www.metoffice.gov.uk/hadobs/hadsst4/data/download.html'
+HADSST_FILE = re.compile(r'href="([^"]*/)?(HadSST\.[\d.]+)_median\.nc"')
 
 USER_AGENT = 'ghcnv4-analysis-pipeline'
 
@@ -69,11 +80,34 @@ def download_crutem_data():
         fetch(CRUTEM_URL.format(area=area), RAW_DIR / f'crutem_{area}.txt')
 
 
+def download_icoads_data():
+    for kind in ICOADS_KINDS:
+        fetch(ICOADS_URL.format(kind=kind), RAW_DIR / f'icoads_{kind}.nc')
+
+
+def download_hadsst_data():
+    page = fetch(HADSST_PAGE, RAW_DIR / 'hadsst_download_page.html')
+    match = HADSST_FILE.search(page.read_text(errors='replace'))
+    if not match:
+        raise RuntimeError(f'No adjusted HadSST file is linked from {HADSST_PAGE}')
+    folder, version = match.group(1) or '', match.group(2)
+    fetch(f'{HADSST_PAGE.rsplit("/", 1)[0]}/{folder}{version}_median.nc', RAW_DIR / 'hadsst_adjusted.nc')
+    (RAW_DIR / 'hadsst_version.txt').write_text(version + '\n')
+    page.unlink()
+
+
+def download_ocean_data():
+    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    download_icoads_data()
+    download_hadsst_data()
+
+
 def download_all_data():
     clean_previous_data()
     download_ghcn_data()
     download_giss_data()
     download_crutem_data()
+    download_ocean_data()
 
 
 if __name__ == '__main__':

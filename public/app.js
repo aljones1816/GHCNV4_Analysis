@@ -31,6 +31,42 @@ const NOUNS = {
 };
 const nounFor = (line) => NOUNS[line.id] || line.name;
 
+// The page has two views, the land and the ocean. Each has its own places,
+// lines and map data; these are the files and the wording that differ.
+const whole = (value) => Math.round(value).toLocaleString('en-US');
+const SURFACES = {
+  land: {
+    gridFile: 'data/grid.json',
+    area: 'land',
+    adjustedNote: 'The same stations after NOAA’s corrections.',
+    bandCaption: 'The shaded band shows how far off the raw line could be because parts of the land have no weather stations.',
+    bandTitle: 'Shade how far off the raw line could be because parts of the land have no stations',
+    coverageSubtitle: 'The land is divided into 5° boxes; a box counts as covered when at least one station in it reports.',
+    countHeading: 'Stations reporting',
+    countName: 'Stations',
+    countLabel: 'Line chart of the number of stations reporting, by year.',
+    coverageNow: (year, count, percent) => `In ${year}, ${whole(count)} stations covered ${percent}% of the land here.`,
+    coverageRule: (baseline) => `A station is only counted if it has enough readings in ${baseline} to be compared with itself.`,
+    mapKey: 'Land with no readings',
+    mapEmpty: 'Boxes with no stations stay empty rather than being estimated from their neighbours.',
+  },
+  ocean: {
+    gridFile: 'data/grid-ocean.json',
+    area: 'ocean',
+    adjustedNote: 'The UK Met Office’s record, after its corrections.',
+    bandCaption: 'The shaded band shows how far off the raw line could be because parts of the ocean have no readings.',
+    bandTitle: 'Shade how far off the raw line could be because parts of the ocean have no readings',
+    coverageSubtitle: 'The ocean is divided into 5° boxes; a box counts as covered when there is a reading anywhere in it.',
+    countHeading: '2° boxes with readings',
+    countName: '2° boxes',
+    countLabel: 'Line chart of the number of 2° boxes of ocean with readings, by year.',
+    coverageNow: (year, count, percent) => `In ${year}, readings in ${whole(count)} boxes 2° on a side covered ${percent}% of the ocean here.`,
+    coverageRule: (baseline) => `A 2° box is only counted if it has enough readings in ${baseline} to be compared with itself.`,
+    mapKey: 'Land',
+    mapEmpty: 'Boxes with no readings stay empty rather than being estimated from their neighbours.',
+  },
+};
+
 // Thresholds of the map's colour steps: the half-width of the neutral middle
 // bin, then the upper edge of the first four steps either side of it.
 const MAP_EDGES = {
@@ -61,8 +97,9 @@ const state = {
 };
 
 let data = null;
-let grid = null;
+let grid = null;      // the map data of the view on show, once it has loaded
 let land = null;
+const grids = {};     // surface -> its map data, or 'loading' or 'failed'
 const figures = {};
 
 const byId = (id) => document.getElementById(id);
@@ -91,8 +128,13 @@ const firstYear = () => data.first_year;
 const newestYear = () => data.first_year + Math.floor((data.months - 1) / 12);
 /** Calendar-year averages stop at the last complete year; months and seasons run to the newest month. */
 const lastYearFor = (period) => (period === 'year' ? data.last_complete_year : newestYear());
-const regionName = () => data.regions.find((region) => region.id === state.region).name;
-const seriesHere = () => data.series.filter((series) => !series.regions || series.regions.includes(state.region));
+const currentRegion = () => data.regions.find((region) => region.id === state.region);
+const regionName = () => currentRegion().name;
+/** 'land' or 'ocean': which of the two views the chosen place belongs to. */
+const surface = () => currentRegion().surface;
+const words = () => SURFACES[surface()];
+const seriesHere = () => data.series.filter((series) => series.surface === surface()
+  && (!series.regions || series.regions.includes(state.region)));
 const shownHere = () => seriesHere().filter((series) => state.visible.has(series.id));
 
 /* ---------- Deriving what to draw ---------- */
@@ -363,7 +405,7 @@ function renderHeadline(based, points, theme) {
   ]);
   byId('headline-tiles').replaceChildren(
     tile('Raw readings', theme.series[RAW_ID], raw, 'Warming with no adjustments at all.'),
-    tile('Adjusted readings', theme.series[ADJUSTED_ID], adjusted, 'The same stations after NOAA’s corrections.'),
+    tile('Adjusted readings', theme.series[ADJUSTED_ID], adjusted, words().adjustedNote),
     tile('The difference', null, gap, gap < 0 ? 'What the adjustments take away.' : 'What the adjustments add.'),
   );
 
@@ -396,9 +438,10 @@ function seriesCaption(model) {
     sentences.push(`Change per decade over ${rangeLabel()}: ${listWithAnd(each)}.`);
   }
   if (model.bands.length) {
-    sentences.push('The shaded band shows how far off the raw line could be because parts of the land have no weather stations.');
+    sentences.push(words().bandCaption);
   }
-  const missing = data.series.filter((series) => state.visible.has(series.id) && series.regions && !series.regions.includes(state.region));
+  const missing = data.series.filter((series) => series.surface === surface() && state.visible.has(series.id)
+    && series.regions && !series.regions.includes(state.region));
   if (missing.length) {
     const names = listWithAnd(missing.map(nounFor));
     sentences.push(`${names[0].toUpperCase()}${names.slice(1)} ${missing.length > 1 ? 'are' : 'is'} not published for this region.`);
@@ -525,7 +568,7 @@ function setUpCoverage() {
     caption: part('caption'),
     panels: part('panels'),
     table: part('table'),
-    percent: createChart(part('plot-percent'), { label: 'Line chart of the share of land area in grid boxes with a station, by year.' }),
+    percent: createChart(part('plot-percent'), { label: 'Line chart of the share of the area in grid boxes with a reading, by year.' }),
     stations: createChart(part('plot-stations'), { label: 'Line chart of the number of stations reporting, by year.' }),
     showTable: false,
     years: [],
@@ -539,7 +582,7 @@ function setUpCoverage() {
     render();
   });
   part('download-csv').addEventListener('click', () => {
-    const lines = ['Year,Land area covered (%),Stations reporting'];
+    const lines = [`Year,${words().area === 'land' ? 'Land' : 'Ocean'} area covered (%),${words().countHeading}`];
     figure.years.forEach((year, i) => lines.push(`${year},${figure.values.percent[i]},${figure.values.stations[i]}`));
     saveFile(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' }), `simpletemp_coverage_${state.region}_${figure.years[0]}-${figure.years[figure.years.length - 1]}.csv`);
   });
@@ -557,11 +600,13 @@ function renderCoverage(theme) {
   figure.years = years;
   figure.values = { percent, stations };
 
-  figure.subtitle.textContent = `${regionName()}. The land is divided into 5° boxes; a box counts as covered when at least one station in it reports.`;
+  const { area, countHeading, countName, countLabel } = words();
+  figure.subtitle.textContent = `${regionName()}. ${words().coverageSubtitle}`;
   figure.panels.hidden = figure.showTable;
   figure.table.hidden = !figure.showTable;
 
-  const model = (name, values, format, tickFormat) => ({
+  const model = (name, label, values, format, tickFormat) => ({
+    label,
     xs: years,
     labels: years.map(String),
     domain: [years[0], years[years.length - 1]],
@@ -571,30 +616,31 @@ function renderCoverage(theme) {
     format,
     tickFormat,
   });
-  const whole = (value) => Math.round(value).toLocaleString('en-US');
+  const areaTitle = `${area[0].toUpperCase()}${area.slice(1)}`;
   if (figure.showTable) {
     figure.table.replaceChildren(simpleTable(
-      ['Year', 'Land area covered', 'Stations reporting'],
+      ['Year', `${areaTitle} area covered`, countHeading],
       years.map((year, i) => [String(year), `${formatNumber(percent[i], 1)}%`, whole(stations[i])]),
     ));
   } else {
-    figure.percent.update(model('Land covered', percent, (value) => `${formatNumber(value, 1)}%`, (tick) => `${tick}%`), theme);
-    figure.stations.update(model('Stations', stations, whole, whole), theme);
+    figure.percent.update(model(
+      `${areaTitle} covered`, `Line chart of the share of the ${area} in grid boxes with a reading, by year.`,
+      percent, (value) => `${formatNumber(value, 1)}%`, (tick) => `${tick}%`,
+    ), theme);
+    figure.stations.update(model(countName, countLabel, stations, whole, whole), theme);
   }
 
   const last = years.length - 1;
   const peak = describe(years, percent).max;
-  figure.caption.textContent = `In ${years[last]}, ${whole(stations[last])} stations covered ${formatNumber(percent[last], 0)}% of the land here. `
-    + `The most was ${formatNumber(peak.value, 0)}%, in ${peak.year}. A station is only counted if it has enough readings in ${data.station_baseline.join(EN_DASH)} to be compared with itself.`;
+  figure.caption.textContent = `${words().coverageNow(years[last], stations[last], formatNumber(percent[last], 0))} `
+    + `The most was ${formatNumber(peak.value, 0)}%, in ${peak.year}. ${words().coverageRule(data.station_baseline.join(EN_DASH))}`;
 }
 
 /* ---------- Map ---------- */
 
-const gridRows = { raw: [], adjusted: [] };
-
 /** One year of one data set as numbers in °C, parsed on first use. */
 function gridYear(dataset, yearIndex) {
-  const cache = gridRows[dataset];
+  const cache = grid.parsed[dataset];
   if (!cache[yearIndex]) {
     cache[yearIndex] = grid[dataset][yearIndex].split(',').map((field) => (field === '' ? null : Number(field) / 100));
   }
@@ -641,7 +687,7 @@ function scaleLegend(edges, theme, unit) {
     const edge = element('span', { className: 'scale-edge', textContent: isLast ? '' : formatNumber(step.edge, 2, { sign: true }).replace(/\.?0+$/, '') });
     return element('div', { className: 'scale-step' }, [swatch, edge]);
   }));
-  const noData = element('span', { className: 'scale-key' }, [element('span', { className: 'scale-swatch' }), 'Land with no readings']);
+  const noData = element('span', { className: 'scale-key' }, [element('span', { className: 'scale-swatch' }), words().mapKey]);
   noData.firstChild.style.setProperty('--swatch', theme.map.land);
   const ends = element('div', { className: 'scale-end' }, [
     element('span', { textContent: state.mapData === 'difference' ? 'Raw cooler' : 'Cooler' }),
@@ -651,9 +697,48 @@ function scaleLegend(edges, theme, unit) {
   return [element('div', {}, [ends, scale]), noData];
 }
 
+/** Fetch the map data for one view, and the land outline with the first of them. */
+async function loadGrid(which) {
+  if (grids[which]) return;
+  grids[which] = 'loading';
+  try {
+    const [gridResponse, landResponse] = await Promise.all([
+      fetch(SURFACES[which].gridFile),
+      land ? null : fetch('data/land.json'),
+    ]);
+    if (!gridResponse.ok || (landResponse && !landResponse.ok)) throw new Error('map data unavailable');
+    const loaded = await gridResponse.json();
+    if (landResponse) land = await landResponse.json();
+    loaded.parsed = { raw: [], adjusted: [] };
+    grids[which] = loaded;
+  } catch (error) {
+    console.error(error);
+    grids[which] = 'failed';
+  }
+  render();
+}
+
 function renderMap(theme) {
   const figure = figures.map;
-  if (!figure || !grid || !land) return;
+  if (!figure) return;
+  const loaded = grids[surface()];
+  grid = typeof loaded === 'object' ? loaded : null;
+  figure.mount.hidden = !grid;
+  figure.message.hidden = Boolean(grid);
+  if (!grid) {
+    figure.message.textContent = loaded === 'failed' ? 'The map data didn’t load. Reload the page to try again.' : 'Loading the map…';
+    figure.subtitle.textContent = '';
+    figure.caption.textContent = '';
+    figure.legend.replaceChildren();
+    figure.root.querySelector('[data-role="download-csv"]').disabled = true;
+    loadGrid(surface());
+    return;
+  }
+  const lastYear = grid.first_year + grid.years - 1;
+  const slider = byId('map-year');
+  slider.min = grid.first_year;
+  slider.max = lastYear;
+  if (state.mapYear === null || state.mapYear < grid.first_year || state.mapYear > lastYear) state.mapYear = lastYear;
   const isTrend = state.mapShow === 'trend';
   const isDifference = state.mapData === 'difference';
   const years = mapYears();
@@ -664,7 +749,7 @@ function renderMap(theme) {
   const when = isTrend ? `${years[0]}${EN_DASH}${years[years.length - 1]}` : String(state.mapYear);
 
   figure.values = values;
-  figure.fileName = `simpletemp_map_${state.mapData}_${state.mapShow}_${when.replace(EN_DASH, '-')}.csv`;
+  figure.fileName = `simpletemp_map_${surface()}_${state.mapData}_${state.mapShow}_${when.replace(EN_DASH, '-')}.csv`;
   if (isTrend) {
     figure.subtitle.textContent = isDifference
       ? `How much faster or slower each 5° box warms in the raw readings than in the adjusted ones, ${when}, in °C per decade.`
@@ -704,9 +789,9 @@ function renderMap(theme) {
   }, theme);
 
   const filled = values.filter(isNumber).length;
-  const counts = `${filled.toLocaleString('en-US')} of ${values.length.toLocaleString('en-US')} land boxes`;
+  const counts = `${filled.toLocaleString('en-US')} of ${values.length.toLocaleString('en-US')} ${words().area} boxes`;
   figure.caption.textContent = `${isTrend ? `${counts} have enough years of readings for ${when}` : `${counts} have readings for ${when}`}. `
-    + 'Boxes with no stations stay empty rather than being estimated from their neighbours.';
+    + words().mapEmpty;
   figure.root.querySelector('[data-role="download-csv"]').disabled = false;
 }
 
@@ -764,27 +849,18 @@ function setUpMap() {
     saveFile(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' }), figure.fileName);
   });
 
-  const loadMap = async () => {
-    try {
-      const [gridResponse, landResponse] = await Promise.all([fetch('data/grid.json'), fetch('data/land.json')]);
-      if (!gridResponse.ok || !landResponse.ok) throw new Error('map data unavailable');
-      [grid, land] = await Promise.all([gridResponse.json(), landResponse.json()]);
-    } catch (error) {
-      console.error(error);
-      part('plot').querySelector('.plot-message').textContent = 'The map data didn’t load. Reload the page to try again.';
-      return;
-    }
-    const lastYear = grid.first_year + grid.years - 1;
-    slider.min = grid.first_year;
-    slider.max = lastYear;
-    if (state.mapYear === null || state.mapYear < grid.first_year || state.mapYear > lastYear) state.mapYear = lastYear;
-    const mount = element('div');
-    part('plot').replaceChildren(mount);
+  // From here on every render draws the map, fetching the data of the view on show if it has to.
+  const loadMap = () => {
+    const mount = element('div', { hidden: true });
+    const message = element('p', { className: 'plot-message', textContent: 'Loading the map…' });
+    part('plot').replaceChildren(mount, message);
     figures.map = {
       root,
       subtitle: part('subtitle'),
       legend: part('legend'),
       caption: part('caption'),
+      mount,
+      message,
       map: createMap(mount),
       values: [],
       fileName: '',
@@ -821,7 +897,7 @@ function render() {
     : null;
   const seriesModel = buildModel(seriesLines, points, {
     sigma,
-    label: `Line chart of land temperature anomaly for ${where}, one line per series.`,
+    label: `Line chart of ${words().area} temperature anomaly for ${where}, one line per series.`,
   });
   const differenceModel = buildModel(differenceLines, points, {
     symmetric: true,
@@ -829,6 +905,7 @@ function render() {
     label: `Line chart of the raw series minus each adjusted record for ${where}.`,
   });
 
+  for (const node of document.querySelectorAll('[data-surface]')) node.hidden = node.dataset.surface !== surface();
   renderHeadline(based, points, theme);
 
   const series = figures.series;
@@ -858,7 +935,18 @@ function render() {
 
 function syncControls() {
   const last = lastYearFor(state.period);
-  byId('region').value = state.region;
+  for (const button of document.querySelectorAll('[data-choose-surface]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.chooseSurface === surface()));
+  }
+  // The list of places is the list for the view on show.
+  const places = byId('region');
+  if (places.dataset.surface !== surface()) {
+    places.dataset.surface = surface();
+    places.replaceChildren(...data.regions
+      .filter((region) => region.surface === surface())
+      .map((region) => element('option', { value: region.id, textContent: region.name })));
+  }
+  places.value = state.region;
   byId('period').value = state.period;
   byId('from-year').value = state.from;
   byId('to-year').value = state.to;
@@ -877,7 +965,7 @@ function syncControls() {
   band.disabled = !bandAvailable;
   band.checked = state.band && bandAvailable;
   byId('show-band-holder').title = bandAvailable
-    ? 'Shade how far off the raw line could be because parts of the land have no stations'
+    ? words().bandTitle
     : 'Only worked out for yearly averages';
 
   for (const button of document.querySelectorAll('.presets button')) {
@@ -893,9 +981,15 @@ function setUpControls() {
   fromInput.min = firstYear();
   toInput.min = firstYear();
 
-  byId('region').replaceChildren(
-    ...data.regions.map((region) => element('option', { value: region.id, textContent: region.name })),
-  );
+  for (const button of document.querySelectorAll('[data-choose-surface]')) {
+    button.addEventListener('click', () => {
+      // Switching view opens it on its first place, the global one.
+      if (button.dataset.chooseSurface !== surface()) {
+        state.region = data.regions.find((region) => region.surface === button.dataset.chooseSurface).id;
+      }
+      render();
+    });
+  }
   byId('region').addEventListener('change', (event) => {
     state.region = event.target.value;
     render();
@@ -1020,7 +1114,7 @@ function writeUrl() {
   set('values', state.annual ? 1 : 0, 1);
   set('trend', state.trend ? 1 : 0, 0);
   set('band', state.band ? 1 : 0, 0);
-  const visible = data.series.map((series) => series.id).filter((id) => state.visible.has(id));
+  const visible = [...new Set(data.series.map((series) => series.id))].filter((id) => state.visible.has(id));
   set('series', visible.join(',') || 'none', DEFAULT_VISIBLE.join(','));
   set('map', state.mapData, 'raw');
   set('mapshow', state.mapShow, 'anomaly');
@@ -1122,11 +1216,14 @@ function renderColophon() {
     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
   });
   const release = data.ghcn_version ? ` GHCN release ${data.ghcn_version.replace(/^ghcnm\./, '')}.` : '';
-  const summary = data.summary.raw;
+  const summary = data.summary.land.raw;
+  const sea = data.summary.ocean.raw;
   const count = (n) => n.toLocaleString('en-US');
+  const baseline = data.station_baseline.join(EN_DASH);
   byId('updated').textContent = `Data last updated ${updated}.${release} It refreshes monthly. `
-    + `The raw series uses ${count(summary.stations_used)} of the ${count(summary.stations_in_file)} stations in the file `
-    + `(the rest have too few readings in ${data.station_baseline.join(EN_DASH)} to set a baseline) and leaves out the ${count(summary.values_failing_qc)} readings that failed NOAA’s quality checks.`;
+    + `On land, the raw series uses ${count(summary.stations_used)} of the ${count(summary.stations_in_file)} stations in the file `
+    + `(the rest have too few readings in ${baseline} to set a baseline) and leaves out the ${count(summary.values_failing_qc)} readings that failed NOAA’s quality checks. `
+    + `At sea, it uses ${count(sea.boxes_used)} of the ${count(sea.boxes_in_file)} 2° boxes that have ever had a reading (the rest, again, have too few in ${baseline}).`;
 }
 
 async function start() {
@@ -1150,7 +1247,7 @@ async function start() {
     || state.baseline.join('-') !== '1961-1990' || state.to !== lastYearFor(state.period)
     || ![firstYear(), 1950, 1980].includes(state.from);
   setUpFigure('series', {
-    label: 'Line chart of land temperature anomaly for each series.',
+    label: 'Line chart of temperature anomaly for each series.',
     fileStem: 'simpletemp_anomaly',
   });
   setUpFigure('difference', {

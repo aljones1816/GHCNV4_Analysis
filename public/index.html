@@ -6,7 +6,7 @@
     <title>simpleTemp: global land warming from raw thermometer readings</title>
     <meta
       name="description"
-      content="What global land warming looks like with no adjustments: raw station readings from NOAA’s GHCN archive, compared with the same stations after adjustment and with the NASA and CRU records."
+      content="What global land warming looks like with no adjustments: raw station readings from NOAA’s GHCN archive, compared with the same stations after adjustment and with the NASA and CRU records. The same for the sea surface, from raw ship and buoy readings."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="simpleTemp" />
@@ -44,13 +44,24 @@
       </header>
 
       <main>
-        <section class="intro">
+        <section class="intro" data-surface="land">
           <h1>Global land warming, from raw thermometer readings alone</h1>
           <p class="deck">
             Official temperature records are adjusted before they are published, to correct for
             things like weather stations being moved. What happens if you skip the adjustments?
             This site averages the raw readings from thousands of weather stations on land,
             exactly as they were reported, and sets the result beside the adjusted version.
+          </p>
+        </section>
+
+        <section class="intro" data-surface="ocean" hidden>
+          <h1>Ocean warming, from raw thermometer readings alone</h1>
+          <p class="deck">
+            Records of the sea’s temperature are adjusted before they are published too, mostly
+            because the way ships measure it has changed: from buckets hauled on deck, to the
+            engine’s water intake, to automatic buoys. What happens if you skip the adjustments?
+            This view averages the raw readings from ships and buoys, exactly as they were
+            reported, and sets the result beside the adjusted version.
           </p>
         </section>
 
@@ -61,6 +72,14 @@
         </section>
 
         <form class="controls" id="controls" aria-label="Chart settings">
+          <fieldset class="control">
+            <legend>Readings from</legend>
+            <div class="control-row surfaces">
+              <button type="button" class="quiet-button" data-choose-surface="land">Land</button>
+              <button type="button" class="quiet-button" data-choose-surface="ocean">Ocean</button>
+            </div>
+          </fieldset>
+
           <div class="control">
             <label for="region">Place</label>
             <select id="region"></select>
@@ -216,7 +235,10 @@
         <figure class="figure" id="figure-coverage">
           <div class="figure-head">
             <div>
-              <h2>How much of the land has a weather station</h2>
+              <h2>
+                <span data-surface="land">How much of the land has a weather station</span>
+                <span data-surface="ocean" hidden>How much of the ocean has readings</span>
+              </h2>
               <p class="figure-sub" data-role="subtitle"></p>
             </div>
             <div class="figure-actions">
@@ -226,11 +248,17 @@
           </div>
           <div class="panels" data-role="panels">
             <div class="panel">
-              <h3>Share of the land covered</h3>
+              <h3>
+                <span data-surface="land">Share of the land covered</span>
+                <span data-surface="ocean" hidden>Share of the ocean covered</span>
+              </h3>
               <div class="plot" data-role="plot-percent"></div>
             </div>
             <div class="panel">
-              <h3>Number of stations</h3>
+              <h3>
+                <span data-surface="land">Number of stations</span>
+                <span data-surface="ocean" hidden>Number of 2° boxes with readings</span>
+              </h3>
               <div class="plot" data-role="plot-stations"></div>
             </div>
           </div>
@@ -253,7 +281,7 @@
           </section>
         </details>
 
-        <section class="method">
+        <section class="method" data-surface="land">
           <div>
             <h2>How the raw line is made</h2>
             <ol>
@@ -299,6 +327,70 @@
             <h2 class="method-next">Check it yourself</h2>
             <p class="method-note">
               The code is public and short. One command downloads NOAA’s files and reproduces the
+              three numbers at the top of this page:
+              <a href="https://github.com/aljones1816/GHCNV4_Analysis#replicate-it-yourself">step-by-step instructions</a>.
+            </p>
+          </div>
+        </section>
+
+        <section class="method" data-surface="ocean" hidden>
+          <div>
+            <h2>How the raw line is made</h2>
+            <ol>
+              <li>
+                <strong>Read the box averages.</strong> Ships move, so there are no fixed stations
+                at sea. NOAA’s archive of ship and buoy reports gives the plain average of the raw
+                readings in each 2° box of ocean, month by month. Those averages are used as they
+                are.
+              </li>
+              <li>
+                <strong>Compare each box with itself.</strong> Each 2° box is treated like a
+                weather station: every monthly value becomes how much warmer or cooler it was than
+                that box’s own 1961–1990 average for the month. That way tropical and polar water
+                can be averaged together.
+              </li>
+              <li>
+                <strong>Average nearby boxes.</strong> Average the 2° boxes inside each box 5° on a
+                side, the same boxes used on land, so that busy shipping lanes don’t count for
+                more than they should.
+              </li>
+              <li>
+                <strong>Average the boxes.</strong> Bigger boxes and boxes with more sea count for
+                more. The northern and southern halves of the world are averaged separately, then
+                combined.
+              </li>
+            </ol>
+            <p class="method-note">
+              These are the same four steps as on land, run by the same code. The adjusted line is
+              the UK Met Office’s record. It is published already as 5° boxes, so it goes through
+              step 4 only.
+            </p>
+          </div>
+          <div>
+            <h2>What this leaves out</h2>
+            <ul>
+              <li>
+                No corrections of any kind: not for the change from buckets to engine intakes to
+                buoys, each of which reads a little differently. Those corrections are what the
+                adjusted line adds. Early bucket readings ran cold, so over the whole record
+                the adjustments make the warming at sea smaller, not larger. Since 1950 they
+                add to it.
+              </li>
+              <li>
+                No guessing where there are no readings. Empty boxes stay empty, which leaves out
+                the ice-covered polar seas and, in the early years, much of the southern ocean.
+              </li>
+              <li>
+                The two lines come from different organisations. The Met Office starts from much
+                the same ship and buoy reports but checks and averages them its own way, so a
+                small part of the gap is that and not the adjustments. Averaging the Met Office’s
+                own unadjusted file this way gives the same warming as the raw line here to
+                within a few hundredths of a degree.
+              </li>
+            </ul>
+            <h2 class="method-next">Check it yourself</h2>
+            <p class="method-note">
+              The code is public and short. One command downloads the files and reproduces the
               three numbers at the top of this page:
               <a href="https://github.com/aljones1816/GHCNV4_Analysis#replicate-it-yourself">step-by-step instructions</a>.
             </p>

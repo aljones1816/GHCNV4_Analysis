@@ -37,7 +37,11 @@ LANDMASK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'landma
 
 @dataclass
 class Release:
-    """One GHCN-M file as arrays: a row per station-year, a column per month."""
+    """One source file as arrays: a row per station-year, a column per month.
+
+    At sea, where nothing stays put, a 2-degree box of ocean takes the place
+    of a station (see ocean_grid.read_icoads).
+    """
     station_ids: np.ndarray   # unique ids, sorted
     lat: np.ndarray           # per unique station
     lon: np.ndarray
@@ -45,6 +49,7 @@ class Release:
     year: np.ndarray          # per row
     values: np.ndarray        # per row x 12, deg C, NaN where missing or rejected
     flagged: int              # values dropped because they failed quality control
+    filled: int = 0           # sea only: values taken from NOAA's ships-only file (see ocean_grid)
 
 
 @dataclass
