@@ -2,22 +2,26 @@
 
 ## About
 
-simpleTemp asks one question: what does global land warming look like if you average the thermometer readings with no adjustments at all?
+simpleTemp asks one question: what does global warming look like if you average the thermometer readings with no adjustments at all?
 
-It downloads the latest GHCN-Monthly v4 station data from NOAA and builds a land temperature series from the unadjusted readings. It then runs NOAA's adjusted readings for the same stations through exactly the same steps, so the gap between the two lines is the adjustments and nothing else. The published land records from NASA GISS and the Climatic Research Unit are shown alongside for reference.
+The site opens on land and ocean together, and each can be viewed on its own.
 
-It asks the same question of the sea surface. The raw line is built with the same steps from NOAA's ICOADS archive of ship and buoy readings, and is set beside the UK Met Office's adjusted record, HadSST4. See [The sea surface](#the-sea-surface) for how the two differ from the land pair.
+- **Land.** It downloads the latest GHCN-Monthly v4 station data from NOAA and builds a land temperature series from the unadjusted readings. It then runs NOAA's adjusted readings for the same stations through exactly the same steps, so the gap between the two lines is the adjustments and nothing else.
+- **Ocean.** The raw line is built with the same steps from NOAA's ICOADS archive of ship and buoy readings, and is set beside the UK Met Office's adjusted record, HadSST4. See [The sea surface](#the-sea-surface) for how the two differ from the land pair.
+- **Land and ocean.** The raw land and ocean results are put together box by box, and so are the adjusted ones. See [Land and ocean together](#land-and-ocean-together).
 
-The site is at https://simpletemp.alanjones.dev. Every view (land or ocean, region, years, baseline, map settings) is kept in the address, so a copied link reopens the same view.
+The published records from NASA GISS and from the Met Office and the Climatic Research Unit are shown alongside for reference.
+
+The site is at https://simpletemp.alanjones.dev. Every view (land and ocean, land only or ocean only; region, years, baseline, map settings) is kept in the address, so a copied link reopens the same view.
 
 There are two parts:
 
-- **The pipeline** (`main.py` and `scripts/`), written in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region), and `public/data/grid.json` and `public/data/grid-ocean.json` (annual values per grid box, for the two maps). The monthly series are also saved as CSV files in `data/clean/` for further analysis.
+- **The pipeline** (`main.py` and `scripts/`), written in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region), and `public/data/grid-combined.json`, `public/data/grid.json` and `public/data/grid-ocean.json` (annual values per grid box, for the three maps). The monthly series are also saved as CSV files in `data/clean/` for further analysis.
 - **The website** (`public/`), a static page with no server behind it. It reads those files, puts every series on a common baseline, and draws them.
 
 ## Replicate it yourself
 
-You need Python 3.11 or later and about 500 MB of free disk space for the land, plus 200 MB for the ocean. The whole thing takes a few minutes, nearly all of it downloading.
+You need Python 3.11 or later and about 700 MB of free disk space (500 MB for the land, 200 MB for the ocean). The whole thing takes a few minutes, nearly all of it downloading.
 
 **1. Get the code**
 
@@ -51,7 +55,25 @@ The file is not called `requirements.txt` on purpose: Cloudflare installs a root
 python3 replicate.py
 ```
 
-This downloads NOAA's raw and adjusted station files, runs the method on each, and prints something like:
+This downloads the land and the ocean files, runs the method on each, puts the two together, and prints something like:
+
+```
+Global warming, 1900-2025
+  Raw readings:              +1.46 C
+  Adjusted readings:         +1.29 C
+  Added by the adjustments:  -0.17 C
+Yearly values are in data/clean/replication_combined_annual.csv
+```
+
+Those are the three numbers at the top of the site. They shift slightly from month to month as the files are updated. The last one is negative because, over the whole record, the adjustments at sea take away more warming than the adjustments on land add. Since 1950 the adjustments add to the warming, as the site shows when you choose those years.
+
+For the land on its own:
+
+```bash
+python3 replicate.py land
+```
+
+This needs only NOAA's raw and adjusted station files, and prints the three numbers at the top of the site's land-only view:
 
 ```
 Global land warming, 1900-2025
@@ -61,15 +83,13 @@ Global land warming, 1900-2025
 Yearly values are in data/clean/replication_global_annual.csv
 ```
 
-Those are the three numbers at the top of the site. They shift slightly from month to month as NOAA updates its files.
-
-For the sea surface:
+For the sea surface on its own:
 
 ```bash
 python3 replicate.py ocean
 ```
 
-This downloads NOAA's raw box averages and the Met Office's adjusted record, and prints the three numbers at the top of the site's ocean view:
+This needs only NOAA's raw box averages and the Met Office's adjusted record, and prints the three numbers at the top of the site's ocean-only view:
 
 ```
 Global ocean warming, 1900-2025
@@ -79,11 +99,9 @@ Global ocean warming, 1900-2025
 Yearly values are in data/clean/replication_ocean_annual.csv
 ```
 
-Over the whole record the adjustments take warming away at sea, which is why the last number is negative. Since 1950 they add to it, as the site shows when you choose those years.
-
 **4. Read what it did**
 
-`replicate.py` runs four steps, top to bottom. Each step is one function. For the land:
+`replicate.py` runs four steps for the land and four for the ocean, top to bottom. Each step is one function. For the land:
 
 | Step | What it does | Function | File |
 |---|---|---|---|
@@ -105,9 +123,17 @@ For the ocean, steps 2 to 4 are the same functions. Only the reading differs, be
 
 The Met Office publishes its adjusted record already as anomalies in 5x5 degree boxes, so it is read by `read_hadsst` and goes through step 4 only.
 
+For land and ocean together, steps 1 to 3 are run for each as above. One more function then joins the two sets of boxes before the last step:
+
+| Step | What it does | Function | File |
+|---|---|---|---|
+| 1 to 3 | Make the land boxes and the ocean boxes, as in the two tables above | | |
+| 4 | Put them together: a box with both a land and a sea value weighs each by how much of the box it covers | `blend_land_and_ocean` | `scripts/combined_grid.py` |
+| 5 | Average the boxes, weighted by their whole area, one hemisphere at a time | `regional_mean` | `scripts/regions.py` |
+
 **5. Check the method itself**
 
-The tests run the same functions on small made-up inputs where the right answer is known in advance: station offsets cancel, a crowded grid box counts once, a known trend comes back exactly, faulty readings are dropped. The ocean tests write small files in NOAA's and the Met Office's layout and check that the values land in the right box and month.
+The tests run the same functions on small made-up inputs where the right answer is known in advance: station offsets cancel, a crowded grid box counts once, a known trend comes back exactly, faulty readings are dropped. The ocean tests write small files in NOAA's and the Met Office's layout and check that the values land in the right box and month. The tests of the combined result check that a coastal box weighs land and sea by their share of it, and that the global mean weighs them by area.
 
 ```bash
 python3 -m unittest discover tests
@@ -115,7 +141,7 @@ python3 -m unittest discover tests
 
 ## To rebuild the site's data
 
-`replicate.py` covers the two global results. `main.py` builds everything the site shows, for the land and the ocean: every region, the monthly series, the coverage figures, the maps, and the NASA and CRU records for comparison. It downloads about 290 MB.
+`replicate.py` covers the three global results. `main.py` builds everything the site shows, for the land, the ocean and the two together: every region, the monthly series, the coverage figures, the maps, and the NASA and UK records for comparison. It downloads about 290 MB.
 
 ```bash
 python3 main.py
@@ -171,7 +197,7 @@ The link-preview picture (`public/share.png`) and the map's land outline (`publi
 
 ## How the series is built
 
-The method is deliberately simple, which is where the name comes from. These are the four steps `replicate.py` runs, in more detail; the site describes the same four in the same order.
+The method is deliberately simple, which is where the name comes from. These are the four steps `replicate.py` runs for the land, in more detail; the site's land-only view describes the same four in the same order.
 
 1. **Read the stations** (`read_release`). Every monthly mean temperature in the unadjusted file (QCU) is used as reported. The only readings left out are the ones NOAA's own quality control has flagged as failing a check. The unadjusted file keeps those readings and marks them with a flag; about 2% of values carry one.
 2. **Turn readings into anomalies** (`station_anomalies`). Each reading becomes its difference from that station's own 1961-1990 average for the same calendar month. A station needs at least 15 of those 30 years, month by month, to be used. Stations move, open and close over time, and anomalies keep that from introducing false trends.
@@ -195,6 +221,20 @@ NOAA builds the box averages twice: from every kind of instrument (ships and buo
 That means a small part of the gap between the two ocean lines is the difference in handling and not the adjustments. It can be measured, because the Met Office also publishes its grid without adjustments. Put through step 4, that file gives global ocean warming within 0.02 deg C of the raw line here for each of 1900-2025, 1950-2025 and 1980-2025 (checked in December 2026), against a gap of 0.1 to 0.3 deg C between raw and adjusted.
 
 The Arctic Ocean is not offered as a region, because too few ships went there in too few months of the year to give an unbroken series. There is no count of stations at sea; the coverage figure counts 2-degree boxes with readings instead.
+
+### Land and ocean together
+
+The combined series, which the site opens on, reads no files of its own. It starts from the 5x5 degree boxes the land steps and the ocean steps have already made (`transform_combined_data`).
+
+**Joining the boxes** (`blend_land_and_ocean`). Most boxes have only a land value or only a sea value, and that value stands for the whole box. A box on a coast or with an island can have both. There the land value counts by the box's land area and the sea value by its ocean area. A box with neither stays empty. A station on land too small to appear on the land mask counts for nothing, as in the land series.
+
+**Averaging them** (`regional_mean`). Boxes are weighted by their whole area. The two hemispheres are averaged separately and then combined, as for the land and the ocean on their own. Because a box with only a land station now stands for all of its area, sea included, the combined result is not simply the land result and the ocean result weighted 29 to 71.
+
+The adjusted line is NOAA's adjusted stations and the Met Office's adjusted sea surface, joined the same way. A month is shown once both the land and the ocean have published it.
+
+The combined view has six regions: the globe, each hemisphere, and three bands of latitude. NASA's land and ocean record (GISTEMP) is shown for the globe, and the Met Office and Climatic Research Unit's (HadCRUT5) for the globe and each hemisphere. Both fill in some boxes that have no readings, which this site does not. Even so, the adjusted line here gives global warming within 0.02 deg C of both for 1900-2025 and 1950-2025, and 0.04 deg C below both for 1980-2025 (checked in December 2026).
+
+The coverage figure for the combined view gives the share of the world's area in boxes with a reading. It has no count beside it, because stations on land and 2-degree boxes at sea are not the same kind of thing.
 
 ### What it leaves out
 

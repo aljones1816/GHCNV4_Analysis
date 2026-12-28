@@ -1,4 +1,4 @@
-"""CRUTEM5 land means (global and each hemisphere), as monthly series."""
+"""The UK records (global and each hemisphere) as monthly series: CRUTEM5 for the land, HadCRUT5 for land and ocean."""
 
 import os
 
@@ -11,7 +11,10 @@ MISSING = -9.999
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 # Region id on the site -> the file raw_data_extract saves for it
-FILES = {'global': 'crutem_gl.txt', 'nh': 'crutem_nh.txt', 'sh': 'crutem_sh.txt'}
+FILES = {
+    'global': 'crutem_gl.txt', 'nh': 'crutem_nh.txt', 'sh': 'crutem_sh.txt',
+    'combined': 'hadcrut_gl.txt', 'combined_nh': 'hadcrut_nh.txt', 'combined_sh': 'hadcrut_sh.txt',
+}
 
 
 def transform_crutem_data(region='global'):
@@ -39,7 +42,8 @@ def transform_crutem_data(region='global'):
             rows.append((int(row['year']), month, row[name]))
 
     frame = pd.DataFrame(rows, columns=['year', 'month', 'anomaly (deg C)'])
-    frame.to_csv(os.path.join('data', 'clean', f'crutem_{region}_monthly_clean.csv'), index=False)
+    record = FILES[region].split('_')[0]
+    frame.to_csv(os.path.join('data', 'clean', f'{record}_{region}_monthly_clean.csv'), index=False)
     return series
 
 
