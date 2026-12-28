@@ -9,8 +9,9 @@ import numpy as np
 
 from scripts.ghcn_grid import BASELINE, GRID_SIZE, MIN_BASELINE_YEARS, cell_centres
 from scripts.periods import FIRST_YEAR, latest_complete_year
-from scripts.regions import OCEAN_REGIONS, REGIONS
-from scripts.transform_crutem_adjusted import FILES as CRUTEM_REGIONS
+from scripts.regions import COMBINED_REGIONS, OCEAN_REGIONS, REGIONS
+from scripts.transform_combined import transform_combined_data
+from scripts.transform_crutem_adjusted import FILES as UK_RECORD_REGIONS
 from scripts.transform_crutem_adjusted import transform_crutem_data
 from scripts.transform_ghcn import transform_ghcn_data
 from scripts.transform_gistemp_adjusted import transform_giss_data
@@ -19,17 +20,70 @@ from scripts.transform_ocean import transform_ocean_data
 OUTPUT_PATH = Path('public') / 'data' / 'temperature.json'
 GRID_PATH = Path('public') / 'data' / 'grid.json'
 OCEAN_GRID_PATH = Path('public') / 'data' / 'grid-ocean.json'
-SCHEMA = 3
+COMBINED_GRID_PATH = Path('public') / 'data' / 'grid-combined.json'
+SCHEMA = 4
 
 # Order is the order the site lists them in. "baseline" is the reference
 # period each source's anomalies are relative to as published; the site
 # re-centres every series on one common period before comparing them.
-# "surface" says whether a series is of the land or the ocean; the raw and the
-# adjusted line have the same ids on both, so the site treats them alike.
+# "surface" says whether a series is of the land, the ocean or the two
+# combined. An id names the part a line plays (raw, adjusted, NASA's record,
+# the UK record), so it is the same on each surface and the site treats the
+# three alike.
 # "regions" lists where a series exists; left out, it covers its whole surface.
+# "derived" marks a line made here from sources that are listed on their own.
 # "credit" is the short form of the source for the foot of a downloaded chart.
 # "name" is what the legend calls a line; "short" completes "raw minus ...".
+GHCN_URL = 'https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-monthly'
 SERIES = [
+    {
+        'id': 'raw',
+        'surface': 'combined',
+        'name': 'Raw readings',
+        'short': 'raw',
+        'kind': 'raw',
+        'baseline': list(BASELINE),
+        'source': 'NOAA GHCN-Monthly v4 unadjusted and NOAA ICOADS, combined here',
+        'credit': 'NOAA GHCN-Monthly v4 unadjusted and NOAA ICOADS',
+        'derived': True,
+        'url': GHCN_URL,
+    },
+    {
+        'id': 'adjusted',
+        'surface': 'combined',
+        'name': 'Adjusted readings',
+        'short': 'adjusted',
+        'kind': 'adjusted',
+        'baseline': list(BASELINE),
+        'source': 'NOAA GHCN-Monthly v4 adjusted and Met Office HadSST4, combined here',
+        'credit': 'NOAA GHCN-Monthly v4 adjusted and Met Office HadSST4',
+        'derived': True,
+        'url': 'https://www.metoffice.gov.uk/hadobs/hadsst4/',
+    },
+    {
+        'id': 'giss',
+        'surface': 'combined',
+        'name': 'NASA\u2019s record',
+        'short': 'NASA',
+        'kind': 'published',
+        'baseline': [1951, 1980],
+        'source': 'NASA GISS Surface Temperature Analysis v4, land and ocean',
+        'credit': 'NASA GISTEMP v4',
+        'url': 'https://data.giss.nasa.gov/gistemp/',
+        'regions': ['combined'],
+    },
+    {
+        'id': 'crutem',
+        'surface': 'combined',
+        'name': 'UK record (HadCRUT5)',
+        'short': 'the UK record',
+        'kind': 'published',
+        'baseline': [1961, 1990],
+        'source': 'HadCRUT5, Met Office Hadley Centre and Climatic Research Unit (UEA)',
+        'credit': 'HadCRUT5',
+        'url': 'https://crudata.uea.ac.uk/cru/data/temperature/',
+        'regions': [region for region in UK_RECORD_REGIONS if region.startswith('combined')],
+    },
     {
         'id': 'raw',
         'surface': 'land',
@@ -39,7 +93,7 @@ SERIES = [
         'baseline': list(BASELINE),
         'source': 'NOAA GHCN-Monthly v4, unadjusted (QCU)',
         'credit': 'NOAA GHCN-Monthly v4 unadjusted',
-        'url': 'https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-monthly',
+        'url': GHCN_URL,
     },
     {
         'id': 'adjusted',
@@ -50,7 +104,7 @@ SERIES = [
         'baseline': list(BASELINE),
         'source': 'NOAA GHCN-Monthly v4, adjusted (QCF), averaged the same way as the raw series',
         'credit': 'NOAA GHCN-Monthly v4 adjusted',
-        'url': 'https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-monthly',
+        'url': GHCN_URL,
     },
     {
         'id': 'giss',
@@ -74,7 +128,7 @@ SERIES = [
         'source': 'CRUTEM5, Climatic Research Unit (UEA) and Met Office',
         'credit': 'CRUTEM5',
         'url': 'https://crudata.uea.ac.uk/cru/data/temperature/',
-        'regions': list(CRUTEM_REGIONS),
+        'regions': [region for region in UK_RECORD_REGIONS if not region.startswith('combined')],
     },
     {
         'id': 'raw',
@@ -184,10 +238,13 @@ def build_site_data():
 
     ghcn = {'raw': transform_ghcn_data('qcu'), 'adjusted': transform_ghcn_data('qcf')}
     ocean = {'raw': transform_ocean_data('raw'), 'adjusted': transform_ocean_data('adjusted')}
-    # Each surface: its regions, and the raw and adjusted results that cover them.
-    surfaces = {'land': (REGIONS, ghcn), 'ocean': (OCEAN_REGIONS, ocean)}
-    published = {('global', 'giss'): transform_giss_data()}
-    for region_id in CRUTEM_REGIONS:
+    combined = {kind: transform_combined_data(kind, ghcn[kind], ocean[kind]) for kind in ('raw', 'adjusted')}
+    # Each surface: its regions, and the raw and adjusted results that cover
+    # them. The combined one is first because the site opens on it.
+    surfaces = {'combined': (COMBINED_REGIONS, combined), 'land': (REGIONS, ghcn), 'ocean': (OCEAN_REGIONS, ocean)}
+    published = {('global', 'giss'): transform_giss_data(),
+                 ('combined', 'giss'): transform_giss_data('Land+Ocean')}
+    for region_id in UK_RECORD_REGIONS:
         published[(region_id, 'crutem')] = transform_crutem_data(region_id)
 
     monthly = {}
@@ -218,7 +275,10 @@ def build_site_data():
         'months': n_months,
         'station_baseline': list(BASELINE),
         'min_baseline_years': MIN_BASELINE_YEARS,
-        'regions': [{'id': region.id, 'name': region.name, 'surface': surface}
+        # "band" is the stretch of latitude a region covers, whatever its
+        # surface, so the site can keep the place when the reader switches.
+        'regions': [{'id': region.id, 'name': region.name, 'surface': surface,
+                     'band': f'{region.south:g} to {region.north:g}'}
                     for surface, (regions, _) in surfaces.items() for region in regions],
         'series': SERIES,
         'summary': {surface: {series_id: result.summary for series_id, result in results.items()}
@@ -227,13 +287,14 @@ def build_site_data():
             region_id: {series_id: rounded(values[:n_months], 3) for series_id, values in by_series.items()}
             for region_id, by_series in monthly.items()
         },
-        # Annual, for the raw series: share of the region's land (or ocean)
-        # area in boxes with a reading, and the number of stations (at sea,
-        # of 2-degree boxes) reporting.
+        # Annual, for the raw series: share of the region's area in boxes
+        # with a reading, and the number of stations (at sea, of 2-degree
+        # boxes) reporting. The combined series has no single count.
         'coverage': {
             region.id: {
                 'percent': rounded(results['raw'].coverage[region.id][:n_years], 1),
-                'stations': [int(count) for count in results['raw'].stations[region.id][:n_years]],
+                'stations': ([int(count) for count in results['raw'].stations[region.id][:n_years]]
+                             if region.id in results['raw'].stations else None),
             }
             for regions, results in surfaces.values() for region in regions
         },
@@ -250,6 +311,8 @@ def build_site_data():
     GRID_PATH.write_text(json.dumps(grid_file(raw, ghcn['adjusted'], n_years), separators=(',', ':')) + '\n')
     OCEAN_GRID_PATH.write_text(
         json.dumps(grid_file(ocean['raw'], ocean['adjusted'], n_years), separators=(',', ':')) + '\n')
+    COMBINED_GRID_PATH.write_text(
+        json.dumps(grid_file(combined['raw'], combined['adjusted'], n_years), separators=(',', ':')) + '\n')
     return output
 
 

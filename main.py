@@ -6,7 +6,7 @@ The website in public/ is static and reads those files.
 
 import argparse
 
-from scripts.build_site_data import GRID_PATH, OCEAN_GRID_PATH, OUTPUT_PATH, build_site_data
+from scripts.build_site_data import COMBINED_GRID_PATH, GRID_PATH, OCEAN_GRID_PATH, OUTPUT_PATH, build_site_data
 from scripts.raw_data_extract import download_all_data
 
 MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -42,7 +42,7 @@ def main():
     summary = output['summary']['ocean']['raw']
     print(f"  Ocean, raw: {summary['boxes_used']} of {summary['boxes_in_file']} 2-degree boxes used, "
           f"{summary['values_from_ships_only']} values taken from the ships-only file")
-    print(f'Wrote {OUTPUT_PATH}, {GRID_PATH} and {OCEAN_GRID_PATH}')
+    print(f'Wrote {OUTPUT_PATH}, {COMBINED_GRID_PATH}, {GRID_PATH} and {OCEAN_GRID_PATH}')
 
 
 if __name__ == '__main__':

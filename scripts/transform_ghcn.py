@@ -44,6 +44,7 @@ def transform_ghcn_data(kind):
         last_month=last_month,
         weights=weights,
         annual_grid=annual_grid(grid.anomalies),
+        grid=grid.anomalies,
         summary={
             'stations_in_file': grid.n_stations_total,
             'stations_used': grid.n_stations,

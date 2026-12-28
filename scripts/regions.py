@@ -22,20 +22,31 @@ class Region:
     contiguous_us: bool = False
 
 
+# The land on its own.
 REGIONS = [
     Region('global', 'Global land', by_hemisphere=True),
-    Region('nh', 'Northern Hemisphere', south=0),
-    Region('sh', 'Southern Hemisphere', north=0),
-    Region('arctic', 'Arctic, 65\u201390\u00b0N', south=65),
-    Region('nmid', 'Northern mid-latitudes, 25\u201365\u00b0N', south=25, north=65),
-    Region('tropics', 'Tropics, 25\u00b0S\u201325\u00b0N', south=-25, north=25),
-    Region('smid', 'Southern mid-latitudes, 60\u201325\u00b0S', south=-60, north=-25),
+    Region('nh', 'Northern Hemisphere land', south=0),
+    Region('sh', 'Southern Hemisphere land', north=0),
+    Region('arctic', 'Arctic land, 65\u201390\u00b0N', south=65),
+    Region('nmid', 'Northern mid-latitude land, 25\u201365\u00b0N', south=25, north=65),
+    Region('tropics', 'Tropical land, 25\u00b0S\u201325\u00b0N', south=-25, north=25),
+    Region('smid', 'Southern mid-latitude land, 60\u201325\u00b0S', south=-60, north=-25),
     Region('conus', 'Contiguous United States', south=20, north=50, contiguous_us=True),
 ]
 
-# The same bands of latitude over the sea. Their ids carry the surface, so one
-# id names one series. The Arctic Ocean is left out: too few ships went there,
-# for too few months of the year, to give an unbroken series.
+# Land and ocean together, which is what the site opens on.
+COMBINED_REGIONS = [
+    Region('combined', 'Global', by_hemisphere=True),
+    Region('combined_nh', 'Northern Hemisphere', south=0),
+    Region('combined_sh', 'Southern Hemisphere', north=0),
+    Region('combined_nmid', 'Northern mid-latitudes, 25\u201365\u00b0N', south=25, north=65),
+    Region('combined_tropics', 'Tropics, 25\u00b0S\u201325\u00b0N', south=-25, north=25),
+    Region('combined_smid', 'Southern mid-latitudes, 60\u201325\u00b0S', south=-60, north=-25),
+]
+
+# The same bands of latitude over the sea. The Arctic Ocean is left out: too
+# few ships went there, for too few months of the year, to give an unbroken
+# series. Ids carry the surface, so one id names one series.
 OCEAN_REGIONS = [
     Region('ocean', 'Global ocean', by_hemisphere=True),
     Region('ocean_nh', 'Northern Hemisphere ocean', south=0),
@@ -53,17 +64,28 @@ MIN_SHARE_OF_USUAL_COVERAGE = 0.8
 
 @dataclass
 class RegionalSeries:
-    """Everything built from one source file (raw or adjusted, land or ocean)."""
+    """Everything built from one source (raw or adjusted; land, ocean or the two combined)."""
     kind: str
     version: str
     last_month: int                       # index of the newest published month
-    weights: np.ndarray                   # land (or ocean) area per grid box
+    weights: np.ndarray                   # land, ocean or whole area per grid box
     annual_grid: np.ndarray               # year x box annual mean anomaly
+    grid: np.ndarray = None               # month x box anomaly, up to the newest published month
     monthly: dict = field(default_factory=dict)       # region id -> monthly mean anomaly
     coverage: dict = field(default_factory=dict)      # region id -> annual mean % of the area covered
     stations: dict = field(default_factory=dict)      # region id -> stations (at sea, 2-degree boxes) by year
     uncertainty: dict = field(default_factory=dict)   # region id -> one-sigma coverage error, by year
     summary: dict = field(default_factory=dict)
+
+
+def add_regions(result, regions, gridded):
+    """Fill in a RegionalSeries, region by region, from monthly anomalies per box."""
+    result.grid = gridded
+    for region in regions:
+        parts = region_parts(region, result.weights)
+        result.monthly[region.id] = regional_mean(gridded, parts)
+        result.coverage[region.id] = 100 * coverage_fraction(gridded, parts).reshape(-1, 12).mean(axis=1)
+        result.uncertainty[region.id] = coverage_uncertainty(gridded, parts)
 
 
 def newest_reported_month(coverage, limit):
