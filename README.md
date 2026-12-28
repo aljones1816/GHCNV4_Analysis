@@ -34,8 +34,10 @@ source venv/bin/activate
 Install the required dependencies
 
 ```bash
-pip3 install -r requirements.txt
+pip3 install -r requirements-pipeline.txt
 ```
+
+The file is not called `requirements.txt` on purpose: Cloudflare installs a root `requirements.txt` on every deploy, and the site itself needs no Python.
 
 ## To rebuild the data
 
