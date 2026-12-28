@@ -67,7 +67,9 @@ One-time setup, in the Cloudflare dashboard:
 
 1. Go to **Workers & Pages**, select **Create application**, choose GitHub and pick this repository.
 2. Name the project `ghcnv4-analysis`. The name has to match the one in `wrangler.jsonc` or the build fails. Leave the build command empty and the deploy command as `npx wrangler deploy`.
-3. Select **Save and Deploy**. The site is then live at `ghcnv4-analysis.<your-subdomain>.workers.dev`, and every push to `main` redeploys it.
+3. Select **Save and Deploy**. Every push to `main` then redeploys the site.
+
+The site is served at https://simpletemp.alanjones.dev, set as a custom domain in `wrangler.jsonc`. Cloudflare creates the DNS record and certificate on deploy, provided `alanjones.dev` is a zone on the same Cloudflare account and `simpletemp` has no existing CNAME record. It is also reachable at `ghcnv4-analysis.<your-subdomain>.workers.dev`.
 
 To deploy by hand instead:
 

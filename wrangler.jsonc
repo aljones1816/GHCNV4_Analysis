@@ -3,6 +3,9 @@
 {
   "name": "ghcnv4-analysis",
   "compatibility_date": "2026-12-01",
+  // Cloudflare creates the DNS record and certificate for this hostname on
+  // deploy. alanjones.dev has to be a zone on the account that deploys.
+  "routes": [{ "pattern": "simpletemp.alanjones.dev", "custom_domain": true }],
   "assets": {
     "directory": "./public"
   }
