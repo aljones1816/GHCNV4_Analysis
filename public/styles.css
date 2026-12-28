@@ -6,7 +6,10 @@
   font-display: swap;
 }
 
-/* Colour roles. Light values first; the dark set is declared twice below so the
+/* Colour roles. The adjusted line is a neutral slate so that it stays apart from
+   the three hues for every kind of colour vision. The map steps are a blue and
+   a red ramp matched in lightness, light near zero in light mode and dark near
+   zero in dark mode. Light values first; the dark set is declared twice below so the
    toggle beats the OS setting in both directions. */
 :root {
   color-scheme: light;
@@ -19,9 +22,23 @@
   --border: rgba(19, 33, 44, 0.14);
   --wash: rgba(19, 33, 44, 0.06);
   --focus: #1b64be;
-  --series-ghcn: #257de0;
+  --series-raw: #257de0;
+  --series-adjusted: #566571;
   --series-giss: #f47230;
   --series-crutem: #00b894;
+  --map-land: #f3f5f7;
+  --map-coast: #aab5bd;
+  --map-middle: #dde3e8;
+  --map-cool-1: #b6d5f8;
+  --map-cool-2: #84b9f3;
+  --map-cool-3: #338ced;
+  --map-cool-4: #1b64be;
+  --map-cool-5: #0e3d7e;
+  --map-warm-1: #fbc1bb;
+  --map-warm-2: #f6978f;
+  --map-warm-3: #e94d4a;
+  --map-warm-4: #b8262a;
+  --map-warm-5: #790e14;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -36,9 +53,23 @@
     --border: rgba(233, 238, 242, 0.14);
     --wash: rgba(233, 238, 242, 0.08);
     --focus: #84b9f3;
-    --series-ghcn: #338ced;
+    --series-raw: #338ced;
+    --series-adjusted: #c5ced5;
     --series-giss: #e76624;
     --series-crutem: #00a888;
+    --map-land: #222e38;
+    --map-coast: #556470;
+    --map-middle: #36424c;
+    --map-cool-1: #0f4a96;
+    --map-cool-2: #1b64be;
+    --map-cool-3: #257de0;
+    --map-cool-4: #6aabf1;
+    --map-cool-5: #b6d5f8;
+    --map-warm-1: #90121a;
+    --map-warm-2: #b8262a;
+    --map-warm-3: #da3a3c;
+    --map-warm-4: #f28079;
+    --map-warm-5: #fbc1bb;
   }
 }
 
@@ -53,9 +84,23 @@
   --border: rgba(233, 238, 242, 0.14);
   --wash: rgba(233, 238, 242, 0.08);
   --focus: #84b9f3;
-  --series-ghcn: #338ced;
+  --series-raw: #338ced;
+  --series-adjusted: #c5ced5;
   --series-giss: #e76624;
   --series-crutem: #00a888;
+  --map-land: #222e38;
+  --map-coast: #556470;
+  --map-middle: #36424c;
+  --map-cool-1: #0f4a96;
+  --map-cool-2: #1b64be;
+  --map-cool-3: #257de0;
+  --map-cool-4: #6aabf1;
+  --map-cool-5: #b6d5f8;
+  --map-warm-1: #90121a;
+  --map-warm-2: #b8262a;
+  --map-warm-3: #da3a3c;
+  --map-warm-4: #f28079;
+  --map-warm-5: #fbc1bb;
 }
 
 *,
@@ -82,6 +127,7 @@ body {
 
 h1,
 h2,
+h3,
 p,
 ul,
 figure,
@@ -141,6 +187,60 @@ h2 {
   font-weight: 680;
   font-stretch: 90%;
   line-height: 1.25;
+}
+
+h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+/* The short answer: three numbers and a sentence */
+
+.headline {
+  margin-bottom: 1.75rem;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+}
+
+.tile {
+  padding: 1rem 1.125rem 1.125rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.tile-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.tile-value {
+  margin-top: 0.35rem;
+  font-size: clamp(2rem, 1.4rem + 2vw, 2.75rem);
+  font-weight: 720;
+  font-stretch: 80%;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+
+.tile-note {
+  margin-top: 0.3rem;
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+}
+
+.headline-sentence {
+  max-width: 46em;
+  margin-top: 0.875rem;
+  font-size: 1.0625rem;
 }
 
 /* Controls: one row above everything they scope */
@@ -247,6 +347,32 @@ select {
   accent-color: var(--ink);
 }
 
+.check:has(input:disabled) {
+  color: var(--ink-secondary);
+  cursor: default;
+}
+
+.control-end {
+  margin-left: auto;
+}
+
+.share-button {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--page);
+  font-weight: 600;
+}
+
+.share-button:hover {
+  background: var(--ink);
+  opacity: 0.88;
+}
+
+input[type="range"] {
+  width: min(22rem, 46vw);
+  accent-color: var(--ink);
+}
+
 .control-message {
   flex-basis: 100%;
   font-size: 0.875rem;
@@ -330,12 +456,137 @@ button.legend-item:hover {
 
 button.legend-item[aria-pressed="false"] {
   color: var(--ink-secondary);
-  text-decoration: line-through;
 }
 
 button.legend-item[aria-pressed="false"] .legend-key {
   border-top-style: dotted;
-  opacity: 0.6;
+  opacity: 0.7;
+}
+
+button.legend-item::after {
+  content: "hide";
+  font-size: 0.75rem;
+  color: var(--ink-secondary);
+  opacity: 0;
+}
+
+button.legend-item[aria-pressed="false"]::after {
+  content: "show";
+  opacity: 1;
+}
+
+button.legend-item:hover::after,
+button.legend-item:focus-visible::after {
+  opacity: 1;
+}
+
+/* Small multiples: two charts that share the years but not a value axis */
+
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.25rem 2rem;
+  margin-top: 1rem;
+}
+
+.panels[hidden] {
+  display: none;
+}
+
+.panel h3 {
+  margin-bottom: 0.4rem;
+}
+
+/* Map */
+
+.map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1rem;
+  font-size: 0.9375rem;
+}
+
+.map-controls .control[hidden] {
+  display: none;
+}
+
+.map-year output {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 1.5rem;
+  margin: 1rem 0 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
+}
+
+.map-legend > div:first-child {
+  flex: 0 1 29rem;
+  min-width: 0;
+}
+
+.scale {
+  display: flex;
+}
+
+.scale-step {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.scale-swatch {
+  height: 0.75rem;
+  background: var(--swatch);
+  border: 1px solid var(--border);
+  border-left-width: 0;
+}
+
+.scale-step:first-child .scale-swatch {
+  border-left-width: 1px;
+}
+
+.scale-edge {
+  display: block;
+  margin-top: 0.2rem;
+  text-align: right;
+  transform: translateX(50%);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.scale-end {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.2rem;
+}
+
+.scale-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1.15rem;
+}
+
+.scale-key .scale-swatch {
+  width: 1rem;
+  border-left-width: 1px;
+}
+
+.map-plot svg {
+  touch-action: pan-y;
+  border-radius: 4px;
+}
+
+.map-plot .tooltip {
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .plot {
@@ -500,8 +751,27 @@ tbody tr:last-child > * {
   margin: 2.25rem 0 0;
 }
 
+.numbers[hidden] {
+  display: none;
+}
+
+.numbers + .figure {
+  margin-top: 2.25rem;
+}
+
 .numbers h2 {
   margin-bottom: 0.5rem;
+}
+
+.table-note {
+  max-width: 46em;
+  margin-top: 0.625rem;
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+}
+
+.table-note:empty {
+  display: none;
 }
 
 .numbers thead th {
@@ -529,9 +799,23 @@ tbody tr:last-child > * {
   border-top: 1px solid var(--border);
 }
 
-.method ul {
-  margin-top: 0.75rem;
+.method ul,
+.method ol {
+  margin: 0.75rem 0 0;
   padding-left: 1.1rem;
+}
+
+.method ol {
+  padding-left: 1.3rem;
+}
+
+.method strong {
+  font-weight: 650;
+}
+
+.method-note {
+  max-width: 34em;
+  color: var(--ink-secondary);
 }
 
 .method li {
@@ -540,8 +824,13 @@ tbody tr:last-child > * {
   padding-left: 0.2rem;
 }
 
-.method li::marker {
+.method ul li::marker {
   color: var(--axis);
+}
+
+.method ol li::marker {
+  font-weight: 650;
+  color: var(--ink-secondary);
 }
 
 .colophon {
@@ -564,5 +853,14 @@ tbody tr:last-child > * {
 @media (max-width: 40rem) {
   .figure-actions {
     width: 100%;
+  }
+
+  .control-end {
+    margin-left: 0;
+  }
+
+  /* Eleven edge labels don't fit a phone; keep every other one. */
+  .scale-step:nth-child(even) .scale-edge {
+    visibility: hidden;
   }
 }

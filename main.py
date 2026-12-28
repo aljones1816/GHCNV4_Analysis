@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Download the source data and rebuild public/data/temperature.json.
+"""Download the source data and rebuild the data files in public/data.
 
-The website in public/ is static and reads that one file.
+The website in public/ is static and reads those files.
 """
 
 import argparse
 
-from scripts.build_site_data import OUTPUT_PATH, build_site_data
+from scripts.build_site_data import GRID_PATH, OUTPUT_PATH, build_site_data
 from scripts.raw_data_extract import download_all_data
+
+MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 
 def main():
@@ -20,14 +22,20 @@ def main():
         print('Downloading source data...')
         download_all_data()
 
-    print('Building annual series...')
+    print('Building the series...')
     output = build_site_data()
 
+    def month_label(index):
+        return f"{MONTHS[index % 12]} {output['first_year'] + index // 12}"
+
     for series in output['series']:
-        values = output['values'][series['id']]
-        present = [year for year, value in zip(output['years'], values) if value is not None]
-        print(f"  {series['name']}: {present[0]}-{present[-1]}")
-    print(f'Wrote {OUTPUT_PATH}')
+        values = output['monthly']['global'][series['id']]
+        present = [index for index, value in enumerate(values) if value is not None]
+        print(f"  {series['name']}: {month_label(present[0])} to {month_label(present[-1])}")
+    for series_id, summary in output['summary'].items():
+        print(f"  {series_id}: {summary['stations_used']} of {summary['stations_in_file']} stations used, "
+              f"{summary['values_failing_qc']} values dropped for failing quality control")
+    print(f'Wrote {OUTPUT_PATH} and {GRID_PATH}')
 
 
 if __name__ == '__main__':

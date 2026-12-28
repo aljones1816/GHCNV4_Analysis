@@ -1,0 +1,204 @@
+"""Read a GHCN-Monthly v4 release and average its stations into 5x5 degree boxes.
+
+The same code grids the unadjusted (QCU) and the adjusted (QCF) file, so any
+difference between the two results comes from NOAA's adjustments alone.
+"""
+
+import glob
+import os
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from scripts.periods import FIRST_YEAR
+
+GRID_SIZE = 5
+N_LAT = 180 // GRID_SIZE
+N_LON = 360 // GRID_SIZE
+N_CELLS = N_LAT * N_LON
+
+BASELINE = (1961, 1990)
+# A station needs this many of the 30 baseline years, month by month, before
+# its average for that month counts as a normal.
+MIN_BASELINE_YEARS = 15
+
+MISSING = -9999
+# Fixed-width layout of a .dat record: 11-character station id, 4-digit year,
+# 4-character element, then twelve 8-character groups of a 5-digit value and
+# three flags (measurement, quality control, source).
+VALUE_START = 19
+VALUE_WIDTH = 5
+GROUP_WIDTH = 8
+QC_FLAG_OFFSET = 6
+
+LANDMASK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'landmask.dta')
+
+
+@dataclass
+class Release:
+    """One GHCN-M file as arrays: a row per station-year, a column per month."""
+    station_ids: np.ndarray   # unique ids, sorted
+    lat: np.ndarray           # per unique station
+    lon: np.ndarray
+    station: np.ndarray       # per row: index into station_ids
+    year: np.ndarray          # per row
+    values: np.ndarray        # per row x 12, deg C, NaN where missing or rejected
+    flagged: int              # values dropped because they failed quality control
+
+
+@dataclass
+class Grid:
+    """Monthly anomalies per grid box, from January of FIRST_YEAR."""
+    anomalies: np.ndarray     # months x cells, NaN where no station reported
+    n_stations: int           # stations with a usable baseline
+    n_stations_total: int
+    station_years: np.ndarray  # year x station: True where the station reported that year
+    station_cell: np.ndarray  # per station: grid box index, -1 if unused
+
+
+def _fixed_width_int(chars):
+    """Parse right-aligned integers from a (rows, width) array of ASCII codes."""
+    digits = chars.astype(np.int32) - ord('0')
+    is_digit = (digits >= 0) & (digits <= 9)
+    digits[~is_digit] = 0
+    powers = 10 ** np.arange(chars.shape[1] - 1, -1, -1, dtype=np.int32)
+    magnitude = digits @ powers
+    negative = (chars == ord('-')).any(axis=1)
+    return np.where(negative, -magnitude, magnitude)
+
+
+def release_folder(kind):
+    """Folder a downloaded archive unpacked into, e.g. data/raw/qcu/ghcnm.v4.0.1.20261227."""
+    folders = [path for path in glob.glob(os.path.join('data', 'raw', kind, 'ghcnm*')) if os.path.isdir(path)]
+    if not folders:
+        raise FileNotFoundError(f'No GHCN {kind} release found in data/raw/{kind}')
+    return sorted(folders)[-1]
+
+
+def read_release(kind):
+    """Load the .dat and .inv files of the 'qcu' or 'qcf' release."""
+    folder = release_folder(kind)
+    (dat_path,) = glob.glob(os.path.join(folder, '*.dat'))
+    (inv_path,) = glob.glob(os.path.join(folder, '*.inv'))
+
+    raw = np.fromfile(dat_path, dtype=np.uint8)
+    width = int(np.argmax(raw == ord('\n'))) + 1
+    if width < VALUE_START + 12 * GROUP_WIDTH or raw.size % width or not (raw[width - 1::width] == ord('\n')).all():
+        raise ValueError(f'{dat_path}: records are not the fixed width this reader expects')
+    rows = raw.reshape(-1, width)
+
+    ids = np.ascontiguousarray(rows[:, :11]).view('S11').ravel().astype(str)
+    year = _fixed_width_int(rows[:, 11:15])
+    values = np.empty((rows.shape[0], 12), dtype=np.float64)
+    flagged = 0
+    for month in range(12):
+        start = VALUE_START + month * GROUP_WIDTH
+        hundredths = _fixed_width_int(rows[:, start:start + VALUE_WIDTH])
+        present = hundredths != MISSING
+        # The unadjusted file keeps values that failed NOAA's quality checks
+        # and only marks them with a flag, so they have to be dropped here.
+        failed_qc = present & (rows[:, start + QC_FLAG_OFFSET] != ord(' '))
+        flagged += int(failed_qc.sum())
+        values[:, month] = np.where(present & ~failed_qc, hundredths / 100.0, np.nan)
+
+    inventory = pd.read_fwf(inv_path, colspecs=[(0, 11), (12, 20), (21, 30)],
+                            names=['station', 'lat', 'lon'], dtype={'station': str})
+    inventory = inventory.drop_duplicates('station').set_index('station')
+
+    station_ids, station = np.unique(ids, return_inverse=True)
+    located = inventory.reindex(station_ids)
+    return Release(
+        station_ids=station_ids,
+        lat=located['lat'].to_numpy(float),
+        lon=located['lon'].to_numpy(float),
+        station=station,
+        year=year,
+        values=values,
+        flagged=flagged,
+    )
+
+
+def cell_index(lat, lon):
+    """Index of the grid box containing each point; boxes run south to north, west to east."""
+    lat_i = np.clip(np.floor((lat + 90) / GRID_SIZE), 0, N_LAT - 1)
+    lon_i = np.clip(np.floor((lon + 180) / GRID_SIZE), 0, N_LON - 1)
+    return (lat_i * N_LON + lon_i).astype(int)
+
+
+def cell_centres():
+    """Latitude and longitude of the centre of every grid box."""
+    lat = -90 + GRID_SIZE / 2 + GRID_SIZE * (np.arange(N_CELLS) // N_LON)
+    lon = -180 + GRID_SIZE / 2 + GRID_SIZE * (np.arange(N_CELLS) % N_LON)
+    return lat, lon
+
+
+def land_area_weights():
+    """Relative land area of every grid box: its area on the sphere times its land fraction."""
+    mask = pd.read_stata(LANDMASK_PATH)
+    # One row of the file has no box name; every real box is "<lat> lat <lon> lon".
+    parts = mask['gridbox'].str.extract(r'^(-?\d+(?:\.\d+)?) lat (-?\d+(?:\.\d+)?) lon$')
+    named = parts.notna().all(axis=1)
+    mask = mask[named]
+    parts = parts[named].astype(float)
+    land = np.zeros(N_CELLS)
+    land[cell_index(parts[0].to_numpy(), parts[1].to_numpy())] = mask['land_percent'].to_numpy(float)
+
+    lat, _ = cell_centres()
+    half = GRID_SIZE / 2
+    area = np.sin(np.radians(lat + half)) - np.sin(np.radians(lat - half))
+    return area * land
+
+
+def station_anomalies(release):
+    """Each value minus its station's own baseline average for that calendar month."""
+    in_baseline = (release.year >= BASELINE[0]) & (release.year <= BASELINE[1])
+    n_stations = len(release.station_ids)
+    totals = np.zeros((n_stations, 12))
+    counts = np.zeros((n_stations, 12))
+    baseline_values = release.values[in_baseline]
+    np.add.at(totals, release.station[in_baseline], np.nan_to_num(baseline_values))
+    np.add.at(counts, release.station[in_baseline], np.isfinite(baseline_values))
+    with np.errstate(invalid='ignore', divide='ignore'):
+        normals = np.where(counts >= MIN_BASELINE_YEARS, totals / counts, np.nan)
+    return release.values - normals[release.station]
+
+
+def grid_release(release, last_year, station_filter=None):
+    """Average station anomalies into grid boxes for every month from FIRST_YEAR to last_year.
+
+    station_filter is an optional boolean array over release.station_ids that
+    limits the grid to some stations (used for the contiguous US).
+    """
+    anomalies = station_anomalies(release)
+    n_months = (last_year - FIRST_YEAR + 1) * 12
+    n_stations = len(release.station_ids)
+
+    usable = np.isfinite(release.lat) & np.isfinite(release.lon)
+    if station_filter is not None:
+        usable &= station_filter
+    cells = np.where(usable, cell_index(np.nan_to_num(release.lat), np.nan_to_num(release.lon)), -1)
+
+    rows = (release.year >= FIRST_YEAR) & (release.year <= last_year) & usable[release.station]
+    row_anomalies = anomalies[rows]
+    month_index = (release.year[rows] - FIRST_YEAR)[:, None] * 12 + np.arange(12)[None, :]
+    flat = month_index * N_CELLS + cells[release.station[rows]][:, None]
+    valid = np.isfinite(row_anomalies)
+
+    totals = np.bincount(flat[valid], weights=row_anomalies[valid], minlength=n_months * N_CELLS)
+    counts = np.bincount(flat[valid], minlength=n_months * N_CELLS)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        gridded = np.where(counts > 0, totals / counts, np.nan).reshape(n_months, N_CELLS)
+
+    reported = np.zeros((last_year - FIRST_YEAR + 1, n_stations), dtype=bool)
+    reported[release.year[rows] - FIRST_YEAR, release.station[rows]] = valid.any(axis=1)
+    has_baseline = np.zeros(n_stations, dtype=bool)
+    has_baseline[release.station[np.isfinite(anomalies).any(axis=1)]] = True
+
+    return Grid(
+        anomalies=gridded,
+        n_stations=int((has_baseline & usable).sum()),
+        n_stations_total=int(usable.sum()),
+        station_years=reported,
+        station_cell=np.where(has_baseline, cells, -1),
+    )

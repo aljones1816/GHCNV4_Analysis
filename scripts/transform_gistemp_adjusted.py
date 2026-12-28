@@ -1,8 +1,11 @@
+"""NASA GISTEMP land-only global mean, as a monthly series."""
+
 import os
 
+import numpy as np
 import pandas as pd
 
-from scripts.periods import FIRST_YEAR, latest_complete_year
+from scripts.periods import FIRST_YEAR, latest_finished_month, month_count, month_index
 
 
 def transform_giss_data():
@@ -11,20 +14,24 @@ def transform_giss_data():
     giss = pd.read_csv(data_file_path, skiprows=2, header=None)
     giss.columns = ['Year+Month', 'Station', 'Land+Ocean', 'Land_Only', 'Open_Ocean']
 
-    # Extract the year from the 'Year+Month' column (e.g. 1880.04 -> 1880)
-    giss['year'] = giss['Year+Month'].astype(str).str[:4].astype(int)
-    giss['Land_Only'] = pd.to_numeric(giss['Land_Only'], errors='coerce')
+    # The date is the middle of the month as a fraction of the year (1880.04 is January 1880)
+    date = pd.to_numeric(giss['Year+Month'], errors='coerce')
+    giss = giss[date.notna()]
+    date = date[date.notna()]
+    year = np.floor(date).astype(int)
+    month = np.clip(np.floor((date - year) * 12).astype(int) + 1, 1, 12)
+    anomaly = pd.to_numeric(giss['Land_Only'], errors='coerce')
 
-    # Average the land-only anomaly by year, keeping only years with all 12 months
-    yearly = giss.groupby('year')['Land_Only'].agg(['mean', 'count'])
-    yearly = yearly[yearly['count'] == 12]
-    yearly = yearly.loc[FIRST_YEAR:latest_complete_year()]
+    series = np.full(month_count(), np.nan)
+    last = month_index(*latest_finished_month())
+    index = month_index(year, month).to_numpy()
+    keep = (index >= 0) & (index <= last) & anomaly.notna().to_numpy()
+    series[index[keep]] = anomaly.to_numpy()[keep]
 
-    result = yearly['mean'].rename('anomaly (deg C)').reset_index()
-
-    output_file_path = os.path.join('data', 'clean', 'giss_anomalies_clean.csv')
-    result.to_csv(output_file_path, index=False)
-    return result
+    frame = pd.DataFrame({'year': year[keep], 'month': month[keep], 'anomaly (deg C)': anomaly[keep]})
+    frame = frame[frame['year'] >= FIRST_YEAR]
+    frame.to_csv(os.path.join('data', 'clean', 'giss_monthly_clean.csv'), index=False)
+    return series
 
 
 if __name__ == '__main__':

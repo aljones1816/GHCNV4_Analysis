@@ -1,15 +1,21 @@
+"""CRUTEM5 land means (global and each hemisphere), as monthly series."""
+
 import os
 
+import numpy as np
 import pandas as pd
 
-from scripts.periods import FIRST_YEAR, latest_complete_year
+from scripts.periods import FIRST_YEAR, latest_finished_month, month_count, month_index
 
 MISSING = -9.999
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
+# Region id on the site -> the file raw_data_extract saves for it
+FILES = {'global': 'crutem_gl.txt', 'nh': 'crutem_nh.txt', 'sh': 'crutem_sh.txt'}
 
-def transform_crutem_data():
-    data_file_path = os.path.join('data', 'raw', 'crutem_temp_data.txt')
+
+def transform_crutem_data(region='global'):
+    data_file_path = os.path.join('data', 'raw', FILES[region])
     crutem = pd.read_csv(data_file_path, header=None)
 
     # Separate columns by whitespace
@@ -17,21 +23,26 @@ def transform_crutem_data():
 
     # Rows alternate: anomalies for a year, then that year's coverage percentages
     crutem = crutem.iloc[0::2]
-    crutem.columns = ['year'] + MONTHS + ['anomaly (deg C)']
+    crutem.columns = ['year'] + MONTHS + ['annual']
     crutem = crutem.apply(pd.to_numeric)
+    crutem = crutem[crutem['year'] >= FIRST_YEAR]
 
-    # The annual column of an unfinished year is a part-year mean, so keep
-    # only years where every month has a value
-    complete = (crutem[MONTHS] != MISSING).all(axis=1) & (crutem['anomaly (deg C)'] != MISSING)
-    crutem = crutem[complete]
+    series = np.full(month_count(), np.nan)
+    last = month_index(*latest_finished_month())
+    rows = []
+    for _, row in crutem.iterrows():
+        for month, name in enumerate(MONTHS, start=1):
+            index = month_index(int(row['year']), month)
+            if row[name] == MISSING or index > last:
+                continue
+            series[index] = row[name]
+            rows.append((int(row['year']), month, row[name]))
 
-    crutem = crutem[['year', 'anomaly (deg C)']]
-    crutem = crutem.loc[crutem['year'].between(FIRST_YEAR, latest_complete_year())]
-
-    output_file_path = os.path.join('data', 'clean', 'crutem_anomalies_clean.csv')
-    crutem.to_csv(output_file_path, index=False)
-    return crutem.reset_index(drop=True)
+    frame = pd.DataFrame(rows, columns=['year', 'month', 'anomaly (deg C)'])
+    frame.to_csv(os.path.join('data', 'clean', f'crutem_{region}_monthly_clean.csv'), index=False)
+    return series
 
 
 if __name__ == '__main__':
-    transform_crutem_data()
+    for region_id in FILES:
+        transform_crutem_data(region_id)

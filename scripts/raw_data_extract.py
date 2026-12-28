@@ -13,11 +13,14 @@ from pathlib import Path
 RAW_DIR = Path('data') / 'raw'
 CLEAN_DIR = Path('data') / 'clean'
 
-GHCN_URL = 'https://www1.ncdc.noaa.gov/pub/data/ghcn/v4/ghcnm.tavg.latest.qcu.tar.gz'
+# QCU is the unadjusted file, QCF the same stations after NOAA's homogenization.
+GHCN_URL = 'https://www.ncei.noaa.gov/pub/data/ghcn/v4/ghcnm.tavg.latest.{kind}.tar.gz'
+GHCN_KINDS = ('qcu', 'qcf')
 GISS_URL = ('https://data.giss.nasa.gov/gistemp/graphs_v4/graph_data/'
             'Monthly_Mean_Global_Surface_Temperature/graph.csv')
 # CRUTEM5.0_gl.txt stopped updating in mid-2025; 5.2 is the maintained file.
-CRUTEM_URL = 'https://crudata.uea.ac.uk/cru/data/temperature/CRUTEM5.2_gl.txt'
+CRUTEM_URL = 'https://crudata.uea.ac.uk/cru/data/temperature/CRUTEM5.2_{area}.txt'
+CRUTEM_AREAS = ('gl', 'nh', 'sh')
 
 USER_AGENT = 'ghcnv4-analysis-pipeline'
 
@@ -48,10 +51,13 @@ def clean_previous_data():
 
 
 def download_ghcn_data():
-    archive = fetch(GHCN_URL, RAW_DIR / 'ghcnm.tar.gz')
-    with tarfile.open(archive, mode='r:gz') as tar:
-        tar.extractall(path=RAW_DIR, filter='data')
-    archive.unlink()
+    for kind in GHCN_KINDS:
+        folder = RAW_DIR / kind
+        folder.mkdir(parents=True, exist_ok=True)
+        archive = fetch(GHCN_URL.format(kind=kind), folder / 'ghcnm.tar.gz')
+        with tarfile.open(archive, mode='r:gz') as tar:
+            tar.extractall(path=folder, filter='data')
+        archive.unlink()
 
 
 def download_giss_data():
@@ -59,7 +65,8 @@ def download_giss_data():
 
 
 def download_crutem_data():
-    fetch(CRUTEM_URL, RAW_DIR / 'crutem_temp_data.txt')
+    for area in CRUTEM_AREAS:
+        fetch(CRUTEM_URL.format(area=area), RAW_DIR / f'crutem_{area}.txt')
 
 
 def download_all_data():

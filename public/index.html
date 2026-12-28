@@ -6,8 +6,20 @@
     <title>simpleTemp: global land warming from raw station data</title>
     <meta
       name="description"
-      content="A global land temperature series built from unadjusted GHCN station records, compared with the adjusted records from NASA and the Climatic Research Unit."
+      content="What global land warming looks like with no adjustments: raw station readings from NOAA’s GHCN archive, compared with the same stations after adjustment and with the NASA and CRU records."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="simpleTemp" />
+    <meta property="og:title" content="Global land warming, from raw thermometer readings alone" />
+    <meta
+      property="og:description"
+      content="Raw station readings averaged with no adjustments, next to the same stations after adjustment. The gap between the two lines is the adjustments and nothing else."
+    />
+    <meta property="og:url" content="https://simpletemp.alanjones.dev/" />
+    <meta property="og:image" content="https://simpletemp.alanjones.dev/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="color-scheme" content="light dark" />
     <link rel="canonical" href="https://simpletemp.alanjones.dev/" />
     <link
@@ -35,13 +47,39 @@
         <section class="intro">
           <h1>Global land warming, from raw thermometer readings alone</h1>
           <p class="deck">
-            simpleTemp averages the unadjusted station records in NOAA’s GHCN archive into one global
-            land series. Nothing is corrected, homogenized or filled in. Here it is beside the
-            adjusted records published by NASA and the Climatic Research Unit.
+            Published temperature records are adjusted for things like station moves and changes in
+            equipment. simpleTemp skips all of that: it averages the unadjusted station readings in
+            NOAA’s archive, then runs the adjusted readings through the same sums, so the gap between
+            the two lines is the adjustments and nothing else.
           </p>
         </section>
 
+        <section class="headline" id="headline" aria-labelledby="headline-title" hidden>
+          <h2 id="headline-title" class="visually-hidden">The short answer</h2>
+          <div class="tiles" id="headline-tiles"></div>
+          <p class="headline-sentence" id="headline-sentence"></p>
+        </section>
+
         <form class="controls" id="controls" aria-label="Chart settings">
+          <div class="control">
+            <label for="region">Region</label>
+            <select id="region"></select>
+          </div>
+
+          <div class="control">
+            <label for="period">Averaged over</label>
+            <select id="period">
+              <option value="year" selected>Each calendar year</option>
+              <option value="month">Each month</option>
+              <optgroup label="One season a year">
+                <option value="djf">December–February</option>
+                <option value="mam">March–May</option>
+                <option value="jja">June–August</option>
+                <option value="son">September–November</option>
+              </optgroup>
+            </select>
+          </div>
+
           <fieldset class="control">
             <legend>Years</legend>
             <div class="control-row">
@@ -49,7 +87,7 @@
               <span class="between">to</span>
               <input type="number" id="to-year" aria-label="Last year" inputmode="numeric" />
               <span class="presets">
-                <button type="button" class="quiet-button" data-from="all">All years</button>
+                <button type="button" class="quiet-button" data-from="all">All</button>
                 <button type="button" class="quiet-button" data-from="1950">Since 1950</button>
                 <button type="button" class="quiet-button" data-from="1980">Since 1980</button>
               </span>
@@ -78,10 +116,15 @@
           <fieldset class="control">
             <legend>Show</legend>
             <div class="control-row">
-              <label class="check"><input type="checkbox" id="show-annual" checked /> Annual values</label>
+              <label class="check"><input type="checkbox" id="show-annual" checked /> <span id="show-annual-label">Annual values</span></label>
               <label class="check"><input type="checkbox" id="show-trend" /> Linear trend</label>
+              <label class="check" id="show-band-holder"><input type="checkbox" id="show-band" /> Coverage uncertainty</label>
             </div>
           </fieldset>
+
+          <div class="control control-end">
+            <button type="button" class="quiet-button share-button" id="copy-link">Copy link to this view</button>
+          </div>
 
           <p class="control-message" id="controls-message" role="status"></p>
         </form>
@@ -89,7 +132,7 @@
         <figure class="figure" id="figure-series">
           <div class="figure-head">
             <div>
-              <h2>Global land temperature anomaly</h2>
+              <h2>Land temperature, raw and adjusted</h2>
               <p class="figure-sub" data-role="subtitle"></p>
             </div>
             <div class="figure-actions">
@@ -107,7 +150,7 @@
         <figure class="figure" id="figure-difference">
           <div class="figure-head">
             <div>
-              <h2>Raw series minus each adjusted record</h2>
+              <h2>What the adjustments change</h2>
               <p class="figure-sub" data-role="subtitle"></p>
             </div>
             <div class="figure-actions">
@@ -125,41 +168,124 @@
         <section class="numbers" aria-labelledby="numbers-title">
           <h2 id="numbers-title">Numbers for the selected years</h2>
           <div class="table-scroll" id="numbers-table"></div>
+          <p class="table-note" id="numbers-note"></p>
         </section>
+
+        <section class="numbers" id="so-far" aria-labelledby="so-far-title" hidden>
+          <h2 id="so-far-title">This year so far</h2>
+          <div class="table-scroll" id="so-far-table"></div>
+          <p class="table-note" id="so-far-note"></p>
+        </section>
+
+        <figure class="figure" id="figure-coverage">
+          <div class="figure-head">
+            <div>
+              <h2>How much of the land the stations cover</h2>
+              <p class="figure-sub" data-role="subtitle"></p>
+            </div>
+            <div class="figure-actions">
+              <button type="button" class="quiet-button" data-role="table-toggle" aria-pressed="false">Show table</button>
+              <button type="button" class="quiet-button" data-role="download-csv">Download CSV</button>
+            </div>
+          </div>
+          <div class="panels" data-role="panels">
+            <div class="panel">
+              <h3>Land area with a station nearby</h3>
+              <div class="plot" data-role="plot-percent"></div>
+            </div>
+            <div class="panel">
+              <h3>Stations reporting</h3>
+              <div class="plot" data-role="plot-stations"></div>
+            </div>
+          </div>
+          <div class="table-view" data-role="table" hidden></div>
+          <figcaption data-role="caption"></figcaption>
+        </figure>
+
+        <figure class="figure" id="figure-map">
+          <div class="figure-head">
+            <div>
+              <h2>Where the readings come from</h2>
+              <p class="figure-sub" data-role="subtitle"></p>
+            </div>
+            <div class="figure-actions">
+              <button type="button" class="quiet-button" data-role="download-csv" disabled>Download CSV</button>
+            </div>
+          </div>
+          <div class="map-controls">
+            <div class="control">
+              <label for="map-data">Readings</label>
+              <select id="map-data">
+                <option value="raw" selected>Raw</option>
+                <option value="adjusted">Adjusted</option>
+                <option value="difference">Raw minus adjusted</option>
+              </select>
+            </div>
+            <div class="control">
+              <label for="map-show">Colour by</label>
+              <select id="map-show">
+                <option value="anomaly" selected>Temperature in one year</option>
+                <option value="trend">Trend over the selected years</option>
+              </select>
+            </div>
+            <div class="control map-year" id="map-year-holder">
+              <label for="map-year">Year <output id="map-year-value" for="map-year"></output></label>
+              <div class="control-row">
+                <input type="range" id="map-year" step="1" />
+                <button type="button" class="quiet-button" id="map-play" aria-pressed="false">Play</button>
+              </div>
+            </div>
+          </div>
+          <div class="map-legend" data-role="legend"></div>
+          <div class="plot map-plot" data-role="plot"><p class="plot-message">Loading the map…</p></div>
+          <figcaption data-role="caption"></figcaption>
+        </figure>
 
         <section class="method">
           <div>
             <h2>How the raw series is built</h2>
-            <ul>
+            <ol>
               <li>
-                Each station’s monthly readings become anomalies: the difference from that station’s
-                own 1961–1990 average for the month. Stations open, close and move, and anomalies
-                keep those changes from creating false trends.
+                <strong>Read the stations.</strong> Every monthly average temperature in NOAA’s
+                unadjusted GHCN file is used as reported. The only readings left out are the ones
+                NOAA’s own quality checks reject, such as a tropical station reporting −44 °C.
               </li>
               <li>
-                Stations are averaged into 5° × 5° grid boxes, so regions crowded with stations
-                don’t outweigh sparse ones.
+                <strong>Turn readings into anomalies.</strong> Each reading becomes its difference
+                from that station’s own 1961–1990 average for the month. A station needs 15 of those
+                30 years to be used. Stations open, close and move, and anomalies keep those changes
+                from creating false trends.
               </li>
               <li>
-                Boxes are weighted by area and by how much of each is land, because boxes shrink
-                towards the poles and many are partly ocean.
+                <strong>Average stations into grid boxes.</strong> The stations in each 5° × 5° box
+                are averaged, so regions crowded with stations don’t outweigh sparse ones.
               </li>
-            </ul>
+              <li>
+                <strong>Average the boxes.</strong> Boxes are weighted by area and by how much of
+                each is land. The two hemispheres are averaged separately and then combined, so the
+                better-covered north doesn’t stand in for the south.
+              </li>
+            </ol>
+            <p class="method-note">
+              The adjusted line goes through the same four steps, starting from NOAA’s adjusted
+              file instead.
+            </p>
           </div>
           <div>
             <h2>What it leaves out</h2>
             <ul>
               <li>
                 No correction for the time of day readings were taken. This matters little globally
-                but noticeably in dense, changing networks such as the contiguous US.
+                but a lot in the contiguous US, where it is most of the gap between the two lines.
               </li>
               <li>
-                No homogenization, so station moves and growing cities are left in. The effect on
-                the global trend is slight; regionally it can be large.
+                No homogenization, so station moves, new instruments and growing cities are left in.
+                The adjusted line is the same stations after NOAA has corrected for these.
               </li>
               <li>
                 No filling in of grid boxes without stations. The poles are thinly sampled, and the
-                Arctic warms fastest, so the global trend comes out slightly low.
+                Arctic warms fastest, so the global trend comes out slightly low. The coverage
+                uncertainty band shows how much the gaps could matter.
               </li>
             </ul>
           </div>
