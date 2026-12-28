@@ -13,8 +13,7 @@ from scripts import ghcn_grid
 from scripts.ghcn_grid import N_CELLS, Release, cell_index, grid_release, read_release, station_anomalies
 from scripts.periods import FIRST_YEAR
 from scripts.regions import (REGIONS, Region, annual_grid, coverage_fraction, coverage_uncertainty,
-                             region_parts, regional_mean)
-from scripts.transform_ghcn import newest_reported_month
+                             newest_reported_month, region_parts, regional_mean)
 
 LAST_YEAR = 2000
 

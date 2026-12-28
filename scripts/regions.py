@@ -1,6 +1,6 @@
 """Regional averages, coverage and coverage uncertainty from gridded anomalies."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -32,6 +32,50 @@ REGIONS = [
     Region('smid', 'Southern mid-latitudes, 60\u201325\u00b0S', south=-60, north=-25),
     Region('conus', 'Contiguous United States', south=20, north=50, contiguous_us=True),
 ]
+
+# The same bands of latitude over the sea. Their ids carry the surface, so one
+# id names one series. The Arctic Ocean is left out: too few ships went there,
+# for too few months of the year, to give an unbroken series.
+OCEAN_REGIONS = [
+    Region('ocean', 'Global ocean', by_hemisphere=True),
+    Region('ocean_nh', 'Northern Hemisphere ocean', south=0),
+    Region('ocean_sh', 'Southern Hemisphere ocean', north=0),
+    Region('ocean_nmid', 'Northern mid-latitude ocean, 25\u201365\u00b0N', south=25, north=65),
+    Region('ocean_tropics', 'Tropical ocean, 25\u00b0S\u201325\u00b0N', south=-25, north=25),
+    Region('ocean_smid', 'Southern mid-latitude ocean, 60\u201325\u00b0S', south=-60, north=-25),
+]
+
+# The newest month is published once its coverage reaches this share of the
+# average over the twelve months before it. Reports arrive late, and a month
+# built from the early arrivals alone is not comparable with the rest.
+MIN_SHARE_OF_USUAL_COVERAGE = 0.8
+
+
+@dataclass
+class RegionalSeries:
+    """Everything built from one source file (raw or adjusted, land or ocean)."""
+    kind: str
+    version: str
+    last_month: int                       # index of the newest published month
+    weights: np.ndarray                   # land (or ocean) area per grid box
+    annual_grid: np.ndarray               # year x box annual mean anomaly
+    monthly: dict = field(default_factory=dict)       # region id -> monthly mean anomaly
+    coverage: dict = field(default_factory=dict)      # region id -> annual mean % of the area covered
+    stations: dict = field(default_factory=dict)      # region id -> stations (at sea, 2-degree boxes) by year
+    uncertainty: dict = field(default_factory=dict)   # region id -> one-sigma coverage error, by year
+    summary: dict = field(default_factory=dict)
+
+
+def newest_reported_month(coverage, limit):
+    """Step back from `limit` past months whose coverage is still filling in."""
+    index = limit
+    while index >= 12:
+        usual = coverage[index - 12:index].mean()
+        if usual > 0 and coverage[index] >= MIN_SHARE_OF_USUAL_COVERAGE * usual:
+            return index
+        index -= 1
+    raise ValueError('No month has enough coverage to publish')
+
 
 # Bounding box of the lower 48 states. Alaska and Hawaii fall outside it; the
 # station id prefix keeps out Canada and Mexico.

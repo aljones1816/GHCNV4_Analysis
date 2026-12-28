@@ -6,7 +6,6 @@ adjusted file (QCF), with nothing else changed between the two runs.
 
 import datetime
 import os
-from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -14,38 +13,9 @@ import pandas as pd
 from scripts.ghcn_grid import (grid_release, land_area_weights, read_release, release_folder,
                                station_anomalies)
 from scripts.periods import FIRST_YEAR, latest_finished_month, month_index
-from scripts.regions import (REGIONS, annual_grid, contiguous_us_stations, coverage_fraction,
-                             coverage_uncertainty, region_parts, regional_mean, stations_reporting)
-
-# The newest month is published once its land coverage reaches this share of
-# the average over the twelve months before it. Stations report late, and a
-# month built from the early arrivals alone is not comparable with the rest.
-MIN_SHARE_OF_USUAL_COVERAGE = 0.8
-
-
-@dataclass
-class GhcnSeries:
-    kind: str
-    version: str
-    last_month: int                       # index of the newest published month
-    weights: np.ndarray                   # land area per grid box
-    annual_grid: np.ndarray               # year x box annual mean anomaly
-    monthly: dict = field(default_factory=dict)       # region id -> monthly mean anomaly
-    coverage: dict = field(default_factory=dict)      # region id -> annual mean % of land area covered
-    stations: dict = field(default_factory=dict)      # region id -> stations reporting, by year
-    uncertainty: dict = field(default_factory=dict)   # region id -> one-sigma coverage error, by year
-    summary: dict = field(default_factory=dict)
-
-
-def newest_reported_month(coverage, limit):
-    """Step back from `limit` past months whose coverage is still filling in."""
-    index = limit
-    while index >= 12:
-        usual = coverage[index - 12:index].mean()
-        if usual > 0 and coverage[index] >= MIN_SHARE_OF_USUAL_COVERAGE * usual:
-            return index
-        index -= 1
-    raise ValueError('No month has enough coverage to publish')
+from scripts.regions import (REGIONS, RegionalSeries, annual_grid, contiguous_us_stations, coverage_fraction,
+                             coverage_uncertainty, newest_reported_month, region_parts, regional_mean,
+                             stations_reporting)
 
 
 def transform_ghcn_data(kind):
@@ -68,7 +38,7 @@ def transform_ghcn_data(kind):
     for each in (grid, us_grid):
         each.anomalies[last_month + 1:] = np.nan
 
-    result = GhcnSeries(
+    result = RegionalSeries(
         kind=kind,
         version=os.path.basename(release_folder(kind)),
         last_month=last_month,
