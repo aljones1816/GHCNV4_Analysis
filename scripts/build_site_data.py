@@ -24,10 +24,11 @@ SCHEMA = 2
 # re-centres every series on one common period before comparing them.
 # "regions" lists where a series exists; the two GHCN series cover them all.
 # "credit" is the short form of the source for the foot of a downloaded chart.
+# "name" is what the legend calls a line; "short" completes "raw minus ...".
 SERIES = [
     {
         'id': 'raw',
-        'name': 'GHCN raw (simpleTemp)',
+        'name': 'Raw readings',
         'short': 'raw',
         'kind': 'raw',
         'baseline': list(BASELINE),
@@ -37,8 +38,8 @@ SERIES = [
     },
     {
         'id': 'adjusted',
-        'name': 'GHCN adjusted, same method',
-        'short': 'GHCN adjusted',
+        'name': 'Adjusted readings',
+        'short': 'adjusted',
         'kind': 'adjusted',
         'baseline': list(BASELINE),
         'source': 'NOAA GHCN-Monthly v4, adjusted (QCF), averaged the same way as the raw series',
@@ -47,8 +48,8 @@ SERIES = [
     },
     {
         'id': 'giss',
-        'name': 'NASA GISTEMP',
-        'short': 'NASA GISTEMP',
+        'name': 'NASA\u2019s record',
+        'short': 'NASA',
         'kind': 'published',
         'baseline': [1951, 1980],
         'source': 'NASA GISS Surface Temperature Analysis v4, land only',
@@ -58,8 +59,8 @@ SERIES = [
     },
     {
         'id': 'crutem',
-        'name': 'CRUTEM5',
-        'short': 'CRUTEM5',
+        'name': 'UK record (CRUTEM5)',
+        'short': 'the UK record',
         'kind': 'published',
         'baseline': [1961, 1990],
         'source': 'CRUTEM5, Climatic Research Unit (UEA) and Met Office',

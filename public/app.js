@@ -14,13 +14,22 @@ const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 // How the monthly data is reduced to the points on the charts.
 const PERIODS = {
-  year: { months: ALL_MONTHS, noun: 'year', valuesLabel: 'Annual values', phrase: 'calendar-year averages' },
-  month: { noun: 'month', valuesLabel: 'Monthly values', phrase: 'monthly values' },
-  djf: { months: [12, 1, 2], previous: [12], noun: 'year', valuesLabel: 'Seasonal values', phrase: `December${EN_DASH}February averages` },
-  mam: { months: [3, 4, 5], noun: 'year', valuesLabel: 'Seasonal values', phrase: `March${EN_DASH}May averages` },
-  jja: { months: [6, 7, 8], noun: 'year', valuesLabel: 'Seasonal values', phrase: `June${EN_DASH}August averages` },
-  son: { months: [9, 10, 11], noun: 'year', valuesLabel: 'Seasonal values', phrase: `September${EN_DASH}November averages` },
+  year: { months: ALL_MONTHS, noun: 'year', valuesLabel: 'Yearly values', phrase: 'yearly averages', sub: 'One point per year.' },
+  month: { noun: 'month', valuesLabel: 'Monthly values', phrase: 'monthly values', sub: 'One point per month.' },
+  djf: { months: [12, 1, 2], previous: [12], noun: 'year', valuesLabel: 'Seasonal values', phrase: `December${EN_DASH}February averages`, sub: `One point per year, December to February only.` },
+  mam: { months: [3, 4, 5], noun: 'year', valuesLabel: 'Seasonal values', phrase: `March${EN_DASH}May averages`, sub: 'One point per year, March to May only.' },
+  jja: { months: [6, 7, 8], noun: 'year', valuesLabel: 'Seasonal values', phrase: `June${EN_DASH}August averages`, sub: 'One point per year, June to August only.' },
+  son: { months: [9, 10, 11], noun: 'year', valuesLabel: 'Seasonal values', phrase: `September${EN_DASH}November averages`, sub: 'One point per year, September to November only.' },
 };
+
+// How a sentence refers to each line.
+const NOUNS = {
+  raw: 'the raw readings',
+  adjusted: 'the adjusted readings',
+  giss: 'NASA\u2019s record',
+  crutem: 'the UK record',
+};
+const nounFor = (line) => NOUNS[line.id] || line.name;
 
 // Thresholds of the map's colour steps: the half-width of the neutral middle
 // bin, then the upper edge of the first four steps either side of it.
@@ -187,7 +196,7 @@ function buildModel(lines, points, options = {}) {
   }
 
   let readoutNote = '';
-  if (!state.annual) readoutNote = state.smoothing > 0 ? `${state.smoothing}-year average` : 'linear trend';
+  if (!state.annual) readoutNote = state.smoothing > 0 ? `${state.smoothing}-year average` : 'trend line';
 
   // Draw the first line (the raw series) last so it sits on top.
   layers.reverse();
@@ -248,7 +257,7 @@ function renderFigure(figure, model, theme, emptyMessage) {
   figure.model = model;
   const nothingToDraw = model.layers.length === 0;
   const problem = emptyMessage
-    || (nothingToDraw ? 'Turn on the values, a smoothing window or the linear trend to draw the lines.' : '');
+    || (nothingToDraw ? 'Under More options, turn on the values, a smoothing window or the trend to draw the lines.' : '');
 
   figure.message.textContent = problem;
   figure.message.hidden = !problem;
@@ -353,60 +362,78 @@ function renderHeadline(based, points, theme) {
     element('p', { className: 'tile-note', textContent: note }),
   ]);
   byId('headline-tiles').replaceChildren(
-    tile('Raw readings', theme.series[RAW_ID], raw, `Warming with no adjustments. ${span}.`),
-    tile('Adjusted readings', theme.series[ADJUSTED_ID], adjusted, 'The same stations after NOAA’s adjustments.'),
-    tile('Added by the adjustments', null, gap, 'Adjusted minus raw.'),
+    tile('Raw readings', theme.series[RAW_ID], raw, 'Warming with no adjustments at all.'),
+    tile('Adjusted readings', theme.series[ADJUSTED_ID], adjusted, 'The same stations after NOAA’s corrections.'),
+    tile('The difference', null, gap, gap < 0 ? 'What the adjustments take away.' : 'What the adjustments add.'),
   );
 
   const size = formatNumber(Math.abs(gap), 2);
   let sentence;
   if (Number(size) === 0) {
-    sentence = 'Over this period the adjustments make no difference to the trend: the raw readings show the same warming on their own.';
+    sentence = 'The adjustments make no difference here: the raw readings show the same warming on their own.';
   } else if (raw > 0 && adjusted > 0 && gap > 0) {
     const share = Math.round((raw / adjusted) * 100);
-    sentence = `About ${share}% of the warming in the adjusted record is already there in the raw readings. The adjustments add the remaining ${size} °C.`;
+    sentence = `About ${share}% of the warming is already there in the raw readings. The adjustments add the remaining ${size} °C.`;
   } else if (raw > 0 && adjusted > 0) {
-    sentence = `Here the adjustments reduce the warming, by ${size} °C: the raw readings warm more than the adjusted ones.`;
+    sentence = `Here the raw readings warm more than the adjusted ones: the adjustments take ${size} °C off the warming.`;
   } else {
-    sentence = `Over this period the adjustments change the trend by ${formatNumber(gap, 2, { sign: true })} °C.`;
+    sentence = `Here the adjustments change the result by ${formatNumber(gap, 2, { sign: true })} °C.`;
   }
-  byId('headline-sentence').textContent = `${sentence} Change along a straight-line fit to the ${PERIODS[state.period].phrase}.`;
+  byId('headline-sentence').replaceChildren(
+    sentence.replace(/ °C/g, '\u00a0°C'),
+    element('span', {
+      className: 'fine-print',
+      textContent: `${span}. Warming is the rise along a straight line drawn through the ${PERIODS[state.period].phrase}.`,
+    }),
+  );
 }
 
 function seriesCaption(model) {
   const sentences = [];
   const trends = model.table.filter((line) => line.fit);
-  const phrase = (line) => `${trendText(line.fit)} for ${line.shortName}`;
-  const raw = trends.find((line) => line.id === RAW_ID);
-  const others = trends.filter((line) => line.id !== RAW_ID);
-  if (raw) {
-    const lead = `Over ${rangeLabel()} the raw series has a linear trend of ${trendText(raw.fit)} °C per decade`;
-    sentences.push(others.length ? `${lead}, against ${listWithAnd(others.map(phrase))}.` : `${lead}.`);
-  } else if (others.length) {
-    sentences.push(`Linear trend over ${rangeLabel()}, in °C per decade: ${listWithAnd(others.map(phrase))}.`);
+  if (trends.length) {
+    const each = trends.map((line) => `${nounFor(line).replace(/^the /, '')} ${formatNumber(line.fit.perDecade, 2, { sign: true })} °C`);
+    sentences.push(`Change per decade over ${rangeLabel()}: ${listWithAnd(each)}.`);
   }
   if (model.bands.length) {
-    sentences.push('The shaded band is two standard deviations of coverage uncertainty: how far the average could be off because some land has no stations.');
+    sentences.push('The shaded band shows how far off the raw line could be because parts of the land have no weather stations.');
   }
-  const published = data.series.filter((series) => series.regions);
-  const missing = published.filter((series) => !series.regions.includes(state.region));
-  if (missing.length === published.length) {
-    sentences.push('NASA and CRU publish no land-only series for this region, so the comparison here is between the two GHCN lines.');
+  const missing = data.series.filter((series) => state.visible.has(series.id) && series.regions && !series.regions.includes(state.region));
+  if (missing.length) {
+    const names = listWithAnd(missing.map(nounFor));
+    sentences.push(`${names[0].toUpperCase()}${names.slice(1)} ${missing.length > 1 ? 'are' : 'is'} not published for this region.`);
   }
   return sentences.join(' ');
 }
 
+/** Mean of the first and of the last third of a series, to say which way it drifts. */
+function drift(values) {
+  const present = values.filter(isNumber);
+  if (present.length < 9) return null;
+  const third = Math.floor(present.length / 3);
+  const average = (list) => list.reduce((sum, value) => sum + value, 0) / list.length;
+  return average(present.slice(-third)) - average(present.slice(0, third));
+}
+
 function differenceCaption(model) {
-  return model.table.map((line) => {
+  const sentences = model.table.map((line) => {
     const summary = describe(model.labels, line.values);
     if (!summary) return '';
     const size = formatNumber(Math.abs(summary.mean), 2);
     const average = Number(size) === 0
-      ? 'matches it on average'
-      : `averages ${size} °C ${summary.mean < 0 ? 'cooler' : 'warmer'}`;
-    const gap = `${formatNumber(summary.widest.value, 2, { sign: true })} °C, in ${summary.widest.year}`;
-    return `Against ${line.shortName} the raw series ${average} over ${rangeLabel()}; the widest gap is ${gap}.`;
-  }).join(' ');
+      ? 'the raw readings come out the same on average'
+      : `the raw readings average ${size} °C ${summary.mean < 0 ? 'cooler' : 'warmer'}`;
+    return `Compared with ${nounFor(line)}, ${average} over ${rangeLabel()}.`;
+  });
+  const adjusted = model.table.find((line) => line.id === ADJUSTED_ID);
+  const change = adjusted ? drift(adjusted.values) : null;
+  if (change !== null) {
+    const theLine = model.table.length > 1 ? 'The raw-minus-adjusted line' : 'The line';
+    if (change < -0.03) sentences.push(`${theLine} slopes down: the adjustments cool the early years compared with recent ones, which makes the warming larger.`);
+    else if (change > 0.03) sentences.push(`${theLine} slopes up: the adjustments warm the early years compared with recent ones, which makes the warming smaller.`);
+    else sentences.push(`${theLine} stays close to flat: the adjustments barely change the warming here.`);
+  }
+  return sentences.join(' ');
 }
 
 function simpleTable(columns, rows) {
@@ -428,13 +455,13 @@ function renderNumbers(model) {
   const holder = byId('numbers-table');
   const note = byId('numbers-note');
   if (model.table.length === 0) {
-    holder.replaceChildren(element('p', { className: 'cell-note', textContent: 'Turn on a series in the legend to see its numbers.' }));
+    holder.replaceChildren(element('p', { className: 'cell-note', textContent: 'Turn on a line in the first chart’s legend to see its numbers.' }));
     note.textContent = '';
     return;
   }
 
   const noun = PERIODS[state.period].noun;
-  const columns = ['Series', 'Trend, °C per decade', 'Mean, °C', 'Std dev, °C', `Coolest ${noun}`, `Warmest ${noun}`, 'Correlation with raw'];
+  const columns = ['Line', 'Change per decade, °C', 'Average, °C', 'Standard deviation, °C', `Coolest ${noun}`, `Warmest ${noun}`, 'Correlation with raw'];
   const raw = model.table.find((line) => line.id === RAW_ID);
   const extreme = (point) => `${formatNumber(point.value, 2, { sign: true })} (${point.year})`;
 
@@ -455,7 +482,7 @@ function renderNumbers(model) {
   });
 
   holder.replaceChildren(simpleTable(columns, rows));
-  note.textContent = `${regionName()}, ${PERIODS[state.period].phrase}. The ${PLUS_MINUS} on each trend is two standard errors, widened to allow for one ${noun} resembling the next.`;
+  note.textContent = `${regionName()}, ${PERIODS[state.period].phrase}, compared with the ${baselineLabel()} average. The ${PLUS_MINUS} is the likely range of each trend (two standard errors, widened because one ${noun} resembles the next).`;
 }
 
 /** The part-finished year, against the same months of every earlier year. */
@@ -481,10 +508,10 @@ function renderSoFar(theme) {
   if (rows.length === 0) return;
   byId('so-far-title').textContent = `${year} so far`;
   byId('so-far-table').replaceChildren(simpleTable(
-    ['Series', 'Months in so far', `${year}, °C`, `Same months of ${year - 1}, °C`, 'Rank since 1900', 'Warmest before this year'],
+    ['Line', 'Months so far', `${year}, °C`, `Same months of ${year - 1}, °C`, 'Rank since 1900', 'Warmest before this year'],
     rows,
   ));
-  byId('so-far-note').textContent = `${regionName()}, relative to the ${baselineLabel()} average. Each series is compared over the months it has published for ${year}, so the rows can cover different months.`;
+  byId('so-far-note').textContent = `${regionName()}, compared with the ${baselineLabel()} average. Each line is compared over the months it has for ${year}, so the rows can cover different months.`;
 }
 
 /* ---------- Coverage ---------- */
@@ -530,7 +557,7 @@ function renderCoverage(theme) {
   figure.years = years;
   figure.values = { percent, stations };
 
-  figure.subtitle.textContent = `${regionName()}, raw series. A grid box counts as covered in a month when at least one of its stations reports.`;
+  figure.subtitle.textContent = `${regionName()}. The land is divided into 5° boxes; a box counts as covered when at least one station in it reports.`;
   figure.panels.hidden = figure.showTable;
   figure.table.hidden = !figure.showTable;
 
@@ -551,14 +578,14 @@ function renderCoverage(theme) {
       years.map((year, i) => [String(year), `${formatNumber(percent[i], 1)}%`, whole(stations[i])]),
     ));
   } else {
-    figure.percent.update(model('Land area covered', percent, (value) => `${formatNumber(value, 1)}%`, (tick) => `${tick}%`), theme);
-    figure.stations.update(model('Stations reporting', stations, whole, whole), theme);
+    figure.percent.update(model('Land covered', percent, (value) => `${formatNumber(value, 1)}%`, (tick) => `${tick}%`), theme);
+    figure.stations.update(model('Stations', stations, whole, whole), theme);
   }
 
   const last = years.length - 1;
   const peak = describe(years, percent).max;
-  figure.caption.textContent = `In ${years[last]}, ${whole(stations[last])} stations covered ${formatNumber(percent[last], 0)}% of the land in this region. `
-    + `Coverage in these years peaked at ${formatNumber(peak.value, 0)}% in ${peak.year}. Only stations with enough readings in ${data.station_baseline.join(EN_DASH)} to set their own baseline are counted.`;
+  figure.caption.textContent = `In ${years[last]}, ${whole(stations[last])} stations covered ${formatNumber(percent[last], 0)}% of the land here. `
+    + `The most was ${formatNumber(peak.value, 0)}%, in ${peak.year}. A station is only counted if it has enough readings in ${data.station_baseline.join(EN_DASH)} to be compared with itself.`;
 }
 
 /* ---------- Map ---------- */
@@ -614,7 +641,7 @@ function scaleLegend(edges, theme, unit) {
     const edge = element('span', { className: 'scale-edge', textContent: isLast ? '' : formatNumber(step.edge, 2, { sign: true }).replace(/\.?0+$/, '') });
     return element('div', { className: 'scale-step' }, [swatch, edge]);
   }));
-  const noData = element('span', { className: 'scale-key' }, [element('span', { className: 'scale-swatch' }), 'Land with no value']);
+  const noData = element('span', { className: 'scale-key' }, [element('span', { className: 'scale-swatch' }), 'Land with no readings']);
   noData.firstChild.style.setProperty('--swatch', theme.map.land);
   const ends = element('div', { className: 'scale-end' }, [
     element('span', { textContent: state.mapData === 'difference' ? 'Raw cooler' : 'Cooler' }),
@@ -638,9 +665,15 @@ function renderMap(theme) {
 
   figure.values = values;
   figure.fileName = `simpletemp_map_${state.mapData}_${state.mapShow}_${when.replace(EN_DASH, '-')}.csv`;
-  figure.subtitle.textContent = isTrend
-    ? `${dataName}: linear trend over ${when}, in °C per decade, for each 5° box.`
-    : `${dataName} in ${when}: each 5° box against its stations’ own ${grid.baseline.join(EN_DASH)} average, in °C.`;
+  if (isTrend) {
+    figure.subtitle.textContent = isDifference
+      ? `How much faster or slower each 5° box warms in the raw readings than in the adjusted ones, ${when}, in °C per decade.`
+      : `${dataName}: how fast each 5° box has warmed or cooled over ${when}, in °C per decade.`;
+  } else {
+    figure.subtitle.textContent = isDifference
+      ? `Where the raw readings were warmer or cooler than the adjusted ones in ${when}, in °C.`
+      : `${dataName} for ${when}: how much warmer or cooler each 5° box was than its own ${grid.baseline.join(EN_DASH)} average, in °C.`;
+  }
   figure.legend.replaceChildren(...scaleLegend(edges, theme, unit));
 
   byId('map-year-holder').hidden = isTrend;
@@ -658,22 +691,22 @@ function renderMap(theme) {
     describe(box) {
       const lines = [];
       if (isTrend) {
-        lines.push(isNumber(values[box]) ? `${dataName}: ${number(values[box])}` : 'Too few years for a trend');
+        lines.push(isNumber(values[box]) ? `${dataName}: ${number(values[box])}` : 'Too few years of readings');
       } else {
         const yearIndex = state.mapYear - grid.first_year;
         const raw = gridYear('raw', yearIndex)[box];
         const adjusted = gridYear('adjusted', yearIndex)[box];
-        lines.push(isNumber(raw) ? `Raw: ${number(raw)}` : 'Raw: no stations reporting');
-        lines.push(isNumber(adjusted) ? `Adjusted: ${number(adjusted)}` : 'Adjusted: no data');
+        lines.push(isNumber(raw) ? `Raw: ${number(raw)}` : 'Raw: no readings');
+        lines.push(isNumber(adjusted) ? `Adjusted: ${number(adjusted)}` : 'Adjusted: no readings');
       }
       return { title: `${boxName(grid.lat[box], grid.lon[box])}, ${when}`, lines };
     },
   }, theme);
 
   const filled = values.filter(isNumber).length;
-  figure.caption.textContent = isTrend
-    ? `${filled} of ${values.length} land boxes have enough years for a trend (two thirds of the years selected above). The rest are left blank, not filled in from their neighbours.`
-    : `${filled} of ${values.length} land boxes have a value in ${when}. A box is coloured when its stations report at least ten months of the year; the rest are left blank, not filled in from their neighbours.`;
+  const counts = `${filled.toLocaleString('en-US')} of ${values.length.toLocaleString('en-US')} land boxes`;
+  figure.caption.textContent = `${isTrend ? `${counts} have enough years of readings for ${when}` : `${counts} have readings for ${when}`}. `
+    + 'Boxes with no stations stay empty rather than being estimated from their neighbours.';
   figure.root.querySelector('[data-role="download-csv"]').disabled = false;
 }
 
@@ -799,17 +832,17 @@ function render() {
   renderHeadline(based, points, theme);
 
   const series = figures.series;
-  series.subtitle.textContent = `${where}. °C relative to the ${baselineLabel()} average, ${period.phrase}.`;
+  series.subtitle.textContent = `${where}. How much warmer or cooler than the ${baselineLabel()} average, in °C. ${period.sub}`;
   renderSeriesLegend(series, theme);
-  renderFigure(series, seriesModel, theme, seriesLines.length ? '' : 'Turn on a series in the legend to draw it.');
+  renderFigure(series, seriesModel, theme, seriesLines.length ? '' : 'Turn on a line in the legend to draw it.');
   series.caption.textContent = seriesLines.length ? seriesCaption(seriesModel) : '';
 
   const diff = figures.difference;
-  diff.subtitle.textContent = `${where}. Raw minus adjusted, in °C. Above zero, the raw series is the warmer one.`;
+  diff.subtitle.textContent = `${where}. Raw minus adjusted, in °C. Above the zero line the raw readings are warmer; below it, cooler.`;
   renderDifferenceLegend(diff, differenceLines);
   let missing = '';
-  if (!state.visible.has(RAW_ID)) missing = 'Turn GHCN raw back on in the legend above to compare it with the adjusted records.';
-  else if (differenceLines.length === 0) missing = 'Turn on an adjusted record in the legend above to compare the raw series with it.';
+  if (!state.visible.has(RAW_ID)) missing = 'Turn the raw readings back on in the first chart’s legend to see this comparison.';
+  else if (differenceLines.length === 0) missing = 'Turn on the adjusted readings in the first chart’s legend to see this comparison.';
   renderFigure(diff, differenceModel, theme, missing);
   diff.caption.textContent = missing ? '' : differenceCaption(differenceModel);
 
@@ -844,8 +877,8 @@ function syncControls() {
   band.disabled = !bandAvailable;
   band.checked = state.band && bandAvailable;
   byId('show-band-holder').title = bandAvailable
-    ? 'Shade two standard deviations of uncertainty from land with no stations, around the raw series'
-    : 'Worked out for calendar-year averages only';
+    ? 'Shade how far off the raw line could be because parts of the land have no stations'
+    : 'Only worked out for yearly averages';
 
   for (const button of document.querySelectorAll('.presets button')) {
     const from = button.dataset.from === 'all' ? firstYear() : Number(button.dataset.from);
@@ -1106,12 +1139,16 @@ async function start() {
     console.error(error);
     document.querySelector('#figure-series .plot-message').textContent =
       'The temperature data didn’t load. Reload the page to try again.';
-    for (const id of ['figure-difference', 'figure-coverage', 'figure-map', 'controls']) byId(id).hidden = true;
+    for (const id of ['figure-difference', 'figure-coverage', 'figure-map', 'controls', 'detail']) byId(id).hidden = true;
     for (const section of document.querySelectorAll('.numbers')) section.hidden = true;
     return;
   }
 
   readUrl();
+  // A link that uses the less common settings opens with them on show.
+  byId('more-options').open = state.period !== 'year' || state.smoothing > 0 || !state.annual || state.trend || state.band
+    || state.baseline.join('-') !== '1961-1990' || state.to !== lastYearFor(state.period)
+    || ![firstYear(), 1950, 1980].includes(state.from);
   setUpFigure('series', {
     label: 'Line chart of land temperature anomaly for each series.',
     fileStem: 'simpletemp_anomaly',

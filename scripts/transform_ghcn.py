@@ -11,7 +11,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from scripts.ghcn_grid import grid_release, land_area_weights, read_release, release_folder
+from scripts.ghcn_grid import (grid_release, land_area_weights, read_release, release_folder,
+                               station_anomalies)
 from scripts.periods import FIRST_YEAR, latest_finished_month, month_index
 from scripts.regions import (REGIONS, annual_grid, contiguous_us_stations, coverage_fraction,
                              coverage_uncertainty, region_parts, regional_mean, stations_reporting)
@@ -49,12 +50,15 @@ def newest_reported_month(coverage, limit):
 
 def transform_ghcn_data(kind):
     today = datetime.date.today()
-    release = read_release(kind)
-    weights = land_area_weights()
+    # The four steps of the method, in order. replicate.py at the top of the
+    # repository runs the same four for the global series and nothing else.
+    release = read_release(kind)                            # 1. read the stations
+    anomalies = station_anomalies(release)                  # 2. turn readings into anomalies
+    grid = grid_release(release, anomalies, today.year)     # 3. average stations into grid boxes
+    weights = land_area_weights()                           # 4. average the boxes (regional_mean, below)
 
-    grid = grid_release(release, today.year)
     us_stations = contiguous_us_stations(release)
-    us_grid = grid_release(release, today.year, station_filter=us_stations)
+    us_grid = grid_release(release, anomalies, today.year, station_filter=us_stations)
     us_boxes = np.zeros(len(weights), dtype=bool)
     us_boxes[us_grid.station_cell[us_grid.station_cell >= 0]] = True
 
