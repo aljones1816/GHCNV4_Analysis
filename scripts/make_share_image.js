@@ -14,7 +14,7 @@ const OUTPUT = path.join(__dirname, '..', 'public', 'share.png');
 
 // Keep the name, the headline and the main chart; hide the rest.
 const CARD_STYLE = `
-  .masthead button, .deck, .headline, .controls, .figure-head, figcaption,
+  .masthead button, .views, .deck, .headline, .controls, .figure-head, figcaption,
   #figure-difference, .detail, #figure-coverage, #figure-map, .method, .colophon { display: none !important; }
   .page { padding: 28px 44px 0; max-width: none; }
   .intro { padding: 14px 0 18px; }
