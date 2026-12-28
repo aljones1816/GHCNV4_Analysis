@@ -3,14 +3,18 @@ import numpy as np
 import glob
 import os
 
+from scripts.periods import FIRST_YEAR, latest_complete_year
+
+# Land fraction of each 5x5 degree grid box
+LANDMASK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'landmask.dta')
+
 def transform_ghcn_data():
-    # Adjust file paths for raw data and landmask
     data_file_path = os.path.join('data', 'raw')
     name = glob.glob(data_file_path + "/ghcnm*")
 
     GHCNDat = glob.glob(name[0] + "/*.dat")
     GHCNmeta = glob.glob(name[0] + "/*.inv")
-    landmask = os.path.join('data', 'raw', 'landmask.dta')
+    landmask = LANDMASK_PATH
 
     # load the GHCNV4 monthly with column names
     colspecs = [(0, 2), (0, 11), (11, 15), (15, 19)]
@@ -97,12 +101,16 @@ def transform_ghcn_data():
     # rename the columns
     ghcnAnomsWtd.columns = ['year', 'anomaly (deg C)']
 
-    # filter to only years between 1900 and current year - 1 (current year isn't over yet)
-    latest_year = pd.Timestamp.now().year-1
-    ghcnAnomsWtd = ghcnAnomsWtd[ghcnAnomsWtd['year'].between(1900, latest_year)]
+    # keep only finished years that have gridded data for all 12 months
+    months_per_year = ghcnAnomsGrid.groupby('year')['variable'].nunique()
+    complete_years = months_per_year[months_per_year == 12].index
+    ghcnAnomsWtd = ghcnAnomsWtd[ghcnAnomsWtd['year'].isin(complete_years)]
+    ghcnAnomsWtd = ghcnAnomsWtd[ghcnAnomsWtd['year'].between(FIRST_YEAR, latest_complete_year())]
+    ghcnAnomsWtd['year'] = ghcnAnomsWtd['year'].astype(int)
 
     output_file_path = os.path.join('data', 'clean', 'ghcnm_anomalies_clean.csv')
     ghcnAnomsWtd.to_csv(output_file_path, index=False)
+    return ghcnAnomsWtd.reset_index(drop=True)
 
 if __name__ == '__main__':
     transform_ghcn_data()

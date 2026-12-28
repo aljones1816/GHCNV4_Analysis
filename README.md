@@ -2,26 +2,32 @@
 
 ## About
 
-This simple program downloads the latest GHCN V4 QCU (quality controlled unadjusted, or raw) monthly station data and generates an annual, global, land-only mean temperature anomaly series using gridded anomalies. The results are output to a csv file for further analysis. The program is written in Python and uses the Pandas library for data manipulation.
+This project downloads the latest GHCN V4 QCU (quality controlled unadjusted, or raw) monthly station data and generates an annual, global, land-only mean temperature anomaly series using gridded anomalies. It also downloads the adjusted global land temperature anomaly series from NASA GISS and from the Climatic Research Unit at the University of East Anglia, so the raw series can be compared with them.
 
-The program also downloads and cleans adjusted global land temperatue anomaly datasets from NASA GISS and the Climate Research Unit at the University of East Anglia, then generates a simple website to visualize the data using the chartjs library.
+There are two parts:
 
-The program is designed to be run from the command line and is intended to be run on a regular basis to keep the data up to date. It is also intended to be run in your local environment.
+- **The pipeline** (`main.py` and `scripts/`), written in Python with pandas. It downloads the source files, builds the three annual series and writes them to `public/data/temperature.json`. The intermediate series are also saved as CSV files in `data/clean/` for further analysis.
+- **The website** (`public/`), a static page with no server behind it. It reads that one JSON file, puts the three series on a common baseline, and draws them along with the difference between the raw series and each adjusted record.
 
 ## Setup
 
-clone the repository
+Clone the repository
 
 ```bash
 git clone https://github.com/aljones1816/GHCNV4_Analysis.git
+```
 
+```bash
 cd GHCNV4_Analysis
 ```
 
-Set up and activate a virtual environment
+Set up and activate a virtual environment (Python 3.13)
 
 ```bash
 python3 -m venv venv
+```
+
+```bash
 source venv/bin/activate
 ```
 
@@ -31,24 +37,47 @@ Install the required dependencies
 pip3 install -r requirements.txt
 ```
 
-## To run the program
+## To rebuild the data
 
 ```bash
 python3 main.py
 ```
 
-If you see something like the following in your terminal, then Flask is up and running!
+This downloads about 50 MB of source data into `data/raw/` and takes a minute or two. To rebuild from files you have already downloaded:
 
-```console
- * Running on http://
- Press CTRL+C to quit
+```bash
+python3 main.py --skip-download
 ```
 
-## To access the dashboard
+The run stops without touching the published file if a download fails or a series looks wrong (gaps, a stale source, or an end year earlier than the one already published). A year is only included once it is over and has all twelve months of data, so the previous year appears from February.
 
-Once you confirm that the Flask server is running, open your browser and navigate to the following URL:
+## To view the site locally
 
-http://127.0.0.1:5000
+```bash
+python3 -m http.server 8000 --directory public
+```
+
+Then open http://localhost:8000 in your browser.
+
+## Deployment
+
+The site is hosted on Cloudflare Workers as static assets, which is free: there is no Worker script, so every request is a static-asset request. `wrangler.jsonc` points Cloudflare at the `public/` folder.
+
+One-time setup, in the Cloudflare dashboard:
+
+1. Go to **Workers & Pages**, select **Create application**, choose GitHub and pick this repository.
+2. Name the project `ghcnv4-analysis`. The name has to match the one in `wrangler.jsonc` or the build fails. Leave the build command empty and the deploy command as `npx wrangler deploy`.
+3. Select **Save and Deploy**. The site is then live at `ghcnv4-analysis.<your-subdomain>.workers.dev`, and every push to `main` redeploys it.
+
+To deploy by hand instead:
+
+```bash
+npx wrangler deploy
+```
+
+## Keeping the data current
+
+`.github/workflows/update-data.yml` runs the pipeline on the 20th of each month and commits the refreshed `public/data/temperature.json` to `main`, which triggers a redeploy. It can also be run on demand from the repository's **Actions** tab. GitHub pauses scheduled workflows in repositories with no activity for 60 days; the monthly data commit counts as activity.
 
 ## GHCN Analysis Overview
 

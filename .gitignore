@@ -1,5 +1,11 @@
 venv/
+.venv/
+__pycache__/
 .DS_Store
-data/
-# Allow the pre-populated database in git (annual data is static)
-# climate_data.db
+
+# Downloaded source files and intermediate CSVs (rebuilt by main.py)
+/data/
+
+# Wrangler
+.wrangler/
+node_modules/
