@@ -240,7 +240,19 @@ h3 {
 .headline-sentence {
   max-width: 46em;
   margin-top: 0.875rem;
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
+}
+
+.fine-print {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+}
+
+.detail[hidden],
+.controls[hidden] {
+  display: none;
 }
 
 /* Controls: one row above everything they scope */
@@ -371,6 +383,65 @@ select {
 input[type="range"] {
   width: min(22rem, 46vw);
   accent-color: var(--ink);
+}
+
+/* The settings most readers never need sit behind one disclosure */
+
+.more-options {
+  flex-basis: 100%;
+}
+
+.more-options summary,
+.detail > summary {
+  display: inline-block;
+  padding: 0.25rem 0;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+
+.more-options summary::-webkit-details-marker,
+.detail > summary::-webkit-details-marker {
+  display: none;
+}
+
+.more-options summary::before,
+.detail > summary::before {
+  content: "+";
+  display: inline-block;
+  width: 1.1em;
+  font-weight: 700;
+}
+
+.more-options[open] summary::before,
+.detail[open] > summary::before {
+  content: "\2212";
+}
+
+.more-options summary:hover,
+.detail > summary:hover {
+  color: var(--ink);
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.875rem 1.5rem;
+  padding-top: 0.75rem;
+}
+
+.detail {
+  margin-top: 1.5rem;
+}
+
+.detail > summary {
+  font-size: 1.0625rem;
+}
+
+.detail .numbers:first-of-type {
+  margin-top: 1rem;
 }
 
 .control-message {
@@ -816,6 +887,14 @@ tbody tr:last-child > * {
 .method-note {
   max-width: 34em;
   color: var(--ink-secondary);
+}
+
+.method-next {
+  margin-top: 1.75rem;
+}
+
+.method-next + .method-note {
+  margin-top: 0.75rem;
 }
 
 .method li {

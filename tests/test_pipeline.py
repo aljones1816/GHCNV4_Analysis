@@ -109,7 +109,8 @@ class Gridding(unittest.TestCase):
         # Three stations in one box read +1, one station in another reads -1.
         stations = {(42.0 + i, 12.0): (lambda y, m: 0.0 if y <= 1990 else 1.0) for i in range(3)}
         stations[(42.0, 22.0)] = lambda y, m: 0.0 if y <= 1990 else -1.0
-        grid = grid_release(make_release(stations), LAST_YEAR)
+        release = make_release(stations)
+        grid = grid_release(release, station_anomalies(release), LAST_YEAR)
         weights = np.zeros(N_CELLS)
         weights[cell_index(np.array([42.0, 42.0]), np.array([12.0, 22.0]))] = 1.0
         mean = regional_mean(grid.anomalies, region_parts(Region('test', 'Test'), weights))
@@ -126,7 +127,8 @@ class Gridding(unittest.TestCase):
                 # One station in each hemisphere runs the whole century, so every year has a value.
                 lat, first = (40.0, 1900) if i == 0 else (-30.0, 1900)
             stations[(lat, lon)] = (lambda y, m, o=offset, f=first: o + 0.015 * (y - 1900) if y >= f else None)
-        grid = grid_release(make_release(stations), LAST_YEAR)
+        release = make_release(stations)
+        grid = grid_release(release, station_anomalies(release), LAST_YEAR)
         weights = np.ones(N_CELLS)
         monthly = regional_mean(grid.anomalies, region_parts(REGIONS[0], weights))
         annual = monthly.reshape(-1, 12).mean(axis=1)

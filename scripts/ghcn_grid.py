@@ -164,13 +164,13 @@ def station_anomalies(release):
     return release.values - normals[release.station]
 
 
-def grid_release(release, last_year, station_filter=None):
+def grid_release(release, anomalies, last_year, station_filter=None):
     """Average station anomalies into grid boxes for every month from FIRST_YEAR to last_year.
 
+    `anomalies` is what station_anomalies returned for this release.
     station_filter is an optional boolean array over release.station_ids that
     limits the grid to some stations (used for the contiguous US).
     """
-    anomalies = station_anomalies(release)
     n_months = (last_year - FIRST_YEAR + 1) * 12
     n_stations = len(release.station_ids)
 
