@@ -1,0 +1,9 @@
+// Cloudflare Workers configuration. The site is static files only: there is
+// no Worker script, so every request is a free static-asset request.
+{
+  "name": "ghcnv4-analysis",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public"
+  }
+}

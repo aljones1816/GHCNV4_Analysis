@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>simpleTemp: global land warming from raw station data</title>
+    <meta
+      name="description"
+      content="A global land temperature series built from unadjusted GHCN station records, compared with the adjusted records from NASA and the Climatic Research Unit."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2313212c'/%3E%3Cpath d='M5 23l6-3 5 2 5-8 6-5' fill='none' stroke='%23338ced' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+    <script>
+      // Apply a saved theme before first paint so the page doesn't flash.
+      try {
+        const saved = localStorage.getItem('theme');
+        if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved;
+      } catch (error) {}
+    </script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="masthead">
+        <p class="wordmark">simpleTemp</p>
+        <button type="button" class="quiet-button" id="theme-toggle">Dark mode</button>
+      </header>
+
+      <main>
+        <section class="intro">
+          <h1>Global land warming, from raw thermometer readings alone</h1>
+          <p class="deck">
+            simpleTemp averages the unadjusted station records in NOAA’s GHCN archive into one global
+            land series. Nothing is corrected, homogenized or filled in. Here it is beside the
+            adjusted records published by NASA and the Climatic Research Unit.
+          </p>
+        </section>
+
+        <form class="controls" id="controls" aria-label="Chart settings">
+          <fieldset class="control">
+            <legend>Years</legend>
+            <div class="control-row">
+              <input type="number" id="from-year" aria-label="First year" inputmode="numeric" />
+              <span class="between">to</span>
+              <input type="number" id="to-year" aria-label="Last year" inputmode="numeric" />
+              <span class="presets">
+                <button type="button" class="quiet-button" data-from="all">All years</button>
+                <button type="button" class="quiet-button" data-from="1950">Since 1950</button>
+                <button type="button" class="quiet-button" data-from="1980">Since 1980</button>
+              </span>
+            </div>
+          </fieldset>
+
+          <div class="control">
+            <label for="baseline">Baseline</label>
+            <select id="baseline">
+              <option value="1951-1980">1951–1980 average</option>
+              <option value="1961-1990" selected>1961–1990 average</option>
+              <option value="1991-2020">1991–2020 average</option>
+            </select>
+          </div>
+
+          <div class="control">
+            <label for="smoothing">Smoothing</label>
+            <select id="smoothing">
+              <option value="0" selected>None</option>
+              <option value="5">5-year average</option>
+              <option value="10">10-year average</option>
+              <option value="20">20-year average</option>
+            </select>
+          </div>
+
+          <fieldset class="control">
+            <legend>Show</legend>
+            <div class="control-row">
+              <label class="check"><input type="checkbox" id="show-annual" checked /> Annual values</label>
+              <label class="check"><input type="checkbox" id="show-trend" /> Linear trend</label>
+            </div>
+          </fieldset>
+
+          <p class="control-message" id="controls-message" role="status"></p>
+        </form>
+
+        <figure class="figure" id="figure-series">
+          <div class="figure-head">
+            <div>
+              <h2>Global land temperature anomaly</h2>
+              <p class="figure-sub" data-role="subtitle"></p>
+            </div>
+            <div class="figure-actions">
+              <button type="button" class="quiet-button" data-role="table-toggle" aria-pressed="false">Show table</button>
+              <button type="button" class="quiet-button" data-role="download-png">Download PNG</button>
+              <button type="button" class="quiet-button" data-role="download-csv">Download CSV</button>
+            </div>
+          </div>
+          <div class="legend" data-role="legend"></div>
+          <div class="plot" data-role="plot"><p class="plot-message">Loading temperature data…</p></div>
+          <div class="table-view" data-role="table" hidden></div>
+          <figcaption data-role="caption"></figcaption>
+        </figure>
+
+        <figure class="figure" id="figure-difference">
+          <div class="figure-head">
+            <div>
+              <h2>Raw series minus each adjusted record</h2>
+              <p class="figure-sub" data-role="subtitle"></p>
+            </div>
+            <div class="figure-actions">
+              <button type="button" class="quiet-button" data-role="table-toggle" aria-pressed="false">Show table</button>
+              <button type="button" class="quiet-button" data-role="download-png">Download PNG</button>
+              <button type="button" class="quiet-button" data-role="download-csv">Download CSV</button>
+            </div>
+          </div>
+          <div class="legend" data-role="legend"></div>
+          <div class="plot" data-role="plot"></div>
+          <div class="table-view" data-role="table" hidden></div>
+          <figcaption data-role="caption"></figcaption>
+        </figure>
+
+        <section class="numbers" aria-labelledby="numbers-title">
+          <h2 id="numbers-title">Numbers for the selected years</h2>
+          <div class="table-scroll" id="numbers-table"></div>
+        </section>
+
+        <section class="method">
+          <div>
+            <h2>How the raw series is built</h2>
+            <ul>
+              <li>
+                Each station’s monthly readings become anomalies: the difference from that station’s
+                own 1961–1990 average for the month. Stations open, close and move, and anomalies
+                keep those changes from creating false trends.
+              </li>
+              <li>
+                Stations are averaged into 5° × 5° grid boxes, so regions crowded with stations
+                don’t outweigh sparse ones.
+              </li>
+              <li>
+                Boxes are weighted by area and by how much of each is land, because boxes shrink
+                towards the poles and many are partly ocean.
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h2>What it leaves out</h2>
+            <ul>
+              <li>
+                No correction for the time of day readings were taken. This matters little globally
+                but noticeably in dense, changing networks such as the contiguous US.
+              </li>
+              <li>
+                No homogenization, so station moves and growing cities are left in. The effect on
+                the global trend is slight; regionally it can be large.
+              </li>
+              <li>
+                No filling in of grid boxes without stations. The poles are thinly sampled, and the
+                Arctic warms fastest, so the global trend comes out slightly low.
+              </li>
+            </ul>
+          </div>
+        </section>
+      </main>
+
+      <footer class="colophon">
+        <p id="sources"></p>
+        <p id="updated"></p>
+        <p>
+          Code and method:
+          <a href="https://github.com/aljones1816/GHCNV4_Analysis">github.com/aljones1816/GHCNV4_Analysis</a>
+        </p>
+      </footer>
+    </div>
+
+    <noscript><p class="noscript">This page draws its charts with JavaScript. Turn it on to see them.</p></noscript>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
