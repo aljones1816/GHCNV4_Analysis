@@ -85,6 +85,73 @@ export function averageAcross(series) {
   return series[0].map((_, i) => mean(series.map((values) => values[i])));
 }
 
+/* ---------- A region where the truth is known ---------- */
+
+/**
+ * An invented region cut into squares. Each square has a temperature that is
+ * usual for it (cold in the north and on the mountains in the north-west, hot
+ * in the south) and a reading for this year. This year is warmer than usual
+ * everywhere, and more so in the north.
+ *
+ * Over the whole region the usual temperature averages exactly 15.0 °C and
+ * this year exactly 1.0 °C more, so there is a known answer to compare with.
+ */
+export function knownRegion(columns = 8, rows = 6) {
+  const random = noise(91);
+  const count = columns * rows;
+  const usual = [];
+  const change = [];
+  for (let i = 0; i < count; i++) {
+    const row = Math.floor(i / columns);
+    const column = i % columns;
+    const north = 1 - row / (rows - 1);
+    const onMountain = (row === 1 || row === 2) && (column === 1 || column === 2);
+    usual.push(24 - 14 * north + 0.3 * column + 1.2 * random() - (onMountain ? 5 : 0));
+    change.push(0.75 + 0.5 * north + 0.1 * random());
+  }
+  // Shift every square alike so the average lands on the target, in whole tenths of a degree.
+  const settle = (values, target) => {
+    const offset = target - mean(values);
+    const tenths = values.map((value) => Math.round((value + offset) * 10));
+    let spare = Math.round(target * 10 * count) - tenths.reduce((sum, value) => sum + value, 0);
+    for (let i = 0; spare !== 0; i++) {
+      tenths[i] += Math.sign(spare);
+      spare -= Math.sign(spare);
+    }
+    return tenths;
+  };
+  const usualTenths = settle(usual, 15);
+  const changeTenths = settle(change, 1);
+  return {
+    columns,
+    rows,
+    squares: usualTenths.map((tenths, i) => ({
+      row: Math.floor(i / columns),
+      column: i % columns,
+      usual: tenths / 10,
+      reading: (tenths + changeTenths[i]) / 10,
+      anomaly: changeTenths[i] / 10,
+    })),
+  };
+}
+
+/**
+ * What the stations on some of a region's squares say about the whole of it,
+ * two ways, beside the truth. `chosen` lists the squares that have a station.
+ */
+export function regionEstimates(region, chosen) {
+  const stations = chosen.map((index) => region.squares[index]);
+  return {
+    truth: {
+      usual: mean(region.squares.map((square) => square.usual)),
+      reading: mean(region.squares.map((square) => square.reading)),
+      anomaly: mean(region.squares.map((square) => square.anomaly)),
+    },
+    reading: mean(stations.map((square) => square.reading)),
+    anomaly: mean(stations.map((square) => square.anomaly)),
+  };
+}
+
 /* ---------- Grid boxes ---------- */
 
 /**

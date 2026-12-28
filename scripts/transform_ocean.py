@@ -14,8 +14,8 @@ import pandas as pd
 from scripts.ghcn_grid import grid_release, station_anomalies
 from scripts.ocean_grid import hadsst_version, ocean_area_weights, read_hadsst, read_icoads
 from scripts.periods import FIRST_YEAR, latest_finished_month, month_index
-from scripts.regions import (OCEAN_REGIONS, RegionalSeries, annual_grid, coverage_fraction, coverage_uncertainty,
-                             newest_reported_month, region_parts, regional_mean, stations_reporting)
+from scripts.regions import (OCEAN_REGIONS, RegionalSeries, add_regions, annual_grid, coverage_fraction,
+                             newest_reported_month, region_parts, stations_reporting)
 
 
 def transform_ocean_data(kind):
@@ -52,13 +52,10 @@ def transform_ocean_data(kind):
         annual_grid=annual_grid(gridded),
         summary=summary,
     )
-    for region in OCEAN_REGIONS:
-        parts = region_parts(region, weights)
-        result.monthly[region.id] = regional_mean(gridded, parts)
-        result.coverage[region.id] = 100 * coverage_fraction(gridded, parts).reshape(-1, 12).mean(axis=1)
-        result.uncertainty[region.id] = coverage_uncertainty(gridded, parts)
-        if grid is not None:
-            result.stations[region.id] = stations_reporting(grid, parts)
+    add_regions(result, OCEAN_REGIONS, gridded)
+    if grid is not None:
+        for region in OCEAN_REGIONS:
+            result.stations[region.id] = stations_reporting(grid, region_parts(region, weights))
 
     n_months = last_month + 1
     frame = pd.DataFrame({

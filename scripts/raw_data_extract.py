@@ -22,6 +22,8 @@ GISS_URL = ('https://data.giss.nasa.gov/gistemp/graphs_v4/graph_data/'
 # CRUTEM5.0_gl.txt stopped updating in mid-2025; 5.2 is the maintained file.
 CRUTEM_URL = 'https://crudata.uea.ac.uk/cru/data/temperature/CRUTEM5.2_{area}.txt'
 CRUTEM_AREAS = ('gl', 'nh', 'sh')
+# HadCRUT5 is the same group's land and ocean record, in the same layout.
+HADCRUT_URL = 'https://crudata.uea.ac.uk/cru/data/temperature/HadCRUT5.2Analysis_{area}.txt'
 
 # Sea surface temperature. ICOADS is NOAA's archive of ship and buoy reports,
 # here as the plain monthly average of the readings in each 2x2 degree box,
@@ -78,6 +80,7 @@ def download_giss_data():
 def download_crutem_data():
     for area in CRUTEM_AREAS:
         fetch(CRUTEM_URL.format(area=area), RAW_DIR / f'crutem_{area}.txt')
+        fetch(HADCRUT_URL.format(area=area), RAW_DIR / f'hadcrut_{area}.txt')
 
 
 def download_icoads_data():

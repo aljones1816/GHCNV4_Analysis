@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>simpleTemp: global land warming from raw thermometer readings</title>
+    <title>simpleTemp: global warming from raw thermometer readings</title>
     <meta
       name="description"
-      content="What global land warming looks like with no adjustments: raw station readings from NOAA’s GHCN archive, compared with the same stations after adjustment and with the NASA and CRU records. The same for the sea surface, from raw ship and buoy readings."
+      content="What global warming looks like with no adjustments: raw readings from weather stations on land and from ships and buoys at sea, averaged as they were reported and set beside the adjusted version and the NASA and UK records. Land and ocean can be viewed on their own."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="simpleTemp" />
-    <meta property="og:title" content="Global land warming, from raw thermometer readings alone" />
+    <meta property="og:title" content="Global warming, from raw thermometer readings alone" />
     <meta
       property="og:description"
-      content="Raw station readings averaged with no adjustments, next to the same stations after adjustment. The gap between the two lines is the adjustments and nothing else."
+      content="Raw readings from land and sea averaged with no adjustments, next to the adjusted version. The gap between the two lines is what the adjustments change."
     />
     <meta property="og:url" content="https://simpletemp.alanjones.dev/" />
     <meta property="og:image" content="https://simpletemp.alanjones.dev/share.png" />
@@ -48,12 +48,23 @@
       </header>
 
       <main id="the-data">
-        <section class="intro" data-surface="land">
+        <section class="intro" data-surface="combined">
+          <h1>Global warming, from raw thermometer readings alone</h1>
+          <p class="deck">
+            Official temperature records are adjusted before they are published, to correct for
+            things like weather stations being moved and ships changing how they measure the
+            sea. What happens if you skip the adjustments? This site averages the raw readings
+            from thousands of weather stations on land and from ships and buoys at sea, exactly
+            as they were reported, and sets the result beside the adjusted version.
+          </p>
+        </section>
+
+        <section class="intro" data-surface="land" hidden>
           <h1>Global land warming, from raw thermometer readings alone</h1>
           <p class="deck">
             Official temperature records are adjusted before they are published, to correct for
             things like weather stations being moved. What happens if you skip the adjustments?
-            This site averages the raw readings from thousands of weather stations on land,
+            This view averages the raw readings from thousands of weather stations on land,
             exactly as they were reported, and sets the result beside the adjusted version.
           </p>
         </section>
@@ -79,8 +90,9 @@
           <fieldset class="control">
             <legend>Readings from</legend>
             <div class="control-row surfaces">
-              <button type="button" class="quiet-button" data-choose-surface="land">Land</button>
-              <button type="button" class="quiet-button" data-choose-surface="ocean">Ocean</button>
+              <button type="button" class="quiet-button" data-choose-surface="combined">Land and ocean</button>
+              <button type="button" class="quiet-button" data-choose-surface="land">Land only</button>
+              <button type="button" class="quiet-button" data-choose-surface="ocean">Ocean only</button>
             </div>
           </fieldset>
 
@@ -240,7 +252,8 @@
           <div class="figure-head">
             <div>
               <h2>
-                <span data-surface="land">How much of the land has a weather station</span>
+                <span data-surface="combined">How much of the world has readings</span>
+                <span data-surface="land" hidden>How much of the land has a weather station</span>
                 <span data-surface="ocean" hidden>How much of the ocean has readings</span>
               </h2>
               <p class="figure-sub" data-role="subtitle"></p>
@@ -253,14 +266,15 @@
           <div class="panels" data-role="panels">
             <div class="panel">
               <h3>
-                <span data-surface="land">Share of the land covered</span>
+                <span data-surface="combined">Share of the world covered</span>
+                <span data-surface="land" hidden>Share of the land covered</span>
                 <span data-surface="ocean" hidden>Share of the ocean covered</span>
               </h3>
               <div class="plot" data-role="plot-percent"></div>
             </div>
-            <div class="panel">
+            <div class="panel" data-role="count-panel">
               <h3>
-                <span data-surface="land">Number of stations</span>
+                <span data-surface="land" hidden>Number of stations</span>
                 <span data-surface="ocean" hidden>Number of 2° boxes with readings</span>
               </h3>
               <div class="plot" data-role="plot-stations"></div>
@@ -285,7 +299,76 @@
           </section>
         </details>
 
-        <section class="method" data-surface="land">
+        <section class="method" data-surface="combined">
+          <div>
+            <h2>How the raw line is made</h2>
+            <ol>
+              <li>
+                <strong>Read the readings.</strong> On land, take every monthly temperature in
+                NOAA’s raw station file, as reported, leaving out only the ones NOAA itself
+                marks as faulty. At sea, where ships move and there are no fixed stations, take
+                NOAA’s plain average of the raw ship and buoy readings in each 2° box of ocean.
+              </li>
+              <li>
+                <strong>Compare each with itself.</strong> Turn each reading into how much warmer
+                or cooler it was than the 1961–1990 average for that month at the same station,
+                or in the same 2° box of sea. That way mountains, deserts and tropical and polar
+                water can all be averaged together.
+              </li>
+              <li>
+                <strong>Average nearby readings.</strong> Divide the globe into boxes 5° on a
+                side. Average the stations in each box, and separately the 2° boxes of sea in
+                each, so that crowded places don’t count for more than they should.
+              </li>
+              <li>
+                <strong>Put land and sea together.</strong> A box on a coast has a land value and
+                a sea value. Each counts by how much of the box it covers. A box with only one
+                of the two takes that one.
+              </li>
+              <li>
+                <strong>Average the boxes.</strong> Bigger boxes count for more. The northern and
+                southern halves of the world are averaged separately, then combined.
+              </li>
+            </ol>
+            <p class="method-note">
+              The adjusted line is put together the same way from NOAA’s adjusted station file
+              and the UK Met Office’s adjusted record of the sea surface. The land-only and
+              ocean-only views show each half on its own. Each step has an example to try under
+              <a href="#how-it-works">How it works</a>.
+            </p>
+          </div>
+          <div>
+            <h2>What this leaves out</h2>
+            <ul>
+              <li>
+                No corrections of any kind. On land: not for stations that moved, changed
+                instruments or changed the time of day they took readings, and not for cities
+                growing up around them. At sea: not for the change from buckets to engine
+                intakes to buoys, each of which reads a little differently.
+              </li>
+              <li>
+                Those corrections pull in opposite directions. On land they add to the warming.
+                At sea, where early bucket readings ran cold, they take away from it over the
+                whole record, and there is more sea than land. So since 1900 the raw readings
+                show slightly more warming than the adjusted ones. Since 1950 the corrections
+                add to the warming on both.
+              </li>
+              <li>
+                No guessing where there are no readings. Empty boxes stay empty, which leaves out
+                much of the Arctic, the fastest-warming part of the world, and most of
+                Antarctica and the seas around it.
+              </li>
+            </ul>
+            <h2 class="method-next">Check it yourself</h2>
+            <p class="method-note">
+              The code is public and short. One command downloads the files and reproduces the
+              three numbers at the top of this page:
+              <a href="https://github.com/aljones1816/GHCNV4_Analysis#replicate-it-yourself">step-by-step instructions</a>.
+            </p>
+          </div>
+        </section>
+
+        <section class="method" data-surface="land" hidden>
           <div>
             <h2>How the raw line is made</h2>
             <ol>
@@ -415,7 +498,8 @@
           </p>
           <nav class="jump" aria-label="On this page">
             <a href="#idea-anomaly">Anomalies</a>
-            <a href="#idea-stations">Why use them</a>
+            <a href="#idea-sample">Why use them</a>
+            <a href="#idea-stations">Stations that close</a>
             <a href="#idea-baseline">Baselines</a>
             <a href="#idea-boxes">Grid boxes</a>
             <a href="#idea-area">Box sizes</a>
@@ -468,13 +552,60 @@
           </figure>
         </section>
 
+        <section class="idea" id="idea-sample" aria-labelledby="idea-sample-title">
+          <div class="idea-text">
+            <h2 id="idea-sample-title">A few stations can’t give the temperature, but they can give the change</h2>
+            <p>
+              Suppose the truth were known. This invented region has 48 squares, each with a
+              climate of its own: cold in the north and on the mountains, hot in the south.
+              Across all of them the usual temperature is 15.0 °C, and this year is 1.0 °C
+              warmer than that.
+            </p>
+            <p>
+              In real life only some squares have a thermometer. Click squares to choose which.
+              A straight average of the readings mostly tells you where the stations happen to
+              be. Put them in hot squares and the region looks hot, whatever kind of year it
+              was.
+            </p>
+            <p>
+              Now compare each station with its own usual value and average those differences.
+              Hot and cold squares stop mattering, because this year was about a degree warmer
+              than usual in nearly all of them. Switch what the colours show to see why: the
+              temperatures are all over the place, and the differences from usual are much the
+              same everywhere.
+            </p>
+            <p>
+              Much the same, not identical. This year the north warmed more than the south, so
+              stations in one corner still miss part of the picture. Anomalies get far closer
+              to the truth. They cannot measure squares that nobody visited.
+            </p>
+          </div>
+          <figure class="figure demo" id="demo-sample">
+            <p class="figure-sub">An invented region with north at the top. Click a square to put a station on it or take it off.</p>
+            <div class="demo-controls">
+              <fieldset class="control">
+                <legend>Put stations on</legend>
+                <div class="control-row choices" data-role="pattern"></div>
+              </fieldset>
+              <fieldset class="control">
+                <legend>Colours and numbers show</legend>
+                <div class="control-row choices" data-role="show"></div>
+              </fieldset>
+            </div>
+            <div class="sample-grid" data-role="grid"></div>
+            <div class="grid-legend" data-role="legend"></div>
+            <div class="table-scroll compare" data-role="compare"></div>
+            <figcaption data-role="result" aria-live="polite"></figcaption>
+          </figure>
+        </section>
+
         <section class="idea" id="idea-stations" aria-labelledby="idea-stations-title">
           <div class="idea-text">
             <h2 id="idea-stations-title">Anomalies keep the average honest when stations come and go</h2>
             <p>
-              Stations open and close all the time. If the readings themselves are averaged,
-              losing a cold station makes the average jump up and losing a hot one makes it
-              drop, although nowhere got any warmer or cooler.
+              The same thing happens over time, because stations open and close. If the
+              readings themselves are averaged, losing a cold station makes the average jump up
+              and losing a hot one makes it drop, although nowhere got any warmer or cooler.
             </p>
             <p>
               Anomalies don’t have this problem. Each station is compared with itself, so a
@@ -527,8 +658,8 @@
             <h2 id="idea-baseline-title">The baseline decides where zero is, and nothing else</h2>
             <p>
               “Usual” has to mean the average over some fixed run of years. That run is the
-              baseline. This site starts on 1961–1990, when stations covered more of the land
-              than in any other thirty years.
+              baseline. This site starts on 1961–1990, when weather stations covered more of the
+              land than in any other thirty years.
             </p>
             <p>
               A different baseline slides the whole line up or down. It changes what the numbers
@@ -542,7 +673,7 @@
             </p>
           </div>
           <figure class="figure demo" id="demo-baseline">
-            <p class="figure-sub">Real data: global land, raw readings. One point per year.</p>
+            <p class="figure-sub">Real data: the whole globe, land and ocean, raw readings. One point per year.</p>
             <div class="demo-controls">
               <div class="control">
                 <label for="baseline-start">Baseline <output id="baseline-start-value" for="baseline-start"></output></label>
@@ -648,7 +779,7 @@
             </p>
           </div>
           <figure class="figure demo" id="demo-trend">
-            <p class="figure-sub">Real data: global land, raw readings, against the 1961–1990 average. One point per year.</p>
+            <p class="figure-sub">Real data: the whole globe, land and ocean, raw readings, against the 1961–1990 average. One point per year.</p>
             <div class="demo-controls">
               <div class="control">
                 <label for="trend-from">From <output id="trend-from-value" for="trend-from"></output></label>

@@ -1062,6 +1062,89 @@ tbody tr:last-child > * {
   white-space: normal;
 }
 
+/* A region of squares, some of which have a station */
+
+.sample-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 1rem;
+  container-type: inline-size;
+}
+
+/* A square nobody measures is a faint version of its colour. */
+.square {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--fill) 50%, var(--surface));
+  font: inherit;
+  cursor: pointer;
+}
+
+.square.has-station {
+  background: var(--fill);
+}
+
+.square:hover {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.square:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.square-value {
+  padding: 0 0.4em;
+  border-radius: 1em;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: clamp(0.625rem, 2.5cqi, 0.8125rem);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+}
+
+.square-value:empty {
+  display: none;
+}
+
+/* The truth beside what the stations say, both ways of averaging */
+.compare {
+  margin-top: 1rem;
+}
+
+.compare th,
+.compare td:last-child {
+  white-space: normal;
+}
+
+.compare th:first-child,
+.compare td:first-child {
+  padding-left: 0;
+}
+
+.compare td {
+  font-size: 1rem;
+}
+
+.compare td:nth-child(3) {
+  font-weight: 700;
+}
+
+.grid-legend {
+  max-width: 29rem;
+  margin-top: 0.875rem;
+  padding-bottom: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
+}
+
 /* Grid boxes with a dot for each station */
 
 .boxes {
@@ -1230,6 +1313,12 @@ tbody tr:last-child > * {
 
   .boxes {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .compare th,
+  .compare td {
+    padding-right: 0.25rem;
+    padding-left: 0.5rem;
   }
 
   .control-end {

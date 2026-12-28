@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  BASELINE, anomaliesFrom, averageAcross, boxAverages, boxShape, jumpAt, monthlyReadings, movedStation, removeJump,
-  STATIONS, yearlyRecords,
+  BASELINE, anomaliesFrom, averageAcross, boxAverages, boxShape, jumpAt, knownRegion, monthlyReadings, movedStation,
+  regionEstimates, removeJump, STATIONS, yearlyRecords,
 } from '../public/explain-data.js';
 import { difference, linearTrend, movingAverage, periodMeans, rebaselineMonthly, yearToDate } from '../public/stats.js';
 
@@ -93,6 +93,30 @@ test('an invented anomaly is the reading minus what is usual', () => {
   record.anomalies.forEach((anomaly, i) => close(anomaly, record.readings[i] - record.usual[i], 1e-9));
   // The same weather on every visit.
   assert.deepEqual(monthlyReadings(STATIONS[0], 5), record);
+});
+
+test('stations in hot squares give the wrong temperature but nearly the right change', () => {
+  const region = knownRegion();
+  const all = region.squares.map((_, index) => index);
+  region.squares.forEach((square) => close(square.reading - square.usual, square.anomaly, 1e-9));
+
+  // The words beside the example state the truth, so it has to be exact.
+  const { truth } = regionEstimates(region, all);
+  close(truth.usual, 15);
+  close(truth.anomaly, 1);
+  close(truth.reading, 16);
+
+  // With a station on every square both averages are the truth.
+  const everywhere = regionEstimates(region, all);
+  close(everywhere.reading, 16);
+  close(everywhere.anomaly, 1);
+
+  const hottest = [...all].sort((a, b) => region.squares[b].usual - region.squares[a].usual).slice(0, 8);
+  const hot = regionEstimates(region, hottest);
+  assert.ok(hot.reading - truth.reading > 5);
+  assert.ok(Math.abs(hot.anomaly - truth.anomaly) < 0.4);
+
+  assert.equal(regionEstimates(region, []).reading, null);
 });
 
 test('losing a station moves the average of the readings but not of the anomalies', () => {
