@@ -211,6 +211,12 @@ export function createMap(container) {
       }
       landShape.setAttribute('fill', theme.map.land);
       hatchLine.setAttribute('stroke', theme.map.missing);
+      // Keep the stripes about four pixels apart on screen, so they still read as stripes on a phone.
+      const period = Math.min(2.5, Math.max(1.25, (4 * 360) / Math.max(1, container.clientWidth)));
+      for (const name of ['width', 'height']) hatch.setAttribute(name, period);
+      for (const name of ['x1', 'x2']) hatchLine.setAttribute(name, period / 2);
+      hatchLine.setAttribute('y2', period);
+      hatchLine.setAttribute('stroke-width', period * 0.26);
       coast.setAttribute('stroke', theme.map.coast);
       marker.setAttribute('stroke', theme.ink);
       svg.setAttribute('aria-label', `${model.label} Use the arrow keys to move from box to box.`);

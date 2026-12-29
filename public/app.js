@@ -548,6 +548,9 @@ function differenceCaption(model) {
       ? `${line.endLabel} averages the same as the unadjusted record over ${rangeLabel()}.`
       : `${line.endLabel} averages ${size}${DEGREES} ${summary.mean < 0 ? 'cooler' : 'warmer'} than the unadjusted record over ${rangeLabel()}.`);
   }
+  if (state.region === 'conus') {
+    sentences.push('The gap is larger here than in any other region on this site. Much of it corrects one documented change: over the twentieth century many volunteer observers in the United States moved their daily reading from the late afternoon to the morning, which makes the later readings run cooler (Vose and co-authors 2003, under further reading).');
+  }
   if (model.table.some((line) => line.id === 'giss' || line.id === 'crutem')) {
     sentences.push('A published record differs from the unadjusted one by more than its adjustments: it also fills or weights unobserved regions in its own way.');
   }
@@ -1491,13 +1494,17 @@ function setUpViews() {
     });
   }
   // A link that carries settings for the data or the Lab, such as "./?region=ocean"
-  // or "./?lsurf=ocean#lab-adjustments", applies them without loading the page again.
+  // or "./?lfrom=1998&lto=2012#lab-interval", applies them without loading the page again.
   document.addEventListener('click', (event) => {
     const link = event.target.closest('a[href^="./?"]');
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || !data) return;
     event.preventDefault();
     const url = new URL(link.href);
-    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    // The link's settings are laid over the ones already chosen; the rest stay as they are.
+    const merged = new URLSearchParams(window.location.search);
+    for (const [key, value] of url.searchParams) merged.set(key, value);
+    const query = merged.toString().replace(/%2C/g, ',');
+    window.history.pushState(null, '', `${url.pathname}?${query}${url.hash}`);
     resetState();
     readUrl();
     render();
@@ -1506,7 +1513,18 @@ function setUpViews() {
     if (!url.hash) window.scrollTo(0, 0);
   });
   window.addEventListener('hashchange', () => show());
-  window.addEventListener('popstate', () => show());
+  // Going back or forward can land on an address with other settings in it.
+  let lastSearch = window.location.search;
+  window.addEventListener('popstate', () => {
+    if (data && window.location.search !== lastSearch) {
+      resetState();
+      readUrl();
+      render();
+      if (lab) lab.readSettings();
+    }
+    lastSearch = window.location.search;
+    show();
+  });
   show();
 }
 
@@ -1617,9 +1635,12 @@ function downloadCsv(figure) {
 
 async function downloadPng(figure) {
   const model = figure.model;
-  const credits = [...new Set(seriesHere()
+  // Each archive once, however many of the lines draw on it.
+  const used = seriesHere()
     .filter((series) => model.table.some((line) => line.id === series.id) || series.id === RAW_ID)
-    .map((series) => series.credit))];
+    .map((series) => series.credit).join('; ');
+  const credits = ['NOAA GHCN-Monthly v4', 'Met Office HadSST4', 'NOAA ICOADS', 'NASA GISTEMP v4', 'HadCRUT5', 'CRUTEM5']
+    .filter((archive) => used.includes(archive));
   const blob = await chartToPng({
     title: figure.title,
     subtitle: `${figure.subtitle.textContent}${model.readoutNote ? ` Showing the ${model.readoutNote}.` : ''}`,

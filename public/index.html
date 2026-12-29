@@ -187,12 +187,12 @@
             <summary>Trends and extremes for each line</summary>
             <section class="numbers" aria-labelledby="numbers-title">
               <h3 id="numbers-title">Numbers for the selected years</h3>
-              <div class="table-scroll" id="numbers-table"></div>
+              <div class="table-scroll" id="numbers-table" tabindex="0" role="region" aria-label="Table of trends and extremes for each line"></div>
               <p class="table-note" id="numbers-note"></p>
             </section>
             <section class="numbers" id="so-far" aria-labelledby="so-far-title" hidden>
               <h3 id="so-far-title">This year so far</h3>
-              <div class="table-scroll" id="so-far-table"></div>
+              <div class="table-scroll" id="so-far-table" tabindex="0" role="region" aria-label="Table of the year so far"></div>
               <p class="table-note" id="so-far-note"></p>
             </section>
           </details>
@@ -236,7 +236,7 @@
               </div>
             </div>
             <div class="panels three" data-role="panels"></div>
-            <div class="table-scroll" data-role="table"></div>
+            <div class="table-scroll" data-role="table" tabindex="0" role="region" aria-label="Table of the change on each surface"></div>
             <figcaption data-role="caption"></figcaption>
           </figure>
         </section>
@@ -631,7 +631,7 @@
             <figure class="figure" id="lab-fig-weighting">
               <div class="legend" data-role="legend"></div>
               <div class="plot" data-role="plot"></div>
-              <div class="table-scroll" data-role="table"></div>
+              <div class="table-scroll" data-role="table" tabindex="0" role="region" aria-label="Table of the four methods"></div>
             </figure>
             <figure class="figure" id="lab-fig-shares">
               <div class="figure-head">
@@ -675,7 +675,7 @@
             <figure class="figure" id="lab-fig-baseline">
               <div class="legend" data-role="legend"></div>
               <div class="plot" data-role="plot"></div>
-              <div class="table-scroll" data-role="table"></div>
+              <div class="table-scroll" data-role="table" tabindex="0" role="region" aria-label="Table of the reference periods"></div>
             </figure>
             <p class="result" data-role="result" id="lab-result-baseline" aria-live="polite"></p>
             <p class="notice">
@@ -740,7 +740,7 @@
             <figure class="figure" id="lab-fig-effect">
               <p class="figure-sub" data-role="subtitle"></p>
               <div class="panels three" data-role="panels"></div>
-              <div class="table-scroll" data-role="table"></div>
+              <div class="table-scroll" data-role="table" tabindex="0" role="region" aria-label="Table of the effect by start year"></div>
             </figure>
             <figure class="figure" id="lab-fig-processing">
               <div class="figure-head">
@@ -889,7 +889,7 @@
               and in the direction you would expect: the stations missed whichever part of the
               region warmed differently. How well a sample works depends on how it is spread,
               and it says nothing about squares nobody measured.
-              <a href="#lab-sampling">Try this on the real grid in the Lab</a>
+              <a href="./?lsurf=land&amp;keep=5#lab-sampling">Try this on the real grid in the Lab</a>
             </p>
           </article>
 
@@ -1049,7 +1049,7 @@
               Choosing the period that each station’s own anomalies are measured from is a
               different decision. A station needs enough years inside that period to be used at
               all, so the choice changes which stations take part, and the result with them.
-              <a href="#lab-baseline">The Lab shows both kinds of change side by side</a>
+              <a href="./?lsurf=land&amp;ref=1951-1980#lab-baseline">The Lab shows both kinds of change side by side</a>
             </p>
           </article>
 
@@ -1104,7 +1104,7 @@
               such as the difference between two thirty-year averages, gives a somewhat
               different number. Neither is “warming since pre-industrial times”, which is
               measured from the 1850–1900 average and needs data from before this record
-              starts. <a href="#lab-interval">Try other stretches of years in the Lab</a>
+              starts. <a href="./?lfrom=1998&amp;lto=2012#lab-interval">Try other stretches of years in the Lab</a>
             </p>
           </article>
         </section>
@@ -1118,7 +1118,7 @@
           </p>
 
           <article class="idea" id="idea-adjustments" data-nav="A station that moved">
-            <h3>7. An adjustment estimates a shift that the weather didn’t cause</h3>
+            <h3>7. When the station changes and the weather does not</h3>
             <p>
               Over a century almost every station changes in some way. It is moved up the hill,
               gets a new kind of thermometer, or starts taking its readings at a different time
@@ -1270,7 +1270,7 @@
               <div class="legend"></div>
               <p class="plot-message">Loading temperature data…</p>
               <div class="stage"></div>
-              <div class="table-scroll" data-role="result-table"></div>
+              <div class="table-scroll" data-role="result-table" tabindex="0" role="region" aria-label="Table of the change on land, at sea and for both"></div>
               <p class="lesson-caption" data-role="result" aria-live="polite"></p>
             </figure>
             <div class="idea-end">
@@ -1388,6 +1388,7 @@
             <ul class="references">
               <li>Menne, M. J. and Williams, C. N. (2009). Homogenization of temperature series via pairwise comparisons. <i>Journal of Climate</i>, 22, 1700–1717. <a href="https://doi.org/10.1175/2008JCLI2263.1">doi:10.1175/2008JCLI2263.1</a></li>
               <li>Williams, C. N., Menne, M. J. and Thorne, P. W. (2012). Benchmarking the performance of pairwise homogenization of surface temperatures in the United States. <i>Journal of Geophysical Research</i>, 117, D05116. <a href="https://doi.org/10.1029/2011JD016761">doi:10.1029/2011JD016761</a></li>
+              <li>Vose, R. S., Williams, C. N., Peterson, T. C., Karl, T. R. and Easterling, D. R. (2003). An evaluation of the time of observation bias adjustment in the U.S. Historical Climatology Network. <i>Geophysical Research Letters</i>, 30, 2046. <a href="https://doi.org/10.1029/2003GL018111">doi:10.1029/2003GL018111</a></li>
               <li>Hausfather, Z., Cowtan, K., Menne, M. J. and Williams, C. N. (2016). Evaluating the impact of U.S. Historical Climatology Network homogenization using the U.S. Climate Reference Network. <i>Geophysical Research Letters</i>, 43, 1695–1701. <a href="https://doi.org/10.1002/2015GL067640">doi:10.1002/2015GL067640</a></li>
               <li>Folland, C. K. and Parker, D. E. (1995). Correction of instrumental biases in historical sea surface temperature data. <i>Quarterly Journal of the Royal Meteorological Society</i>, 121, 319–367. <a href="https://doi.org/10.1002/qj.49712152206">doi:10.1002/qj.49712152206</a></li>
               <li>Kennedy, J. J., Rayner, N. A., Smith, R. O., Parker, D. E. and Saunby, M. (2011). Reassessing biases and other uncertainties in sea surface temperature observations measured in situ since 1850: 2. Biases and homogenization. <i>Journal of Geophysical Research</i>, 116, D14104. <a href="https://doi.org/10.1029/2010JD015220">doi:10.1029/2010JD015220</a></li>

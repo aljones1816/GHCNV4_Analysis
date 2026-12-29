@@ -126,10 +126,10 @@ export function createLab(root, host) {
     interval: chartIn('lab-fig-interval'),
     windows: chartIn('lab-fig-windows', { ratio: 0.34, least: 200, most: 280 }),
   };
-  const panelSet = (figureId, count) => {
+  const panelSet = (figureId, count, level) => {
     const holder = parts(figureId)('panels');
     const panels = Array.from({ length: count }, () => {
-      const heading = element('h4');
+      const heading = element(level);
       const number = element('p', { className: 'panel-number' });
       const mount = element('div', { className: 'plot' });
       const panel = element('div', { className: 'panel' }, [heading, number, mount]);
@@ -138,8 +138,8 @@ export function createLab(root, host) {
     holder.replaceChildren(...panels.map(({ panel }) => panel));
     return panels;
   };
-  const effectPanels = panelSet('lab-fig-effect', 3);
-  const processingPanels = panelSet('lab-fig-processing', 2);
+  const effectPanels = panelSet('lab-fig-effect', 3, 'h3');
+  const processingPanels = panelSet('lab-fig-processing', 2, 'h4');
 
   /* ---------- What the page already has ---------- */
 

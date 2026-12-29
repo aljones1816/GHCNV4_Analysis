@@ -865,6 +865,12 @@ button.legend-item[aria-pressed="false"] .legend-key {
   background: repeating-linear-gradient(to right, var(--key) 0 9px, transparent 9px 11.5px, var(--key) 11.5px 13.5px, transparent 13.5px 16px);
 }
 
+.legend-key.dot {
+  border-top: 0;
+  height: 2px;
+  background: repeating-linear-gradient(to right, var(--key) 0 2px, transparent 2px 5px);
+}
+
 .legend-swatch {
   flex: none;
   width: 1.25rem;
@@ -2328,10 +2334,18 @@ tbody tr:last-child > * {
   .predict .choices .quiet-button {
     height: 2.75rem;
   }
-}
 
-.legend-key.dot {
-  border-top: 0;
-  height: 2px;
-  background: repeating-linear-gradient(to right, var(--key) 0 2px, transparent 2px 5px);
+  .check,
+  .wordmark,
+  .detail > summary,
+  .more-options > summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  .bench input[type="range"],
+  .map-year input[type="range"] {
+    height: 2.75rem;
+  }
 }
