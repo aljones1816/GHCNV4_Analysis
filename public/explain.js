@@ -1,6 +1,8 @@
-// The "How it works" tab: one small example for each idea the charts rest on.
-// The words are in index.html; this file draws the examples and wires up
-// their controls. The arithmetic is in explain-data.js and stats.js.
+// The "How it works" tab: a lesson in four parts. Each figure starts on the
+// "before", and the reader presses a button, named for what it does, to cause
+// each "after". The words, captions included, are in index.html; this file
+// draws the pictures and moves them from one step to the next. The arithmetic
+// is in explain-data.js and stats.js.
 
 import { createChart, formatNumber, readTheme, svgElement } from './chart.js';
 import {
@@ -8,24 +10,25 @@ import {
   movedStation, noise, regionEstimates, removeJump, yearlyRecords,
 } from './explain-data.js';
 import { binColor } from './map.js';
-import { difference, linearTrend, periodMeans, rebaselineMonthly } from './stats.js';
+import { difference, isNumber, linearTrend, periodMeans, rebaselineMonthly } from './stats.js';
 
 const EN_DASH = '\u2013';
+const MINUS = '\u2212';
 const PLUS_MINUS = '\u00b1';
 const DEGREES = '\u00a0°C';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
-// Two charts stacked in one example are each shorter than a chart on its own.
-const STACKED = { ratio: 0.34, least: 170, most: 230 };
-const SINGLE = { ratio: 0.46, least: 230, most: 320 };
+// Short enough that a chart, its caption and its button share a phone screen.
+const SHAPE = { ratio: 0.44, least: 210, most: 300 };
+const TWEEN_MS = 450;
+const FADE_MS = 250;
 
 const signed = (value, decimals = 2) => `${formatNumber(value, decimals, { sign: true })}${DEGREES}`;
 const plain = (value, decimals = 1) => `${formatNumber(value, decimals)}${DEGREES}`;
 const yearsFrom = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => first + i);
 const extent = (lists) => [Math.min(...lists.flat()), Math.max(...lists.flat())];
-const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 function element(tag, properties = {}, children = []) {
   const node = Object.assign(document.createElement(tag), properties);
@@ -33,81 +36,273 @@ function element(tag, properties = {}, children = []) {
   return node;
 }
 
-function legendKey(color) {
-  const key = element('span', { className: 'legend-key' });
-  key.style.setProperty('--key', color);
-  return key;
+/* ---------- Moving from one step to the next ---------- */
+
+const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Call frame(t) with t running from 0 to 1. Returns finish(), which jumps to
+ * the end at once. Readers who ask for less motion get the end state only.
+ */
+function tween(frame) {
+  if (prefersStill()) {
+    frame(1);
+    return () => {};
+  }
+  const start = performance.now();
+  let request = null;
+  let done = false;
+  const tick = (now) => {
+    const t = Math.min(1, Math.max(0, (now - start) / TWEEN_MS));
+    frame(t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2);
+    if (t < 1) request = requestAnimationFrame(tick);
+    else done = true;
+  };
+  request = requestAnimationFrame(tick);
+  return () => {
+    if (done) return;
+    done = true;
+    cancelAnimationFrame(request);
+    frame(1);
+  };
 }
 
-/** A row of buttons of which one is chosen. Returns a function that marks the chosen one. */
-function choiceButtons(holder, options, isChosen, choose) {
-  const buttons = options.map((option) => {
-    const button = element('button', { type: 'button', className: 'quiet-button', textContent: option.name });
-    button.addEventListener('click', () => choose(option));
-    return button;
-  });
-  holder.replaceChildren(...buttons);
-  return () => buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(isChosen(options[i]))));
-}
-
-/** The numbers an example comes down to: { label, value, color, note }. */
-function showStats(holder, items) {
-  holder.replaceChildren(...items.map((item) => element('div', {}, [
-    element('dt', {}, [...(item.color ? [legendKey(item.color)] : []), item.label]),
-    element('dd', {}, [item.value, ...(item.note ? [element('span', { className: 'stat-note', textContent: item.note })] : [])]),
-  ])));
-}
-
-function setUp(root, id) {
-  const figure = root.querySelector(`#${id}`);
-  const part = (role) => figure.querySelector(`[data-role="${role}"]`);
-  return { figure, part, stats: part('stats'), result: part('result') };
-}
-
-/** A chart of the site's real data, which may still be loading or may have failed to. */
-function dataPlot(holder, source, options) {
-  const message = holder.querySelector('.plot-message');
-  const mount = element('div', { hidden: true });
-  holder.append(mount);
-  const chart = createChart(mount, options);
+/**
+ * A chart part of the way from model `a` to model `b`: lines with the same
+ * id and length move point by point, and shaded spans slide. Everything
+ * else is `b`'s. The two must share a y axis.
+ */
+function between(a, b, t) {
+  const mix = (from, to) => (isNumber(from) && isNumber(to) ? from + (to - from) * t : to);
   return {
-    chart,
-    /** The data if it has arrived; otherwise says why there is no chart yet. */
-    ready() {
-      const data = source.data();
-      mount.hidden = !data;
-      message.hidden = Boolean(data);
-      if (!data) {
-        message.textContent = source.failed()
-          ? 'The temperature data didn’t load. Reload the page to try again.'
-          : 'Loading temperature data…';
+    ...b,
+    bands: [],
+    marks: [],
+    notes: [],
+    layers: b.layers.map((layer) => {
+      const from = a.layers.find((other) => other.id === layer.id);
+      if (!from || from.values.length !== layer.values.length) return layer;
+      return { ...layer, values: layer.values.map((value, i) => mix(from.values[i], value)) };
+    }),
+    spans: (b.spans || []).map((span, i) => {
+      const from = (a.spans || [])[i];
+      return from ? { ...span, from: mix(from.from, span.from), to: mix(from.to, span.to) } : span;
+    }),
+  };
+}
+
+/** Make `change` to what `stage` shows while the old picture fades out over the new one. Returns finish(). */
+function crossFade(stage, change) {
+  if (prefersStill() || !stage.animate) {
+    change();
+    return () => {};
+  }
+  const ghost = stage.cloneNode(true);
+  ghost.classList.add('ghost');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.inert = true;
+  Object.assign(ghost.style, {
+    top: `${stage.offsetTop}px`, left: `${stage.offsetLeft}px`, width: `${stage.offsetWidth}px`, height: `${stage.offsetHeight}px`,
+  });
+  stage.after(ghost);
+  change();
+  const fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: 'ease-out' });
+  const remove = () => ghost.remove();
+  fade.finished.then(remove, remove);
+  return () => fade.finish();
+}
+
+/* ---------- The stepped figure ---------- */
+
+/**
+ * Turn a figure's list of captions into a stepper. Each <li> is one state of
+ * the picture, and its data-do is the label of the button that leads to it.
+ * `show(index, from)` draws state `index`; `from` is the state it came from,
+ * or null when the picture should simply be drawn (first time, a restart, a
+ * new theme).
+ *
+ * A figure that ends with something for the reader to try passes `play`, the
+ * element holding those controls. On the last step it takes the button's
+ * place, and what the reader finds out is put where the caption was with
+ * say(). Returns { redraw, enable, fill, say }.
+ */
+function stepper(figure, show, play = null) {
+  const list = figure.querySelector('.steps');
+  const captions = [...list.children];
+  const last = captions.length - 1;
+  // The captions sit on top of one another, so the block is as tall as the
+  // longest and the button below it never moves.
+  const own = element('p', { className: 'step-own' });
+  const text = element('div', { className: 'step-text' });
+  list.replaceWith(text);
+  text.append(list, own);
+  list.classList.add('is-stepped');
+
+  const count = element('span', { className: 'step-count' });
+  const back = element('button', { type: 'button', className: 'step-quiet', textContent: 'Back' });
+  const again = element('button', { type: 'button', className: 'step-quiet', textContent: 'Start again' });
+  const next = element('button', { type: 'button', className: 'quiet-button step-next' });
+  const live = element('p', { className: 'visually-hidden' });
+  live.setAttribute('aria-live', 'polite');
+  const row = element('div', { className: 'step-row' }, [next]);
+  if (play) {
+    play.classList.add('step-play');
+    row.append(play);
+  }
+  row.append(element('div', { className: 'step-where' }, [back, again, count]));
+  figure.append(row, live);
+
+  let index = 0;
+  let enabled = true;
+
+  const say = (words) => {
+    own.textContent = words || '';
+    text.classList.toggle('has-own', Boolean(words));
+    if (words) live.textContent = words;
+  };
+
+  const paint = (from, announce) => {
+    const playing = Boolean(play) && index === last;
+    captions.forEach((caption, i) => {
+      caption.classList.toggle('current', i === index);
+      caption.setAttribute('aria-hidden', String(i !== index));
+    });
+    say(null);
+    count.textContent = `Step ${index + 1} of ${captions.length}`;
+    back.style.visibility = index === 0 ? 'hidden' : 'visible';
+    again.hidden = !playing;
+    next.hidden = playing;
+    if (play) play.hidden = !playing;
+    next.textContent = index === last ? 'Start again' : captions[index + 1].dataset.do;
+    next.classList.toggle('share-button', index !== last);
+    for (const button of [next, back, again]) button.disabled = !enabled;
+    figure.dataset.step = index + 1;
+    show(index, from);
+    if (announce) live.textContent = captions[index].textContent.replace(/\s+/g, ' ').trim();
+  };
+
+  const restart = () => {
+    index = 0;
+    paint(null, true);
+    next.focus();
+  };
+  next.addEventListener('click', () => {
+    if (index === last) {
+      restart();
+      return;
+    }
+    const from = index;
+    index += 1;
+    paint(from, true);
+    // The reader's own controls take over where the button was.
+    if (play && index === last) play.querySelector('button, input')?.focus();
+  });
+  back.addEventListener('click', () => {
+    if (index === 0) return;
+    const from = index;
+    index -= 1;
+    paint(from, true);
+    // Back hides itself on the first step; keep the keyboard somewhere useful.
+    if (index === 0 || from === last) next.focus();
+  });
+  again.addEventListener('click', restart);
+
+  return {
+    redraw: () => paint(null, false),
+    enable(on) {
+      enabled = on;
+    },
+    say,
+    /** Put computed numbers into the captions: every [data-value="name"] gets values[name]. */
+    fill(values) {
+      for (const node of figure.querySelectorAll('[data-value]')) {
+        const words = values[node.dataset.value];
+        if (words !== undefined) node.textContent = words;
       }
-      return data;
     },
   };
 }
 
-/** The line the site opens on: the whole globe from raw readings, one value per year, on a chosen baseline. */
-function globalRawYearly(data, baseline) {
-  const count = data.last_complete_year - data.first_year + 1;
-  return periodMeans(rebaselineMonthly(data.monthly.combined.raw, data.first_year, baseline), count, ALL_MONTHS);
+/** The key to a chart's lines, rebuilt for each step: [{ name, color, style }], where style may be 'thin' or 'dashed'. */
+function showKeys(holder, keys) {
+  holder.replaceChildren(...keys.map((key) => {
+    const mark = element('span', { className: `legend-key ${key.style || ''}` });
+    mark.style.setProperty('--key', key.color);
+    return element('span', { className: 'legend-item' }, [mark, key.name]);
+  }));
 }
 
-/** Whichever of the theme's ink and surface reads better on a fill given as #rrggbb. */
-function textOn(fill, theme) {
-  const luminance = (hex) => {
-    const match = /^#([0-9a-f]{6})$/i.exec(hex);
-    if (!match) return null;
-    const [r, g, b] = [0, 2, 4]
-      .map((at) => parseInt(match[1].slice(at, at + 2), 16) / 255)
-      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/**
+ * A stepped figure whose picture is one line chart. `build(theme)` returns
+ * { models, how, values }, or null while the site's data is still on its way:
+ * a chart model for each step (each may carry `keys` for the legend), how
+ * each step is reached ('tween', 'fade' or 'cut'), and the numbers the
+ * captions quote. Returns the stepper, with draw(model, theme) and after()
+ * for a figure that has a control of its own.
+ */
+function chartFigure(figure, source, build, play = null) {
+  const stage = figure.querySelector('.stage');
+  const message = figure.querySelector('.plot-message');
+  const legend = figure.querySelector('.legend');
+  const mount = element('div', { className: 'plot' });
+  stage.append(mount);
+  const chart = createChart(mount, { label: '', shape: SHAPE });
+  let finish = () => {};
+  let extras = () => {};
+
+  const draw = (model, theme) => {
+    chart.update(model, theme);
+    if (legend) showKeys(legend, model.keys || []);
   };
-  const [on, ink, surface] = [fill, theme.ink, theme.surface].map(luminance);
-  if (on === null || ink === null || surface === null) return theme.ink;
-  const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-  return contrast(on, ink) >= contrast(on, surface) ? theme.ink : theme.surface;
+
+  const steps = stepper(figure, (index, from) => {
+    finish();
+    finish = () => {};
+    const theme = readTheme();
+    const built = build(theme);
+    stage.hidden = !built;
+    if (legend) legend.hidden = !built;
+    if (message) {
+      message.hidden = Boolean(built);
+      message.textContent = source && source.failed()
+        ? 'The temperature data didn’t load. Reload the page to try again.'
+        : 'Loading temperature data…';
+    }
+    if (!built) return;
+    steps.fill(built.values || {});
+    const to = built.models[index];
+    // Going back undoes the step just left, the same way it was made.
+    const kind = from === null ? 'cut' : built.how[Math.max(from, index)];
+    if (kind === 'tween') {
+      const start = built.models[from];
+      if (legend) showKeys(legend, to.keys || []);
+      finish = tween((t) => chart.update(t === 1 ? to : between(start, to, t), theme));
+    } else if (kind === 'fade') {
+      finish = crossFade(stage, () => draw(to, theme));
+    } else {
+      draw(to, theme);
+    }
+    extras(index, built, theme);
+  }, play);
+
+  return {
+    steps,
+    draw,
+    /** Called after each step is drawn, for a figure with something besides the chart to update. */
+    after(callback) {
+      extras = callback;
+    },
+  };
 }
+
+/** The whole globe as one value per year, for one of the site's series, on a chosen baseline. */
+function globalYearly(data, id, baseline) {
+  const count = data.last_complete_year - data.first_year + 1;
+  return periodMeans(rebaselineMonthly(data.monthly.combined[id], data.first_year, baseline), count, ALL_MONTHS);
+}
+
+/** How much a fitted line rises from its first year to its last. */
+const riseAlong = (fit) => (fit.perDecade * (fit.lastYear - fit.firstYear)) / 10;
 
 /**
  * Shading between a line and the level it is measured from: warm where the
@@ -138,125 +333,170 @@ function gapBands(xs, values, level, theme) {
   ];
 }
 
-/* ---------- An anomaly is a reading compared with what is usual ---------- */
+/** Whichever of the theme's ink and surface reads better on a fill given as #rrggbb. */
+function textOn(fill, theme) {
+  const luminance = (hex) => {
+    const match = /^#([0-9a-f]{6})$/i.exec(hex);
+    if (!match) return null;
+    const [r, g, b] = [0, 2, 4]
+      .map((at) => parseInt(match[1].slice(at, at + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [on, ink, surface] = [fill, theme.ink, theme.surface].map(luminance);
+  if (on === null || ink === null || surface === null) return theme.ink;
+  const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  return contrast(on, ink) >= contrast(on, surface) ? theme.ink : theme.surface;
+}
 
-function anomalyExample(root) {
-  const { part, result } = setUp(root, 'demo-anomaly');
+/* ---------- 1. An anomaly is a reading compared with what is usual ---------- */
+
+function anomalyFigure(root) {
+  const figure = root.querySelector('#fig-anomaly');
   const FIRST = 2016;
   const YEARS = 5;
-  const records = STATIONS.map((station) => monthlyReadings(station, YEARS));
+  const [mountain, coast, desert] = STATIONS.map((station) => monthlyReadings(station, YEARS));
   const xs = Array.from({ length: YEARS * 12 }, (_, i) => FIRST + Math.floor(i / 12) + ((i % 12) + 0.5) / 12);
   const labels = xs.map((_, i) => `${MONTHS[i % 12]} ${FIRST + Math.floor(i / 12)}`);
   const zero = xs.map(() => 0);
-  // Each station gets thirty degrees of axis around its own climate: the same
-  // scale for all three, close enough in that the gap between the lines shows.
-  const readingRange = (station) => {
-    const centre = Math.round(station.average / 5) * 5;
-    return [centre - 15, centre + 15];
-  };
-  const anomalyRange = extent(records.map((record) => record.anomalies));
-  // Pointing at a month in one chart picks out the same month in the other.
-  const charts = {};
-  charts.readings = createChart(part('plot-readings'), {
-    label: '', shape: STACKED, onReadout: (index) => charts.anomalies.readout(index),
-  });
-  charts.anomalies = createChart(part('plot-anomalies'), {
-    label: '', shape: STACKED, onReadout: (index) => charts.readings.readout(index),
-  });
-  let chosen = 0;
+  // The month the sum is done on: the village's most unusual one.
+  const at = mountain.anomalies.indexOf(Math.max(...mountain.anomalies));
+  const month = FULL_MONTHS[at % 12];
+  // The readings need thirty degrees of axis. The anomalies fit in six.
+  const WIDE = [-10, 20];
+  const CLOSE = [-3, 3];
+  const number = (value) => formatNumber(value, 1);
 
-  // The sum in the words beside the example, done on the first station's most unusual month.
-  const worked = root.querySelector('#anomaly-worked');
-  if (worked) {
-    const record = records[0];
-    const at = record.anomalies.indexOf(Math.max(...record.anomalies));
-    const month = FULL_MONTHS[at % 12];
-    worked.textContent = `In ${month} ${FIRST + Math.floor(at / 12)} the ${STATIONS[0].name.toLowerCase()} read ${plain(record.readings[at])}. `
-      + `Its ${month}s usually average ${plain(record.usual[at])}, so the anomaly was ${signed(record.anomalies[at], 1)}.`;
-  }
-
-  const draw = (theme) => {
-    const station = STATIONS[chosen];
-    const record = records[chosen];
+  const { steps } = chartFigure(figure, null, (theme) => {
     const shared = { xs, labels, domain: [FIRST, FIRST + YEARS], pointNoun: 'month' };
-    const anomalyRow = { name: 'Anomaly', color: theme.series.raw, values: record.anomalies, format: (value) => signed(value, 1) };
-    mark();
-    charts.readings.update({
+    const reading = { name: 'Reading', color: theme.series.raw };
+    const usual = { name: 'Usual for the month', color: theme.series.adjusted, style: 'dashed' };
+    const anomaly = { name: 'Anomaly', color: theme.series.raw };
+    const anomalyRow = { ...anomaly, values: mountain.anomalies, format: (value) => signed(value, 1) };
+    const readings = {
       ...shared,
-      label: `Line chart of five years of monthly readings at the ${station.name.toLowerCase()}, beside what is usual for each month.`,
-      range: readingRange(station),
+      label: 'Line chart of five years of monthly readings at an invented mountain village.',
+      range: WIDE,
       format: plain,
-      bands: gapBands(xs, record.readings, record.usual, theme),
-      layers: [
-        { id: 'usual', color: theme.series.adjusted, kind: 'annual', values: record.usual, dashed: true },
-        { id: 'reading', color: theme.series.raw, kind: 'annual', values: record.readings },
-      ],
-      rows: [
-        { name: 'Reading', color: theme.series.raw, values: record.readings },
-        { name: 'Usual', color: theme.series.adjusted, values: record.usual },
-        { ...anomalyRow, color: 'transparent', mark: false },
-      ],
-    }, theme);
-    charts.anomalies.update({
+      layers: [{ id: 'line', color: theme.series.raw, kind: 'annual', values: mountain.readings }],
+      rows: [{ ...reading, values: mountain.readings }],
+      keys: [reading],
+    };
+    const withUsual = {
+      ...readings,
+      label: 'The same readings beside what is usual for each month. One October is marked: it read 2.1 degrees above usual.',
+      bands: gapBands(xs, mountain.readings, mountain.usual, theme),
+      layers: [{ id: 'level', color: theme.series.adjusted, kind: 'annual', values: mountain.usual, dashed: true }, ...readings.layers],
+      rows: [...readings.rows, { ...usual, values: mountain.usual }, { ...anomalyRow, color: 'transparent', mark: false }],
+      marks: [{ x: xs[at], y: mountain.readings[at], color: theme.series.raw }],
+      notes: [{
+        x: xs[at], y: mountain.readings[at], over: WIDE[1] - 3,
+        text: `${number(mountain.readings[at])} ${MINUS} ${number(mountain.usual[at])} = ${formatNumber(mountain.anomalies[at], 1, { sign: true })}`,
+      }],
+      keys: [reading, usual],
+    };
+    const subtracted = {
       ...shared,
-      label: `Line chart of the same readings at the ${station.name.toLowerCase()} as anomalies.`,
-      range: anomalyRange,
-      bands: gapBands(xs, record.anomalies, zero, theme),
-      layers: [{ id: 'anomaly', color: theme.series.raw, kind: 'annual', values: record.anomalies }],
+      label: 'The readings with the usual value taken away. On the same axis the line is nearly flat, close to zero.',
+      range: WIDE,
+      layers: [
+        { id: 'level', color: theme.series.adjusted, kind: 'annual', values: zero, dashed: true },
+        { id: 'line', color: theme.series.raw, kind: 'annual', values: mountain.anomalies },
+      ],
       rows: [anomalyRow],
-    }, theme);
-
-    const [coldest, hottest] = extent([record.readings]);
-    const [lowest, highest] = extent([record.anomalies]);
-    result.textContent = `${station.name}: over these five years the readings run from ${plain(coldest)} to ${plain(hottest)}. `
-      + `The anomalies stay between ${signed(lowest, 1)} and ${signed(highest, 1)}.`;
-  };
-
-  const mark = choiceButtons(part('station'), STATIONS, (station) => station === STATIONS[chosen], (station) => {
-    chosen = STATIONS.indexOf(station);
-    draw(readTheme());
+      keys: [anomaly],
+    };
+    const closer = {
+      ...subtracted,
+      label: 'The anomalies at the mountain village on a closer axis, mostly a little above zero.',
+      range: CLOSE,
+      bands: gapBands(xs, mountain.anomalies, zero, theme),
+      layers: [subtracted.layers[1]],
+    };
+    const three = [
+      { name: 'Mountain', color: theme.series.raw, values: mountain.anomalies },
+      { name: 'Coast', color: theme.series.crutem, values: coast.anomalies },
+      { name: 'Desert', color: theme.series.giss, values: desert.anomalies },
+    ];
+    const together = {
+      ...shared,
+      label: 'The anomalies of all three invented stations on one axis, each within a few degrees of zero.',
+      range: CLOSE,
+      layers: three.map((line, i) => ({ id: `station-${i}`, color: line.color, kind: 'annual', values: line.values })).reverse(),
+      rows: three.map((line) => ({ ...line, format: (value) => signed(value, 1) })),
+      keys: three,
+    };
+    const [coldest, hottest] = extent([mountain.readings]);
+    const [lowest, highest] = extent([mountain.anomalies]);
+    return {
+      models: [readings, withUsual, subtracted, closer, together],
+      how: ['cut', 'fade', 'tween', 'fade', 'fade'],
+      values: {
+        coldest: plain(coldest),
+        hottest: plain(hottest),
+        month: `${month} ${FIRST + Math.floor(at / 12)}`,
+        months: `${month}s`,
+        read: plain(mountain.readings[at]),
+        usual: plain(mountain.usual[at]),
+        gap: signed(mountain.anomalies[at], 1),
+        lowest: signed(lowest, 1),
+        highest: signed(highest, 1),
+        'others-coldest': plain(Math.min(...coast.readings, ...desert.readings)),
+        'others-hottest': plain(Math.max(...coast.readings, ...desert.readings)),
+      },
+    };
   });
-  return draw;
+  return steps.redraw;
 }
 
-/* ---------- A few stations can't give the temperature, but they can give the change ---------- */
+/* ---------- 2. A few stations can't give the temperature, but they can give the change ---------- */
 
-function sampleExample(root) {
-  const { part, result } = setUp(root, 'demo-sample');
+function sampleFigure(root) {
+  const figure = root.querySelector('#fig-sample');
+  const part = (role) => figure.querySelector(`[data-role="${role}"]`);
   const region = knownRegion();
-  const { columns, rows, squares } = region;
+  const { columns, squares } = region;
   const all = squares.map((_, index) => index);
   const hottestFirst = [...all].sort((a, b) => squares[b].usual - squares[a].usual);
-  const patterns = [
-    { name: 'Hot squares', squares: hottestFirst.slice(0, 8) },
-    { name: 'Cold squares', squares: hottestFirst.slice(-8) },
-    { name: 'One corner', squares: all.filter((index) => squares[index].row >= rows - 3 && squares[index].column >= columns - 3) },
-    { name: 'Spread out', squares: all.filter((index) => [1, 5, 19, 23, 25, 29, 43, 47].includes(index)) },
-    { name: 'None', squares: [] },
-  ];
+  const HOT = hottestFirst.slice(0, 8);
+  const COLD = hottestFirst.slice(-8);
+  const SPREAD = [1, 5, 19, 23, 25, 29, 43, 47];
   // Temperatures are coloured by how far they sit from the region's usual 15 °C,
   // anomalies on the steps the map on the data tab uses.
-  const views = [
-    { id: 'reading', name: 'Temperature this year', edges: [1, 3, 6, 9, 12], centre: 15, ends: ['Colder', '°C', 'Hotter'] },
-    { id: 'anomaly', name: 'Anomaly (difference from usual)', edges: [0.25, 0.75, 1.5, 2.5, 4], centre: 0, ends: ['Cooler than usual', '°C', 'Warmer than usual'] },
+  const views = {
+    reading: { id: 'reading', edges: [1, 3, 6, 9, 12], centre: 15 },
+    anomaly: { id: 'anomaly', edges: [0.25, 0.75, 1.5, 2.5, 4], centre: 0 },
+  };
+  // What each step shows. The last is the reader's to change.
+  const STATES = [
+    { stations: [], view: 'reading', bars: 0 },
+    { stations: HOT, view: 'reading', bars: 1, dim: true },
+    { stations: HOT, view: 'anomaly', bars: 2 },
+    { stations: COLD, view: 'anomaly', bars: 2 },
+    { stations: COLD, view: 'anomaly', bars: 2, play: true },
   ];
   // The bars that show how far off each average is share one scale, this many degrees either way.
   const FARTHEST = 10;
-  const chosen = new Set(patterns[0].squares);
-  let view = views[0];
+  const chosen = new Set();
+  let view = views.reading;
+  let playing = false;
+  let step = 0;
+  let focusAt = 0;
 
   const grid = part('grid');
   grid.style.setProperty('--columns', columns);
   const cells = squares.map((square, index) => {
     const value = element('span', { className: 'square-value' });
-    const button = element('button', { type: 'button', className: 'square', tabIndex: index === 0 ? 0 : -1 }, [value]);
+    const button = element('button', { type: 'button', className: 'square' }, [value]);
     const facts = `${plain(square.reading)} this year, ${plain(square.usual)} usually, ${signed(square.anomaly, 1)} from usual`;
     button.title = facts.replace(/\u00a0/g, ' ');
     button.setAttribute('aria-label', `Row ${square.row + 1}, column ${square.column + 1}: ${facts}. Station`);
     button.addEventListener('click', () => {
+      if (!playing) return;
       if (chosen.has(index)) chosen.delete(index);
       else chosen.add(index);
-      draw(readTheme());
+      focusAt = index;
+      draw(true);
     });
     return { square, button, value };
   });
@@ -274,46 +514,50 @@ function sampleExample(root) {
     cells[from].button.tabIndex = -1;
     cells[to].button.tabIndex = 0;
     cells[to].button.focus();
+    focusAt = to;
   });
 
-  const scale = (theme) => {
-    const steps = [
-      ...theme.map.cool.map((color, i) => ({ color, edge: -view.edges[i] })).reverse(),
-      { color: theme.map.middle, edge: view.edges[0] },
-      ...theme.map.warm.map((color, i) => ({ color, edge: view.edges[i + 1] })),
-    ];
-    const edgeText = (edge) => formatNumber(edge + view.centre, 2, { sign: view.centre === 0 }).replace(/\.?0+$/, '');
-    return [
-      element('div', { className: 'scale-end' }, view.ends.map((textContent) => element('span', { textContent }))),
-      element('div', { className: 'scale' }, steps.map((step, i) => {
-        const swatch = element('div', { className: 'scale-swatch' });
-        swatch.style.setProperty('--swatch', step.color);
-        const edge = element('span', { className: 'scale-edge', textContent: i === steps.length - 1 ? '' : edgeText(step.edge) });
-        return element('div', { className: 'scale-step' }, [swatch, edge]);
-      })),
-    ];
+  // The two bars are built once and then moved, so that their changes can be watched.
+  const bar = (name) => {
+    const said = element('strong');
+    const fill = element('span', { className: 'miss-bar' });
+    const off = element('span', { className: 'miss-off' });
+    const row = element('div', { className: 'miss' }, [
+      element('span', { className: 'miss-text' }, [element('span', { className: 'miss-name', textContent: name }), said]),
+      element('span', { className: 'miss-track' }, [fill]),
+      off,
+    ]);
+    return { row, said, fill, off };
   };
-
-  /** One way of averaging: what the stations say, the truth, and a bar for the distance between them. */
-  const miss = (name, said, truth, error, offBy) => {
+  const title = element('p', { className: 'miss-title' });
+  const bars = [bar('Temperatures'), bar('Anomalies')];
+  part('misses').replaceChildren(title, ...bars.map(({ row }) => row));
+  const setBar = ({ said, fill, off }, value, error, offBy) => {
     const share = (Math.min(FARTHEST, Math.abs(error)) / FARTHEST) * 50;
-    const bar = element('span', { className: 'miss-bar' });
-    bar.style.setProperty('--from', `${error < 0 ? 50 - share : 50}%`);
-    bar.style.setProperty('--size', `${share}%`);
-    bar.hidden = share === 0;
-    return [
-      element('div', { className: 'miss-text' }, [
-        element('p', { className: 'miss-name', textContent: name }),
-        element('p', { className: 'miss-value' }, [element('strong', { textContent: said }), ` against a true ${truth}`]),
-      ]),
-      element('div', { className: 'miss-track' }, [bar]),
-      element('p', { className: 'miss-off', textContent: offBy }),
-    ];
+    said.textContent = value;
+    fill.style.setProperty('--from', `${error < 0 ? 50 - share : 50}%`);
+    fill.style.setProperty('--size', `${share}%`);
+    off.textContent = offBy;
   };
 
-  const draw = (theme) => {
-    markPattern();
-    markView();
+  const play = element('div', { className: 'control-row choices' });
+  const place = (name, list) => {
+    const button = element('button', { type: 'button', className: 'quiet-button', textContent: name });
+    button.addEventListener('click', () => {
+      chosen.clear();
+      for (const index of list) chosen.add(index);
+      draw(true);
+    });
+    return button;
+  };
+  play.append(place('Spread out', SPREAD), place('Clear', []));
+
+  /** Draw the grid and the bars. `tell` puts what the reader's own stations show where the caption was. */
+  const draw = (tell = false) => {
+    const theme = readTheme();
+    const state = STATES[step];
+    grid.classList.toggle('dim', Boolean(state.dim));
+    grid.classList.toggle('playing', playing);
     for (const [index, { square, button, value }] of cells.entries()) {
       const has = chosen.has(index);
       const fill = binColor(square[view.id] - view.centre, view.edges, theme.map);
@@ -321,117 +565,125 @@ function sampleExample(root) {
       button.style.setProperty('--on-fill', textOn(fill, theme));
       button.classList.toggle('has-station', has);
       button.setAttribute('aria-pressed', String(has));
+      button.setAttribute('aria-disabled', String(!playing));
+      button.tabIndex = playing && index === focusAt ? 0 : -1;
       value.textContent = formatNumber(square[view.id], 1, { sign: view.id === 'anomaly' });
     }
-    part('legend').replaceChildren(...scale(theme));
 
     const { truth, reading, anomaly } = regionEstimates(region, [...chosen]);
     const count = chosen.size;
     const one = count === 1;
-    // How far off, worked out from the numbers as shown, so the three always add up for the reader.
+    // How far off, worked out from the numbers as shown, so they always add up for the reader.
     const shown = (value, decimals) => Number(value.toFixed(decimals));
     const readingError = count ? shown(reading, 1) - shown(truth.reading, 1) : 0;
     const anomalyError = count ? shown(anomaly, 2) - shown(truth.anomaly, 2) : 0;
     const exact = (error, decimals) => Number(formatNumber(Math.abs(error), decimals)) === 0;
     const off = (error, decimals) => {
       if (!count) return '';
-      return exact(error, decimals) ? 'Spot on' : `${plain(Math.abs(error), decimals)} too ${error > 0 ? 'high' : 'low'}`;
+      return exact(error, decimals) ? 'spot on' : `${plain(Math.abs(error), decimals)} too ${error > 0 ? 'high' : 'low'}`;
     };
-    part('misses').replaceChildren(
-      element('p', { className: 'miss-title', textContent: `How far off ${one ? 'is your station' : `are your ${count ? `${count} ` : ''}stations`}?` }),
-      element('div', { className: 'miss-ends' }, ['Too low', 'The truth', 'Too high'].map((textContent) => element('span', { textContent }))),
-      ...miss(
-        one ? 'Its temperature' : 'Straight average of their temperatures',
-        count ? plain(reading) : EN_DASH, plain(truth.reading), readingError, off(readingError, 1),
-      ),
-      ...miss(
-        one ? 'Its anomaly' : 'Average of their anomalies',
-        count ? signed(anomaly) : EN_DASH, signed(truth.anomaly), anomalyError, off(anomalyError, 2),
-      ),
-    );
+    const whose = playing ? 'your' : 'the';
+    title.textContent = `How far from the truth ${one ? `is ${whose} station` : `are ${whose} ${count ? `${count} ` : ''}stations`}?`;
+    setBar(bars[0], count ? plain(reading) : EN_DASH, readingError, off(readingError, 1));
+    setBar(bars[1], count ? signed(anomaly) : EN_DASH, anomalyError, off(anomalyError, 2));
+    const showing = playing ? 2 : state.bars;
+    bars.forEach(({ row }, i) => row.classList.toggle('waiting', i >= showing));
+    title.classList.toggle('waiting', showing === 0);
 
+    if (!tell) return;
     if (!count) {
-      result.textContent = 'Click a square to put a station on it.';
+      steps.say('Tap a square to put a station on it.');
       return;
     }
+    // Two short sentences, so that they fit where the caption was.
     const sentences = [];
     if (Math.abs(readingError) < 0.5) {
       sentences.push(one
         ? 'This station happens to sit in a square much like the region as a whole, so even its own temperature lands close.'
         : 'These stations happen to sit in squares that average out like the whole region, so even the straight average lands close.');
     } else {
-      const side = readingError > 0 ? 'hotter' : 'colder';
+      const [side, way] = readingError > 0 ? ['hotter', 'high'] : ['colder', 'low'];
       sentences.push(one
-        ? `This station sits in a square that is ${side} than the region as a whole, so its temperature says more about where it is than about this year.`
-        : `These stations sit in squares that are ${side} than the region as a whole, so their straight average says more about where they are than about this year.`);
+        ? `This station sits in a square ${side} than the region as a whole, so its temperature is ${plain(Math.abs(readingError))} too ${way}.`
+        : `These stations sit in squares ${side} than the region as a whole, so their straight average is ${plain(Math.abs(readingError))} too ${way}.`);
     }
+    const subject = one ? 'Its anomaly' : 'Their anomaly average';
     if (exact(anomalyError, 2)) {
-      sentences.push(one ? 'Its anomaly lands on the truth.' : 'Their anomalies land on the truth.');
+      sentences.push(`${subject} lands on the truth.`);
     } else if (Math.abs(anomalyError) < 0.1) {
-      sentences.push(`${one ? 'Its anomaly lands' : 'Their anomalies land'} within ${plain(Math.abs(anomalyError), 2)} of the truth.`);
+      sentences.push(`${subject} lands within ${plain(Math.abs(anomalyError), 2)} of the truth.`);
     } else {
-      const closer = Math.abs(readingError) > 4 * Math.abs(anomalyError) ? 'far closer' : 'close';
-      sentences.push(`${one ? 'Its anomaly is' : 'Their anomalies are'} ${closer}. What is left is the ${anomalyError > 0 ? 'south' : 'north'} `
-        + 'going unmeasured: the north warmed a little more than the south this year.');
+      sentences.push(`${subject} is ${plain(Math.abs(anomalyError), 2)} too ${anomalyError > 0 ? 'high' : 'low'}: `
+        + `the ${anomalyError > 0 ? 'south, which warmed a little less' : 'north, which warmed a little more'}, went unmeasured.`);
     }
-    result.textContent = sentences.join(' ');
+    steps.say(sentences.join(' '));
   };
 
-  const sameSquares = (list) => list.length === chosen.size && list.every((index) => chosen.has(index));
-  const markPattern = choiceButtons(part('pattern'), patterns, (pattern) => sameSquares(pattern.squares), (pattern) => {
-    chosen.clear();
-    for (const index of pattern.squares) chosen.add(index);
-    draw(readTheme());
+  const steps = stepper(figure, (index, from) => {
+    const state = STATES[index];
+    // A redraw for a new theme leaves the reader's own stations where they put them.
+    const keep = from === null && playing && Boolean(state.play) && step === index;
+    step = index;
+    playing = Boolean(state.play);
+    if (!keep) {
+      chosen.clear();
+      for (const square of state.stations) chosen.add(square);
+      focusAt = state.stations[0] ?? 0;
+    }
+    view = views[state.view];
+    draw(false);
+  }, play);
+
+  const hot = regionEstimates(region, HOT);
+  const cold = regionEstimates(region, COLD);
+  const out = (estimate) => plain(Math.abs(Number(estimate.reading.toFixed(1)) - Number(estimate.truth.reading.toFixed(1))));
+  steps.fill({
+    count: String(squares.length),
+    'truth-reading': plain(hot.truth.reading),
+    'truth-anomaly': plain(hot.truth.anomaly),
+    'truth-anomaly-signed': signed(hot.truth.anomaly),
+    'hot-reading': plain(hot.reading),
+    'hot-off': out(hot),
+    'hot-anomaly': signed(hot.anomaly),
+    'cold-off': out(cold),
+    'cold-anomaly': signed(cold.anomaly),
+    swing: `${Math.round(hot.reading - cold.reading)}${DEGREES}`,
+    'anomaly-swing': plain(Math.abs(hot.anomaly - cold.anomaly)),
   });
-  const markView = choiceButtons(part('show'), views, (option) => option === view, (option) => {
-    view = option;
-    draw(readTheme());
-  });
-  return draw;
+  return steps.redraw;
 }
 
-/* ---------- Anomalies keep the average honest when stations come and go ---------- */
+/* ---------- 3. Anomalies keep the average honest when stations come and go ---------- */
 
-function stationsExample(root) {
-  const { figure, part, stats, result } = setUp(root, 'demo-stations');
+function stationsFigure(root) {
+  const figure = root.querySelector('#fig-stations');
   const FIRST = 1950;
   const LAST = 2020;
-  const DECADE = 10;
+  const CLOSES = 1990;
   const years = yearsFrom(FIRST, LAST);
   const labels = years.map(String);
   const records = yearlyRecords(FIRST, LAST, 0.2);
+  const reported = records.map((values, i) => (i === 0 ? values.map((value, j) => (years[j] < CLOSES ? value : null)) : values));
   const [coldest, hottest] = extent(records);
   const [lowest, highest] = extent(records.map((values) => anomaliesFrom(years, values, BASELINE)));
-  const readings = createChart(part('plot-readings'), { label: '', shape: STACKED });
-  const anomalies = createChart(part('plot-anomalies'), { label: '', shape: STACKED });
-  const slider = figure.querySelector('#stations-year');
-  const options = [{ name: 'None', index: null }, ...STATIONS.map((station, index) => ({ name: station.short, index }))];
-  let closes = 0;
+  // What the average of the readings does the moment the station goes, with the weather taken out.
+  const before = CLOSES - 1 - FIRST;
+  const jump = averageAcross(records.slice(1))[before] - averageAcross(records)[before];
 
-  const draw = (theme) => {
-    const closeYear = Number(slider.value);
-    const closed = closes === null ? null : STATIONS[closes];
-    mark();
-    slider.disabled = !closed;
-    figure.querySelector('#stations-year-value').textContent = closed ? closeYear : '';
-
-    const reported = records.map((values, i) => (i === closes ? values.map((value, j) => (years[j] < closeYear ? value : null)) : values));
-    const asAnomalies = reported.map((values) => anomaliesFrom(years, values, BASELINE));
-    const shared = {
-      xs: years,
-      labels,
-      domain: [FIRST, LAST],
-      // The line sits between the station's last year and the first year without it.
-      events: closed ? [{ at: closeYear - 0.5, label: `${closed.short} closes` }] : [],
-    };
-    const model = (lists, range, format, label, notes) => {
+  const { steps } = chartFigure(figure, null, (theme) => {
+    const keys = [
+      { name: 'Average of those reporting', color: theme.series.raw },
+      { name: 'Each station', color: theme.secondary, style: 'thin' },
+    ];
+    // The line sits between the station's last year and the first year without it.
+    const closing = [{ at: CLOSES - 0.5, label: 'Mountain closes' }];
+    const model = (lists, more) => {
       const average = averageAcross(lists);
       return {
-        ...shared,
-        label,
-        range,
-        format,
-        notes,
+        xs: years,
+        labels,
+        domain: [FIRST, LAST],
+        keys,
         layers: [
           ...lists.map((values, i) => ({ id: STATIONS[i].id, color: theme.secondary, kind: 'annual', values, faded: true })),
           { id: 'average', color: theme.series.raw, kind: 'annual', values: average },
@@ -440,118 +692,49 @@ function stationsExample(root) {
           { name: 'Average', color: theme.series.raw, values: average },
           ...lists.map((values, i) => ({ name: STATIONS[i].short, color: theme.secondary, values })),
         ],
+        ...more,
       };
     };
-    const readingModel = model(
-      // Room above the hottest station for the name of the dashed line.
-      reported, [coldest - 1, hottest + 6], plain,
-      'Line chart of yearly readings at three stations and the average of the ones reporting.',
-      STATIONS.map((station, i) => ({ x: FIRST, y: records[i][0], text: station.short })),
-    );
-    const anomalyModel = model(
-      asAnomalies, [lowest - 0.2, highest + 0.2], undefined,
-      'Line chart of the same three stations as anomalies, and the average of the ones reporting.',
-    );
-    readings.update(readingModel, theme);
-    anomalies.update(anomalyModel, theme);
-
-    // Warming a reader can check against the picture: the last ten years against the first ten.
-    const apparent = (values) => mean(values.slice(-DECADE)) - mean(values.slice(0, DECADE));
-    showStats(stats, [
-      { label: 'Averaging the readings', value: signed(apparent(readingModel.rows[0].values)) },
-      { label: 'Averaging the anomalies', value: signed(apparent(anomalyModel.rows[0].values)), note: 'what this site does' },
-    ]);
-
-    if (!closed) {
-      result.textContent = 'With every station reporting throughout, the two ways of averaging agree, and both show the warming the stations really had.';
-      return;
-    }
-    // What the average of the readings does the moment the station goes, with the weather taken out.
-    const before = closeYear - 1 - FIRST;
-    const others = records.filter((_, i) => i !== closes);
-    const jump = averageAcross(others)[before] - averageAcross(records)[before];
-    result.textContent = `When the ${closed.name.toLowerCase()} closes in ${closeYear}, the average of the readings ${jump > 0 ? 'jumps' : 'drops'} `
-      + `${plain(Math.abs(jump))}, although no thermometer read any differently. That is the gap between the two numbers above. `
-      + 'The average of the anomalies carries on as before.';
-  };
-
-  const mark = choiceButtons(part('closes'), options, (option) => option.index === closes, (option) => {
-    closes = option.index;
-    draw(readTheme());
+    const names = STATIONS.map((station, i) => ({ x: FIRST, y: records[i][0], text: station.short }));
+    // Room above the hottest station for the name of the dashed line.
+    const degrees = { range: [coldest - 1, hottest + 6], format: plain, notes: names };
+    return {
+      models: [
+        model(records, { ...degrees, label: 'Line chart of yearly readings at three invented stations, and their average.' }),
+        model(reported, {
+          ...degrees,
+          events: closing,
+          label: 'The same chart with the mountain station ending in 1989. The average of the readings steps up by more than five degrees.',
+        }),
+        model(reported.map((values) => anomaliesFrom(years, values, BASELINE)), {
+          range: [lowest - 0.2, highest + 0.2],
+          events: closing,
+          label: 'The same three stations as anomalies. Their average rises steadily and does not step when the mountain station ends.',
+        }),
+      ],
+      how: ['cut', 'tween', 'fade'],
+      values: { jump: plain(Math.abs(jump)), closes: String(CLOSES) },
+    };
   });
-  slider.addEventListener('input', () => draw(readTheme()));
-  return draw;
+  return steps.redraw;
 }
 
-/* ---------- The baseline decides where zero is ---------- */
+/* ---------- 4. Grid boxes stop crowded places counting extra ---------- */
 
-function baselineExample(root, source) {
-  const { figure, part, stats, result } = setUp(root, 'demo-baseline');
-  const LENGTH = 30;
-  const plot = dataPlot(part('plot'), source, { label: '', shape: SINGLE });
-  const slider = figure.querySelector('#baseline-start');
-  const offered = [...part('offered').querySelectorAll('button')];
-  let range = null;
-
-  const draw = (theme) => {
-    const data = plot.ready();
-    slider.disabled = !data;
-    for (const button of offered) button.disabled = !data;
-    if (!data) return;
-
-    const first = data.first_year;
-    const last = data.last_complete_year;
-    slider.min = first;
-    slider.max = last - LENGTH + 1;
-    const start = Number(slider.value);
-    const baseline = [start, start + LENGTH - 1];
-    const name = baseline.join(EN_DASH);
-    figure.querySelector('#baseline-start-value').textContent = name;
-    for (const button of offered) button.setAttribute('aria-pressed', String(Number(button.dataset.start) === start));
-
-    // Hold the axis still across every baseline, so the line is seen to slide.
-    if (!range) range = extent([globalRawYearly(data, [first, first + LENGTH - 1]), globalRawYearly(data, [last - LENGTH + 1, last])]);
-    const years = yearsFrom(first, last);
-    const values = globalRawYearly(data, baseline);
-    plot.chart.update({
-      label: `Line chart of global temperature from raw readings, measured from the ${name} average.`,
-      xs: years,
-      labels: years.map(String),
-      domain: [first, last],
-      range,
-      spans: [{ from: baseline[0], to: baseline[1], label: 'Baseline' }],
-      layers: [{ id: 'raw', color: theme.series.raw, kind: 'annual', values }],
-      rows: [{ name: 'Raw readings', color: theme.series.raw, values }],
-    }, theme);
-
-    const fit = linearTrend(years, values);
-    showStats(stats, [
-      { label: `${last}, against ${name}`, value: signed(values[values.length - 1]), note: 'changes with the baseline' },
-      { label: `Change per decade, ${first}${EN_DASH}${last}`, value: signed(fit.perDecade), note: 'the same on every baseline' },
-    ]);
-    result.textContent = 'The shaded years average zero by definition, and every other year is measured from there.';
-  };
-
-  slider.addEventListener('input', () => draw(readTheme()));
-  for (const button of offered) {
-    button.addEventListener('click', () => {
-      slider.value = button.dataset.start;
-      draw(readTheme());
-    });
-  }
-  return draw;
-}
-
-/* ---------- Grid boxes stop crowded places counting extra ---------- */
-
-function boxesExample(root) {
-  const { part, stats, result } = setUp(root, 'demo-boxes');
-  const MOST = 24;
+function boxesFigure(root) {
+  const figure = root.querySelector('#fig-boxes');
+  const part = (role) => figure.querySelector(`[data-role="${role}"]`);
+  const MOST = 12;
   const boxes = [
-    { name: 'Box A', change: 2.0, stations: 12, fill: '--map-warm-4' },
-    { name: 'Box B', change: 1.0, stations: 3, fill: '--map-warm-3' },
-    { name: 'Box C', change: 0.6, stations: 1, fill: '--map-warm-2' },
-    { name: 'Box D', change: 0.4, stations: 1, fill: '--map-warm-1' },
+    { name: 'Box A', change: 2.0, fill: '--map-warm-4' },
+    { name: 'Box B', change: 1.0, fill: '--map-warm-3' },
+    { name: 'Box C', change: 0.6, fill: '--map-warm-2' },
+    { name: 'Box D', change: 0.4, fill: '--map-warm-1' },
+  ];
+  const STATES = [
+    { stations: [1, 1, 1, 1], byBox: false },
+    { stations: [MOST, 1, 1, 1], byBox: false },
+    { stations: [MOST, 1, 1, 1], byBox: true },
   ];
 
   // Where a box's stations sit: the squares of a 5 x 5 grid in a shuffled order, each nudged off-centre.
@@ -564,89 +747,67 @@ function boxesExample(root) {
 
   const cells = boxes.map((box, index) => {
     const square = element('div', { className: 'box-square' });
-    const dots = places(index + 1).slice(0, MOST).map(({ left, top }) => {
+    square.style.setProperty('--fill', `var(${box.fill})`);
+    const dots = places(index + 1).slice(0, MOST).map(({ left, top }, i) => {
       const dot = element('span', { className: 'box-dot' });
       dot.style.left = `${left}%`;
       dot.style.top = `${top}%`;
+      // Stations arrive one after another.
+      dot.style.setProperty('--wait', `${Math.max(0, i - 1) * 45}ms`);
       return dot;
     });
     square.append(...dots);
-    const count = element('output');
-    const step = (by, label) => {
-      const button = element('button', { type: 'button', className: 'quiet-button', textContent: by > 0 ? '+' : '\u2212' });
-      button.setAttribute('aria-label', label);
-      button.addEventListener('click', () => {
-        box.stations = Math.max(0, Math.min(MOST, box.stations + by));
-        draw();
-      });
-      return button;
-    };
-    const fewer = step(-1, `Take a station out of ${box.name}`);
-    const more = step(1, `Add a station to ${box.name}`);
+    const count = element('p', { className: 'box-fact' });
     const cell = element('div', { className: 'box' }, [
       square,
       element('p', { className: 'box-name', textContent: box.name }),
       element('p', { className: 'box-fact', textContent: `Warmed ${plain(box.change)}` }),
-      element('p', { className: 'stepper-label', textContent: 'Stations' }),
-      element('div', { className: 'stepper' }, [fewer, count, more]),
+      count,
     ]);
-    return { box, cell, square, dots, count, fewer, more };
+    return { cell, dots, count };
   });
   part('boxes').replaceChildren(...cells.map(({ cell }) => cell));
+  const name = element('span', { className: 'box-answer-name' });
+  const number = element('strong');
+  part('answer').replaceChildren(name, number);
 
-  const draw = () => {
-    for (const { box, square, dots, count, fewer, more } of cells) {
-      square.classList.toggle('empty', box.stations === 0);
-      square.style.setProperty('--fill', `var(${box.fill})`);
-      dots.forEach((dot, i) => {
-        dot.hidden = i >= box.stations;
-      });
-      count.textContent = box.stations;
-      fewer.disabled = box.stations === 0;
-      more.disabled = box.stations === MOST;
-    }
-    const { everyStation, everyBox } = boxAverages(boxes);
-    showStats(stats, [
-      { label: 'Counting every station equally', value: everyStation === null ? EN_DASH : signed(everyStation) },
-      { label: 'Counting every box equally', value: everyBox === null ? EN_DASH : signed(everyBox), note: 'what this site does' },
-    ]);
-
-    const total = boxes.reduce((sum, box) => sum + box.stations, 0);
-    const occupied = boxes.filter((box) => box.stations > 0);
-    const empty = boxes.filter((box) => box.stations === 0);
-    if (occupied.length === 0) {
-      result.textContent = 'With no stations there is nothing to average. Add one to bring a box back.';
-      return;
-    }
-    const fullest = occupied.reduce((most, box) => (box.stations > most.stations ? box : most));
-    const share = Math.round((fullest.stations / total) * 100);
-    const boxShare = Math.round(100 / occupied.length);
-    const sentences = [];
-    if (occupied.length === 1) {
-      sentences.push(`${fullest.name} is the only box with a station, so both averages are its ${plain(fullest.change)}.`);
-    } else if (share === boxShare) {
-      sentences.push('The stations are spread evenly over the boxes, so the two averages agree.');
-    } else {
-      sentences.push(`${fullest.name} has ${fullest.stations} of the ${total} stations. It makes up ${share}% of the average that counts every station, `
-        + `and ${boxShare}% of the one that counts every box.`);
-    }
-    if (empty.length) {
-      const names = empty.map((box) => box.name).join(' and ').replace(/ and (?=.* and )/g, ', ');
-      sentences.push(`${names} ${empty.length > 1 ? 'have' : 'has'} no stations and ${empty.length > 1 ? 'are' : 'is'} left out of both.`);
-    }
-    result.textContent = sentences.join(' ');
-  };
-  return draw;
+  const averages = (state) => boxAverages(boxes.map((box, i) => ({ ...box, stations: state.stations[i] })));
+  const steps = stepper(figure, (index) => {
+    const state = STATES[index];
+    const { everyStation, everyBox } = averages(state);
+    cells.forEach(({ dots, count }, i) => {
+      const stations = state.stations[i];
+      dots.forEach((dot, at) => dot.classList.toggle('away', at >= stations));
+      const words = `${stations} station${stations === 1 ? '' : 's'}`;
+      count.textContent = state.byBox ? 'Counts once' : words;
+    });
+    name.textContent = state.byBox ? 'Average of the four boxes' : 'Average of every station';
+    number.textContent = signed(state.byBox ? everyBox : everyStation);
+    figure.classList.toggle('by-box', state.byBox);
+  });
+  steps.fill({
+    changes: boxes.map((box) => formatNumber(box.change, 1)).join(', ').replace(/, ([^,]*)$/, ' and $1'),
+    even: signed(averages(STATES[0]).everyStation),
+    crowded: signed(averages(STATES[1]).everyStation),
+    boxed: signed(averages(STATES[2]).everyBox),
+    added: String(MOST - 1),
+    most: String(MOST),
+    total: String(MOST + 3),
+  });
+  return steps.redraw;
 }
 
-/* ---------- Boxes near the poles are smaller ---------- */
+/* ---------- Boxes near the poles are smaller: a picture to scale ---------- */
 
-function areaExample(root) {
-  const { figure, part, stats, result } = setUp(root, 'demo-area');
+function areaPicture(root) {
+  const figure = root.querySelector('#fig-area');
   const SIZE = 5;
-  const slider = figure.querySelector('#area-lat');
+  const EQUATOR = 2.5;
+  const NORTH = 62.5;
   const svg = svgElement('svg', { viewBox: '0 0 360 180', role: 'img' });
-  part('plot').append(svg);
+  figure.querySelector('[data-role="plot"]').append(svg);
+  svg.setAttribute('aria-label', 'Every 5° box on the globe drawn at its true width: widest at the equator and narrowing to a point at each pole. '
+    + 'The row at the equator and the row at 60 to 65 degrees north are picked out.');
 
   // One row of 72 boxes for each 5° of latitude. A box keeps its height and
   // narrows with the cosine of its latitude, as it does on the globe.
@@ -658,276 +819,352 @@ function areaExample(root) {
       const left = 180 + (column - 180 / SIZE) * width;
       d += `M${(left + width * 0.07).toFixed(2)},${(90 - lat - SIZE / 2 + 0.3).toFixed(2)}h${(width * 0.86).toFixed(2)}v${SIZE - 0.6}h${(-width * 0.86).toFixed(2)}z`;
     }
-    rows.push({ lat, path: svgElement('path', { d, 'stroke-width': 0.5 }, svg) });
+    rows.push({ lat, path: svgElement('path', { d }, svg) });
   }
 
-  // One box at the equator beside one from the chosen row, to the same scale.
-  const pairBox = (className) => {
-    const shape = element('span', { className: `pair-shape ${className}` });
-    const name = element('span', { className: 'pair-name' });
-    return { shape, name, holder: element('div', { className: 'pair-box' }, [shape, name]) };
+  const km = (value) => `${Math.round(value).toLocaleString('en-US')}\u00a0km`;
+  const north = boxShape(NORTH, SIZE);
+  const values = {
+    'equator-width': km(boxShape(EQUATOR, SIZE).heightKm),
+    'north-width': km(north.widthKm),
+    'north-share': `${Math.round(north.weight * 100)}%`,
   };
-  const atEquator = pairBox('');
-  const atRow = pairBox('chosen');
-  atEquator.name.textContent = 'At the equator';
-  part('pair').replaceChildren(atEquator.holder, atRow.holder);
+  for (const node of figure.querySelectorAll('[data-value]')) {
+    if (values[node.dataset.value] !== undefined) node.textContent = values[node.dataset.value];
+  }
 
-  const band = (lat) => {
-    const south = lat - SIZE / 2;
-    const north = lat + SIZE / 2;
-    return lat > 0 ? `${south}${EN_DASH}${north}°N` : `${-north}${EN_DASH}${-south}°S`;
-  };
-
-  const draw = (theme) => {
-    const chosen = Number(slider.value);
-    const name = band(chosen);
-    figure.querySelector('#area-lat-value').textContent = name;
+  return () => {
+    const theme = readTheme();
     for (const { lat, path } of rows) {
-      path.setAttribute('fill', lat === chosen ? theme.series.raw : theme.axis);
-      path.setAttribute('stroke', lat === chosen ? theme.ink : 'none');
+      const fill = { [EQUATOR]: theme.series.adjusted, [NORTH]: theme.series.raw }[lat];
+      path.setAttribute('fill', fill || theme.axis);
     }
-    svg.setAttribute('aria-label', `Every 5° box on the globe drawn at its true width, widest at the equator and narrowing to a point at each pole. The row at ${name} is picked out.`);
-
-    const shape = boxShape(chosen, SIZE);
-    atRow.shape.style.setProperty('--share', shape.weight);
-    atRow.name.textContent = `At ${name}`;
-    const km = (value) => `${Math.round(value).toLocaleString('en-US')}\u00a0km`;
-    showStats(stats, [
-      { label: 'South to north', value: km(shape.heightKm) },
-      { label: 'West to east', value: km(shape.widthKm) },
-      { label: 'Counts for', value: `${Math.round(shape.weight * 100)}%`, note: 'of a box at the equator' },
-    ]);
-    result.textContent = Math.abs(chosen) < SIZE
-      ? `The boxes at ${name} touch the equator. They are the largest there are, and the yardstick for the rest.`
-      : `It takes ${formatNumber(1 / shape.weight, 1)} boxes at ${name} to cover as much ground as one box at the equator.`;
   };
-
-  slider.addEventListener('input', () => draw(readTheme()));
-  // Clicking a row in the picture picks it, the same as the slider. A finger
-  // dragged over the picture scrolls the page, so only a mouse picks by dragging.
-  const pick = (event) => {
-    const bounds = svg.getBoundingClientRect();
-    const lat = 90 - ((event.clientY - bounds.top) / bounds.height) * 180;
-    const centre = Math.floor(lat / SIZE) * SIZE + SIZE / 2;
-    slider.value = Math.max(Number(slider.min), Math.min(Number(slider.max), centre));
-    draw(readTheme());
-  };
-  svg.addEventListener('click', pick);
-  svg.addEventListener('pointermove', (event) => {
-    if (event.pointerType === 'mouse' && event.buttons === 1) pick(event);
-  });
-  return draw;
 }
 
-/* ---------- Warming is measured along a straight line ---------- */
+/* ---------- 5. The baseline decides where zero is ---------- */
 
-function trendExample(root, source) {
-  const { figure, part, stats, result } = setUp(root, 'demo-trend');
-  const SHORTEST = 10;
-  const plot = dataPlot(part('plot'), source, { label: '', shape: SINGLE });
-  const from = figure.querySelector('#trend-from');
-  const to = figure.querySelector('#trend-to');
-  let mark = null;
+function baselineFigure(root, source) {
+  const figure = root.querySelector('#fig-baseline');
+  const LENGTH = 30;
+  const STARTS = [1961, 1951, 1991];
+  const slider = figure.querySelector('#baseline-start');
+  const play = figure.querySelector('[data-role="own"]');
+  const name = (start) => `${start}${EN_DASH}${start + LENGTH - 1}`;
 
-  const choose = (first, last) => {
-    from.value = first;
-    to.value = last;
-    draw(readTheme());
-  };
-
-  const draw = (theme) => {
-    const data = plot.ready();
-    from.disabled = !data;
-    to.disabled = !data;
-    if (!data) return;
-
+  const modelFor = (data, start, theme, range) => {
     const first = data.first_year;
     const last = data.last_complete_year;
-    if (!mark) {
-      from.min = first;
-      from.max = last - SHORTEST;
-      to.min = first + SHORTEST;
-      to.max = last;
-      to.value = last;
-      const spans = [
-        { name: `Since ${first}`, from: first, to: last },
-        { name: 'Since 1950', from: 1950, to: last },
-        { name: 'Since 1980', from: 1980, to: last },
-        { name: `1998${EN_DASH}2012`, from: 1998, to: 2012 },
-      ];
-      mark = choiceButtons(
-        part('spans'), spans,
-        (span) => span.from === Number(from.value) && span.to === Number(to.value),
-        (span) => choose(span.from, span.to),
-      );
-    }
-    const start = Number(from.value);
-    const end = Number(to.value);
-    figure.querySelector('#trend-from-value').textContent = start;
-    figure.querySelector('#trend-to-value').textContent = end;
-    mark();
-
     const years = yearsFrom(first, last);
-    const values = globalRawYearly(data, BASELINE);
-    const inSpan = (year) => year >= start && year <= end;
-    const chosen = values.map((value, i) => (inSpan(years[i]) ? value : null));
-    const fit = linearTrend(years, chosen);
-    const line = years.map((year) => (inSpan(year) ? fit.at(year) : null));
-    // The ± is on the slope, so the lines it allows pivot about the middle of the span and fan out towards its ends.
-    const middle = (fit.firstYear + fit.lastYear) / 2;
-    const reach = (year) => ((fit.interval ?? 0) / 10) * Math.abs(year - middle);
-    plot.chart.update({
-      label: `Line chart of global temperature from raw readings, with the best-fitting straight line through ${start} to ${end}.`,
+    const values = globalYearly(data, 'raw', [start, start + LENGTH - 1]);
+    return {
+      label: `Line chart of global temperature from raw readings, measured from the ${name(start)} average.`,
       xs: years,
       labels: years.map(String),
       domain: [first, last],
-      spans: [{ from: start, to: end }],
-      bands: [{
-        color: theme.ink,
-        opacity: 0.16,
-        low: line.map((value, i) => (value === null ? null : value - reach(years[i]))),
-        high: line.map((value, i) => (value === null ? null : value + reach(years[i]))),
-      }],
-      layers: [
-        { id: 'all', color: theme.series.raw, kind: 'annual', values, faded: true },
-        { id: 'chosen', color: theme.series.raw, kind: 'annual', values: chosen },
-        { id: 'fit', color: theme.ink, kind: 'annual', values: line },
-      ],
-      rows: [
-        { name: 'Yearly value', color: theme.series.raw, values },
-        { name: 'Straight line', color: theme.ink, values: line, mark: false },
-      ],
-    }, theme);
-
-    const length = fit.lastYear - fit.firstYear;
-    const rise = (fit.perDecade * length) / 10;
-    showStats(stats, [
-      {
-        label: 'Change per decade',
-        value: `${formatNumber(fit.perDecade, 2, { sign: true })} ${PLUS_MINUS} ${formatNumber(fit.interval, 2)}${DEGREES}`,
+      range,
+      spans: [{ from: start, to: start + LENGTH - 1, label: 'Baseline' }],
+      layers: [{ id: 'raw', color: theme.series.raw, kind: 'annual', values }],
+      rows: [{ name: 'Raw readings', color: theme.series.raw, values }],
+    };
+  };
+  const built = (theme) => {
+    const data = source.data();
+    if (!data) return null;
+    const first = data.first_year;
+    const last = data.last_complete_year;
+    // Hold the axis still across every baseline, so the line is seen to slide.
+    const range = extent([globalYearly(data, 'raw', [first, first + LENGTH - 1]), globalYearly(data, 'raw', [last - LENGTH + 1, last])]);
+    const models = STARTS.map((start) => modelFor(data, start, theme, range));
+    const latest = (model) => signed(model.layers[0].values.at(-1));
+    return {
+      data,
+      range,
+      models,
+      how: ['cut', 'tween', 'tween'],
+      values: {
+        last: String(last),
+        'on-1961': latest(models[0]),
+        'on-1951': latest(models[1]),
+        'on-1991': latest(models[2]),
+        slope: plain(linearTrend(models[0].xs, models[0].layers[0].values).perDecade, 2),
       },
-      { label: `Rise along the line, ${start}${EN_DASH}${end}`, value: signed(rise) },
-    ]);
-    result.textContent = fit.interval > Math.abs(fit.perDecade)
-      ? `Over these ${length} years the ${PLUS_MINUS} is larger than the trend: the shaded wedge has room for a line that slopes down. A span this short can’t say on its own whether it warmed or cooled.`
-      : `${formatNumber(fit.perDecade, 2, { sign: true })}${DEGREES} a decade for ${length} years comes to ${signed(rise)}.`;
+    };
   };
 
-  // The two ends push each other along rather than cross.
-  from.addEventListener('input', () => {
-    if (Number(to.value) - Number(from.value) < SHORTEST) to.value = Number(from.value) + SHORTEST;
-    draw(readTheme());
+  const { steps, draw, after } = chartFigure(figure, source, built, play);
+  after((index, state) => {
+    slider.min = state.data.first_year;
+    slider.max = state.data.last_complete_year - LENGTH + 1;
+    slider.value = STARTS[index];
+    slider.setAttribute('aria-valuetext', name(STARTS[index]));
   });
-  to.addEventListener('input', () => {
-    if (Number(to.value) - Number(from.value) < SHORTEST) from.value = Number(to.value) - SHORTEST;
-    draw(readTheme());
+  // Once the three offered baselines have been seen, the reader can drag it anywhere.
+  slider.addEventListener('input', () => {
+    const theme = readTheme();
+    const state = built(theme);
+    if (!state) return;
+    const start = Number(slider.value);
+    const model = modelFor(state.data, start, theme, state.range);
+    draw(model, theme);
+    slider.setAttribute('aria-valuetext', name(start));
+    steps.say(`Baseline ${name(start)}: ${state.values.last} reads ${signed(model.layers[0].values.at(-1))}. Still ${state.values.slope} a decade.`);
   });
-  return draw;
+  return () => {
+    steps.enable(Boolean(source.data()));
+    steps.redraw();
+  };
 }
 
-/* ---------- An adjustment removes a jump the weather didn't cause ---------- */
+/* ---------- 6. Warming is measured along a straight line ---------- */
 
-function adjustmentExample(root) {
-  const { figure, part, stats, result } = setUp(root, 'demo-adjustment');
+function trendFigure(root, source) {
+  const figure = root.querySelector('#fig-trend');
+
+  const built = (theme) => {
+    const data = source.data();
+    if (!data) return null;
+    const first = data.first_year;
+    const last = data.last_complete_year;
+    const years = yearsFrom(first, last);
+    const values = globalYearly(data, 'raw', BASELINE);
+    const yearly = { name: 'Yearly values', color: theme.series.raw };
+    const [lowest, highest] = extent([values]);
+    const base = {
+      xs: years,
+      labels: years.map(String),
+      domain: [first, last],
+      range: [lowest - 0.15, highest + 0.15],
+    };
+    const unfitted = {
+      ...base,
+      label: `Line chart of global temperature from raw readings, year by year from ${first} to ${last}.`,
+      layers: [{ id: 'all', color: theme.series.raw, kind: 'annual', values }],
+      rows: [{ ...yearly, values }],
+      keys: [yearly],
+    };
+    const fitted = (start, end) => {
+      const inSpan = (year) => year >= start && year <= end;
+      const chosen = values.map((value, i) => (inSpan(years[i]) ? value : null));
+      const fit = linearTrend(years, chosen);
+      const line = years.map((year) => (inSpan(year) ? fit.at(year) : null));
+      // The ± is on the slope, so the lines it allows pivot about the middle of the span and fan out towards its ends.
+      const middle = (fit.firstYear + fit.lastYear) / 2;
+      const reach = (year) => ((fit.interval ?? 0) / 10) * Math.abs(year - middle);
+      return {
+        fit,
+        model: {
+          ...base,
+          label: `The same chart with the best-fitting straight line through ${start} to ${end}, rising ${formatNumber(fit.perDecade, 2)} degrees a decade.`,
+          // Shade the years the line is fitted to, unless that is all of them.
+          spans: start > first || end < last ? [{ from: start, to: end }] : [],
+          bands: [{
+            color: theme.ink,
+            opacity: 0.16,
+            low: line.map((value, i) => (value === null ? null : value - reach(years[i]))),
+            high: line.map((value, i) => (value === null ? null : value + reach(years[i]))),
+          }],
+          layers: [
+            { id: 'all', color: theme.series.raw, kind: 'annual', values, faded: true },
+            { id: 'chosen', color: theme.series.raw, kind: 'annual', values: chosen },
+            { id: 'fit', color: theme.ink, kind: 'annual', values: line },
+          ],
+          rows: [{ ...yearly, values }, { name: 'Straight line', color: theme.ink, values: line, mark: false }],
+          keys: [yearly, { name: 'Straight line', color: theme.ink }],
+        },
+      };
+    };
+    const whole = fitted(first, last);
+    const short = fitted(1998, 2012);
+    const recent = fitted(1980, last);
+    const slope = ({ fit }, sign = false) => `${formatNumber(fit.perDecade, 2, { sign })} ${PLUS_MINUS} ${formatNumber(fit.interval, 2)}${DEGREES}`;
+    return {
+      models: [unfitted, whole.model, short.model, recent.model],
+      how: ['cut', 'fade', 'fade', 'fade'],
+      values: {
+        first: String(first),
+        span: `${first}${EN_DASH}${last}`,
+        'whole-slope': slope(whole),
+        'whole-rise': signed(riseAlong(whole.fit)),
+        'short-slope': slope(short, true),
+        'recent-slope': slope(recent),
+        'recent-rise': signed(riseAlong(recent.fit)),
+        'short-years': String(2012 - 1998 + 1),
+        'recent-years': String(last - 1980 + 1),
+      },
+    };
+  };
+
+  const { steps } = chartFigure(figure, source, built);
+  return () => {
+    steps.enable(Boolean(source.data()));
+    steps.redraw();
+  };
+}
+
+/* ---------- 7. An adjustment removes a jump the weather didn't cause ---------- */
+
+function adjustmentFigure(root) {
+  const figure = root.querySelector('#fig-adjustment');
   const FIRST = 1950;
   const LAST = 2020;
   const PER_DECADE = 0.2;
-  const moveYear = figure.querySelector('#move-year');
-  const moveJump = figure.querySelector('#move-jump');
-  const correct = figure.querySelector('#move-correct');
-  const correctedKey = part('corrected-key');
-  const station = createChart(part('plot-station'), { label: '', shape: STACKED });
-  const gap = createChart(part('plot-difference'), { label: '', shape: STACKED });
-  // Axes wide enough for the largest jump either way, so the lines move and the axes don't.
-  const largest = Number(moveJump.max);
-  const still = movedStation(FIRST, LAST, PER_DECADE, FIRST, 0);
-  const [lowest, highest] = extent([still.station]);
-  let on = false;
+  const MOVED = 1982;
+  const JUMP = -0.8;
+  const index = MOVED - FIRST;
 
-  const draw = (theme) => {
-    const year = Number(moveYear.value);
-    const jump = Number(moveJump.value);
-    figure.querySelector('#move-year-value').textContent = year;
-    figure.querySelector('#move-jump-value').textContent = signed(jump, 1);
-    correct.setAttribute('aria-pressed', String(on));
-    correctedKey.hidden = !on;
-
-    const { years, neighbours, station: reported } = movedStation(FIRST, LAST, PER_DECADE, year, jump);
-    const index = year - FIRST;
+  // The same station moved the same year, with its readings jumping one way or the other.
+  const moved = (jump) => {
+    const { years, neighbours, station: reported } = movedStation(FIRST, LAST, PER_DECADE, MOVED, jump);
     const measured = jumpAt(difference(reported, neighbours), index);
-    const corrected = removeJump(reported, index, measured);
-    const shared = {
+    return { years, neighbours, reported, measured, corrected: removeJump(reported, index, measured) };
+  };
+  const down = moved(JUMP);
+  const up = moved(-JUMP);
+  const { years, neighbours } = down;
+  const zero = years.map(() => 0);
+  const slope = (values) => plain(linearTrend(years, values).perDecade, 2);
+  // One axis for the readings and for the differences, so that taking the neighbours away is seen to happen.
+  const axis = (lists) => extent(lists).map((value, i) => value + (i ? 0.2 : -0.2));
+  const range = axis([neighbours, down.reported, difference(down.reported, neighbours)]);
+  const otherRange = axis([neighbours, up.reported, up.corrected]);
+
+  const { steps } = chartFigure(figure, null, (theme) => {
+    const reportedKey = { name: 'As reported', color: theme.series.raw };
+    const correctedKey = { name: 'Corrected', color: theme.series.adjusted };
+    const neighboursKey = { name: 'Neighbours', color: theme.secondary, style: 'thin' };
+    const model = ({ station, others, ghost, corrected, marker, label, axisRange = range }) => {
+      const layers = [{ id: 'neighbours', color: theme.secondary, kind: 'annual', values: others, thin: true }];
+      const rows = [];
+      if (ghost) {
+        layers.push({ id: 'reported', color: theme.series.raw, kind: 'annual', values: ghost, thin: true });
+        rows.push({ ...reportedKey, values: ghost });
+      }
+      const key = corrected ? correctedKey : reportedKey;
+      layers.push({ id: 'station', color: key.color, kind: 'annual', values: station });
+      rows.unshift({ ...key, values: station });
+      rows.push({ ...neighboursKey, values: others });
+      return {
+        xs: years,
+        labels: years.map(String),
+        domain: [FIRST, LAST],
+        range: axisRange,
+        label,
+        layers,
+        rows,
+        events: marker ? [{ at: MOVED - 0.5, label: `Moved in ${MOVED}` }] : [],
+        keys: [...(ghost || !corrected ? [reportedKey] : []), ...(corrected ? [correctedKey] : []), neighboursKey],
+      };
+    };
+    const minus = (values) => difference(values, neighbours);
+    return {
+      models: [
+        model({
+          station: down.reported, others: neighbours,
+          label: 'Line chart of an invented station beside the average of its neighbours. The station runs above them in the early years.',
+        }),
+        model({
+          station: minus(down.reported), others: zero, marker: true,
+          label: 'The station minus its neighbours: a nearly flat line with a step down in 1982.',
+        }),
+        model({
+          station: minus(down.corrected), others: zero, ghost: minus(down.reported), corrected: true, marker: true,
+          label: 'The same line after the years before 1982 are shifted down to meet the later ones. It is flat.',
+        }),
+        model({
+          station: down.corrected, others: neighbours, ghost: down.reported, corrected: true, marker: true,
+          label: 'The corrected station beside its neighbours. The two now run together.',
+        }),
+        model({
+          station: up.corrected, others: neighbours, ghost: up.reported, corrected: true, marker: true, axisRange: otherRange,
+          label: 'A station whose readings jumped up instead. As reported it starts below its neighbours; corrected, it runs with them.',
+        }),
+      ],
+      how: ['cut', 'tween', 'tween', 'tween', 'fade'],
+      values: {
+        reported: slope(down.reported),
+        neighbours: slope(neighbours),
+        step: plain(Math.abs(down.measured), 2),
+        moved: String(MOVED),
+        corrected: slope(down.corrected),
+        'up-reported': slope(up.reported),
+        'up-corrected': slope(up.corrected),
+      },
+    };
+  });
+  return steps.redraw;
+}
+
+/* ---------- All the corrections, added up ---------- */
+
+function resultFigure(root, source) {
+  const figure = root.querySelector('#fig-result');
+  const stage = figure.querySelector('.stage');
+  const message = figure.querySelector('.plot-message');
+  const legend = figure.querySelector('.legend');
+  const caption = figure.querySelector('[data-role="result"]');
+  const mount = element('div', { className: 'plot' });
+  stage.append(mount);
+  const chart = createChart(mount, { label: '', shape: SHAPE });
+
+  return () => {
+    const theme = readTheme();
+    const data = source.data();
+    for (const node of [stage, legend, caption]) node.hidden = !data;
+    message.hidden = Boolean(data);
+    if (!data) {
+      message.textContent = source.failed() ? 'The temperature data didn’t load. Reload the page to try again.' : 'Loading temperature data…';
+      return;
+    }
+    const first = data.first_year;
+    const last = data.last_complete_year;
+    const years = yearsFrom(first, last);
+    const lines = [
+      { id: 'adjusted', name: 'Adjusted readings', color: theme.series.adjusted },
+      { id: 'raw', name: 'Raw readings', color: theme.series.raw },
+    ].map((line) => ({ ...line, values: globalYearly(data, line.id, BASELINE) }));
+    chart.update({
+      label: `Line chart of global temperature from ${first} to ${last}, from raw readings and from adjusted readings. The two lines run close together.`,
       xs: years,
       labels: years.map(String),
-      domain: [FIRST, LAST],
-      events: [{ at: year - 0.5, label: 'Station moves' }],
-    };
-    const lines = (asReported, asCorrected, others = []) => {
-      const list = [{ id: 'raw', name: 'As reported', color: theme.series.raw, kind: 'annual', values: asReported }];
-      if (on) list.unshift({ id: 'adjusted', name: 'After correction', color: theme.series.adjusted, kind: 'annual', values: asCorrected });
-      return { layers: [...others, ...list], rows: [...list].reverse().concat(others) };
-    };
-    station.update({
-      ...shared,
-      ...lines(reported, corrected, [{ id: 'neighbours', name: 'Neighbours', color: theme.secondary, kind: 'annual', values: neighbours, thin: true }]),
-      label: 'Line chart of the station’s yearly anomalies beside the average of its neighbours, as reported and after correction.',
-      range: [lowest - largest, highest + largest],
+      domain: [first, last],
+      layers: lines.map((line) => ({ id: line.id, color: line.color, kind: 'annual', values: line.values })),
+      rows: [...lines].reverse(),
     }, theme);
-    gap.update({
-      ...shared,
-      ...lines(difference(reported, neighbours), difference(corrected, neighbours)),
-      label: 'Line chart of the station minus the average of its neighbours, as reported and after correction.',
-      range: [-largest - 0.4, largest + 0.4],
-    }, theme);
+    showKeys(legend, [...lines].reverse());
 
-    const perDecade = (values) => signed(linearTrend(years, values).perDecade);
-    showStats(stats, [
-      { label: 'Neighbours', value: perDecade(neighbours), color: theme.secondary },
-      { label: 'Station as reported', value: perDecade(reported), color: theme.series.raw },
-      { label: 'Station after correction', value: on ? perDecade(corrected) : EN_DASH, color: theme.series.adjusted },
-    ]);
-
-    if (jump === 0) {
-      result.textContent = on
-        ? `With no jump the step measures ${signed(measured)}, which is only the weather. The correction changes next to nothing.`
-        : 'With no jump, the station and its neighbours tell the same story and the lower chart stays flat.';
-    } else if (on) {
-      result.textContent = `The step in the lower chart measures ${signed(measured)}. Shifting every reading before ${year} by that much `
-        + `brings the station into line with its neighbours, and the lower chart is flat again. `
-        + `The station now warms ${perDecade(corrected)} a decade against their ${perDecade(neighbours)}.`;
-    } else {
-      result.textContent = `The move leaves a step of about ${signed(measured, 1)} in the lower chart, where the shared weather cancels out. `
-        + `As reported, the station ${jump < 0 ? 'shows less warming than' : 'shows more warming than'} its neighbours. Press “Correct the jump” to take the step out.`;
-    }
+    // The same measure, and the same verdict, as the tiles the data tab opens on.
+    const [adjusted, raw] = lines.map((line) => riseAlong(linearTrend(years, line.values)));
+    const gap = adjusted - raw;
+    const size = formatNumber(Math.abs(gap), 2);
+    let verdict;
+    if (Number(size) === 0) verdict = 'The adjustments make no difference to the warming.';
+    else if (gap > 0) verdict = `The adjustments add ${size}${DEGREES} to the warming.`;
+    else verdict = `Here the adjustments take ${size}${DEGREES} off the warming.`;
+    caption.textContent = `Real data: the whole globe, land and ocean. Along the straight line since ${first} the raw readings warm `
+      + `${plain(raw, 2)} and the adjusted readings ${plain(adjusted, 2)}. ${verdict} This is the chart the data tab opens on.`;
   };
-
-  for (const control of [moveYear, moveJump]) control.addEventListener('input', () => draw(readTheme()));
-  correct.addEventListener('click', () => {
-    on = !on;
-    draw(readTheme());
-  });
-  return draw;
 }
 
 /**
- * Build every example inside `root`. `source` hands over the site's data once
+ * Build every figure inside `root`. `source` hands over the site's data once
  * it has loaded: { data(), failed() }. Call render() again when the data
  * arrives or the theme changes.
  */
 export function createExplainer(root, source) {
-  const examples = [
-    anomalyExample(root),
-    sampleExample(root),
-    stationsExample(root),
-    baselineExample(root, source),
-    boxesExample(root),
-    areaExample(root),
-    trendExample(root, source),
-    adjustmentExample(root),
+  const figures = [
+    anomalyFigure(root),
+    sampleFigure(root),
+    stationsFigure(root),
+    boxesFigure(root),
+    areaPicture(root),
+    baselineFigure(root, source),
+    trendFigure(root, source),
+    adjustmentFigure(root),
+    resultFigure(root, source),
   ];
   const render = () => {
-    const theme = readTheme();
-    for (const draw of examples) draw(theme);
+    for (const draw of figures) draw();
   };
   render();
   return { render };

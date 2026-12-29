@@ -119,6 +119,25 @@ test('stations in hot squares give the wrong temperature but nearly the right ch
   assert.equal(regionEstimates(region, []).reading, null);
 });
 
+test('the lesson quotes the right numbers for its eight stations', () => {
+  const region = knownRegion();
+  const all = region.squares.map((_, index) => index);
+  const hottestFirst = [...all].sort((a, b) => region.squares[b].usual - region.squares[a].usual);
+  const hot = regionEstimates(region, hottestFirst.slice(0, 8));
+  const cold = regionEstimates(region, hottestFirst.slice(-8));
+  assert.equal(hot.reading.toFixed(1), '23.3');
+  assert.equal(hot.anomaly.toFixed(2), '0.85');
+  assert.equal(cold.reading.toFixed(1), '8.1');
+  assert.equal(cold.anomaly.toFixed(2), '1.17');
+
+  // "No more than about 0.2 °C": the worst eight stations a reader can pick, either way.
+  const byChange = [...all].sort((a, b) => region.squares[b].anomaly - region.squares[a].anomaly);
+  const highest = regionEstimates(region, byChange.slice(0, 8)).anomaly - 1;
+  const lowest = regionEstimates(region, byChange.slice(-8)).anomaly - 1;
+  assert.ok(highest > 0.15 && highest < 0.22, `highest ${highest}`);
+  assert.ok(lowest < -0.15 && lowest > -0.22, `lowest ${lowest}`);
+});
+
 test('losing a station moves the average of the readings but not of the anomalies', () => {
   const years = Array.from({ length: 71 }, (_, i) => 1950 + i);
   const records = yearlyRecords(1950, 2020, 0.2);
@@ -137,6 +156,13 @@ test('losing a station moves the average of the readings but not of the anomalie
 });
 
 test('a crowded box counts once', () => {
+  // The lesson's own boxes: one station each, then eleven more in the first.
+  const changes = [2, 1, 0.6, 0.4];
+  const filled = (stations) => boxAverages(changes.map((change, i) => ({ change, stations: stations[i] })));
+  close(filled([1, 1, 1, 1]).everyStation, 1);
+  assert.equal(filled([12, 1, 1, 1]).everyStation.toFixed(2), '1.73');
+  close(filled([12, 1, 1, 1]).everyBox, 1);
+
   const boxes = [{ change: 2, stations: 12 }, { change: 1, stations: 3 }, { change: 0.6, stations: 1 }, { change: 0.4, stations: 1 }];
   close(boxAverages(boxes).everyStation, 28 / 17);
   close(boxAverages(boxes).everyBox, 1);
