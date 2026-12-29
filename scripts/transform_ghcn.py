@@ -1,7 +1,8 @@
-"""Build the simpleTemp series from one GHCN-Monthly release.
+"""Build the land series from the GHCN-Monthly release.
 
-Run once on the unadjusted file (QCU) for the raw series and once on the
-adjusted file (QCF), with nothing else changed between the two runs.
+Run on the unadjusted file (QCU) and on the adjusted file (QCF), after the two
+have been cut to the station-months they share, with nothing else changed
+between the two runs.
 """
 
 import datetime
@@ -10,19 +11,29 @@ import os
 import numpy as np
 import pandas as pd
 
-from scripts.ghcn_grid import (grid_release, land_area_weights, read_release, release_folder,
+from scripts.ghcn_grid import (grid_release, land_area_weights, match_releases, read_release, release_folder,
                                station_anomalies)
 from scripts.periods import FIRST_YEAR, latest_finished_month, month_index
 from scripts.regions import (REGIONS, RegionalSeries, annual_grid, contiguous_us_stations, coverage_fraction,
                              coverage_uncertainty, newest_reported_month, region_parts, regional_mean,
                              stations_reporting)
 
+# What the site calls each of NOAA's two files.
+FILES = {'raw': 'qcu', 'adjusted': 'qcf'}
 
-def transform_ghcn_data(kind):
+
+def read_matched_releases():
+    """NOAA's unadjusted and adjusted files as {'raw': ..., 'adjusted': ...}, cut to the station-months both have."""
+    unadjusted, adjusted = match_releases(read_release('qcu'), read_release('qcf'))
+    return {'raw': unadjusted, 'adjusted': adjusted}
+
+
+def transform_ghcn_data(kind, release):
+    """kind is 'raw' or 'adjusted'; release is that half of read_matched_releases()."""
     today = datetime.date.today()
     # The four steps of the method, in order. replicate.py at the top of the
     # repository runs the same four for the global series and nothing else.
-    release = read_release(kind)                            # 1. read the stations
+    #                                                         1. read the stations (read_matched_releases)
     anomalies = station_anomalies(release)                  # 2. turn readings into anomalies
     grid = grid_release(release, anomalies, today.year)     # 3. average stations into grid boxes
     weights = land_area_weights()                           # 4. average the boxes (regional_mean, below)
@@ -40,7 +51,7 @@ def transform_ghcn_data(kind):
 
     result = RegionalSeries(
         kind=kind,
-        version=os.path.basename(release_folder(kind)),
+        version=os.path.basename(release_folder(FILES[kind])),
         last_month=last_month,
         weights=weights,
         annual_grid=annual_grid(grid.anomalies),
@@ -49,6 +60,8 @@ def transform_ghcn_data(kind):
             'stations_in_file': grid.n_stations_total,
             'stations_used': grid.n_stations,
             'values_failing_qc': release.flagged,
+            'values_used': int(np.isfinite(release.values).sum()),
+            'values_unmatched': release.unmatched,
         },
     )
     for region in REGIONS:
@@ -66,10 +79,10 @@ def transform_ghcn_data(kind):
         'month': np.arange(n_months) % 12 + 1,
         **{region.id: np.round(result.monthly[region.id][:n_months], 4) for region in REGIONS},
     })
-    frame.to_csv(os.path.join('data', 'clean', f'ghcn_{kind}_monthly_clean.csv'), index=False)
+    frame.to_csv(os.path.join('data', 'clean', f'ghcn_{FILES[kind]}_monthly_clean.csv'), index=False)
     return result
 
 
 if __name__ == '__main__':
-    for release_kind in ('qcu', 'qcf'):
-        transform_ghcn_data(release_kind)
+    for series_kind, matched in read_matched_releases().items():
+        transform_ghcn_data(series_kind, matched)

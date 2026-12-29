@@ -1,19 +1,22 @@
-"""Read the two sea surface temperature sources.
+"""Read the sea surface temperature sources.
 
-The raw readings come from ICOADS, NOAA's archive of ship and buoy reports.
-NOAA publishes it as the plain monthly average of the readings that fell in
-each 2x2 degree box of ocean, with no adjustments.
+Two routes lead to an unadjusted ocean record, and the site uses both.
 
-There are no fixed stations at sea: ships move. So each 2-degree box stands in
-for a station. read_icoads gives every box an id, a position and a row of
-twelve monthly values per year, which is exactly what ghcn_grid.read_release
-gives for a weather station. From there the land code runs unchanged:
-station_anomalies compares each box with itself, and grid_release averages the
-boxes into the same 5x5 degree grid.
+The Met Office's HadSST4 is published on the 5x5 degree grid twice: with its
+bias adjustments (for the change from buckets to engine intakes to buoys) and
+without them. The two files come from the same reports through the same
+quality control and gridding, so they differ by the adjustments alone. They
+are the pair the site's unadjusted and adjusted ocean lines are made from, and
+they join at the last step, the averaging of the boxes.
 
-The adjusted record is the Met Office's HadSST4. It is published already as
-differences from the 1961-1990 average on that same 5x5 degree grid, so it
-joins at the last step, the averaging of the boxes.
+ICOADS is NOAA's archive of ship and buoy reports, which NOAA also publishes
+as the plain monthly average of the reports in each 2x2 degree box. The site
+builds its own unadjusted record from those: there are no fixed stations at
+sea, so each 2-degree box stands in for a station. read_icoads gives every box
+an id, a position and a row of twelve monthly values per year, which is what
+ghcn_grid.read_release gives for a weather station. From there the land code
+runs unchanged. That reconstruction is shown beside the Met Office's
+unadjusted grid as an independent check on it.
 """
 
 import os
@@ -30,6 +33,8 @@ RAW_DIR = os.path.join('data', 'raw')
 ALL_INSTRUMENTS_PATH = os.path.join(RAW_DIR, 'icoads_enh.nc')
 SHIPS_ONLY_PATH = os.path.join(RAW_DIR, 'icoads_std.nc')
 HADSST_PATH = os.path.join(RAW_DIR, 'hadsst_adjusted.nc')
+HADSST_UNADJUSTED_PATH = os.path.join(RAW_DIR, 'hadsst_unadjusted.nc')
+HADSST_COUNTS_PATH = os.path.join(RAW_DIR, 'hadsst_observations.nc')
 HADSST_VERSION_PATH = os.path.join(RAW_DIR, 'hadsst_version.txt')
 
 
@@ -101,20 +106,48 @@ def read_icoads(last_year):
     )
 
 
-def read_hadsst(last_year):
-    """The Met Office's adjusted anomalies per 5-degree box, as months x boxes from January of FIRST_YEAR."""
+def _read_5_degree_grid(path, variable, last_year):
+    """One of the Met Office's 5-degree files as months x boxes from January of FIRST_YEAR."""
     n_months = (last_year - FIRST_YEAR + 1) * 12
-    anomalies = np.full((n_months, N_CELLS), np.nan)
-    with netCDF4.Dataset(HADSST_PATH) as file:
+    values = np.full((n_months, N_CELLS), np.nan)
+    with netCDF4.Dataset(path) as file:
         lat, lon = _positions(file, 'latitude', 'longitude')
         month = _months_since_first_year(file['time'])
         wanted = (month >= 0) & (month < n_months)
         steps = np.flatnonzero(wanted)
         if steps.size == 0:
-            raise ValueError(f'{HADSST_PATH}: no months from {FIRST_YEAR} onwards')
-        block = np.ma.filled(file['tos'][steps[0]:steps[-1] + 1].astype(float), np.nan)
-        anomalies[month[steps][:, None], cell_index(lat, lon)[None, :]] = block.reshape(len(steps), -1)
-    return anomalies
+            raise ValueError(f'{path}: no months from {FIRST_YEAR} onwards')
+        block = np.ma.filled(file[variable][steps[0]:steps[-1] + 1].astype(float), np.nan)
+        values[month[steps][:, None], cell_index(lat, lon)[None, :]] = block.reshape(len(steps), -1)
+    return values
+
+
+def read_hadsst(last_year, kind='adjusted'):
+    """The Met Office's anomalies per 5-degree box, as months x boxes from January of FIRST_YEAR.
+
+    kind is 'adjusted' (the ensemble median of the bias-adjusted record) or
+    'unadjusted' (the same gridded reports before the bias adjustments).
+    """
+    path = {'adjusted': HADSST_PATH, 'unadjusted': HADSST_UNADJUSTED_PATH}[kind]
+    return _read_5_degree_grid(path, 'tos', last_year)
+
+
+def read_hadsst_pair(last_year):
+    """(unadjusted, adjusted) on the boxes and months that both files have.
+
+    The adjusted file is empty in a few box-months where the unadjusted one
+    has a value. Those are left out of both, so that the pair differs by the
+    adjustments and not by coverage.
+    """
+    unadjusted = read_hadsst(last_year, 'unadjusted')
+    adjusted = read_hadsst(last_year, 'adjusted')
+    shared = np.isfinite(unadjusted) & np.isfinite(adjusted)
+    return np.where(shared, unadjusted, np.nan), np.where(shared, adjusted, np.nan)
+
+
+def read_hadsst_counts(last_year):
+    """Number of observations behind each box and month of HadSST4, as months x boxes (0 where none)."""
+    return np.nan_to_num(_read_5_degree_grid(HADSST_COUNTS_PATH, 'numobs', last_year))
 
 
 def hadsst_version():

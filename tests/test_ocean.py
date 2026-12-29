@@ -13,15 +13,50 @@ import numpy as np
 from scripts import ocean_grid
 from scripts.ghcn_grid import (GRID_SIZE, N_CELLS, cell_centres, cell_index, grid_release, land_area_weights,
                                station_anomalies)
-from scripts.ocean_grid import ocean_area_weights, read_hadsst, read_icoads
+from scripts.ocean_grid import ocean_area_weights, read_hadsst, read_hadsst_counts, read_hadsst_pair, read_icoads
 from scripts.periods import FIRST_YEAR
-from scripts.regions import OCEAN_REGIONS, Region, region_parts, regional_mean
+from scripts.regions import OCEAN_REGIONS, Region, observations_per_year, region_parts, regional_mean
 
 LAST_YEAR = 2000
 N_MONTHS = (LAST_YEAR - FIRST_YEAR + 1) * 12
 # A corner of the real 2-degree grid, north to south and counted east from Greenwich as in the ICOADS files.
 BOX_LAT = np.array([13.0, 11.0, -29.0])
 BOX_LON = np.array([201.0, 207.0, 357.0])
+
+
+PATHS = {
+    'ALL_INSTRUMENTS_PATH': 'enh.nc', 'SHIPS_ONLY_PATH': 'std.nc', 'HADSST_PATH': 'hadsst.nc',
+    'HADSST_UNADJUSTED_PATH': 'hadsst_unadjusted.nc', 'HADSST_COUNTS_PATH': 'hadsst_observations.nc',
+}
+HAD_LAT = np.arange(87.5, -90, -5.0)        # north to south, to show the order does not matter
+HAD_LON = np.arange(-177.5, 180, 5.0)
+TASMAN = (-42.5, 147.5)
+ICELAND = (62.5, -17.5)
+
+
+def write_met_office(path, variable, cells):
+    """A small file laid out like the Met Office's 5-degree ones.
+
+    cells is {(month of 1900 counted from 0, (lat, lon)): value}. December
+    1899 is written too, full of nines, and has to be skipped by the reader.
+    """
+    with netCDF4.Dataset(path, 'w') as file:
+        file.createDimension('time', None)
+        file.createDimension('latitude', len(HAD_LAT))
+        file.createDimension('longitude', len(HAD_LON))
+        time = file.createVariable('time', 'f8', ('time',))
+        time.units = 'days since 1850-01-01T00:00:00Z'
+        file.createVariable('latitude', 'f8', ('latitude',))[:] = HAD_LAT
+        file.createVariable('longitude', 'f8', ('longitude',))[:] = HAD_LON
+        field = file.createVariable(variable, 'f8', ('time', 'latitude', 'longitude'), fill_value=-1e30)
+        # Mid-month, as in the real file.
+        time[:] = [(np.datetime64(day) - np.datetime64('1850-01-01')) / np.timedelta64(1, 'D')
+                   for day in ('1899-12-16', '1900-01-16', '1900-02-15')]
+        values = np.ma.masked_all((3, len(HAD_LAT), len(HAD_LON)))
+        values[0, :, :] = 9.0
+        for (month, (lat, lon)), value in cells.items():
+            values[month + 1, list(HAD_LAT).index(lat), list(HAD_LON).index(lon)] = value
+        field[:] = values
 
 
 def write_icoads(path, values):
@@ -61,14 +96,14 @@ class InFolder(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
-        self.saved = (ocean_grid.ALL_INSTRUMENTS_PATH, ocean_grid.SHIPS_ONLY_PATH, ocean_grid.HADSST_PATH)
-        ocean_grid.ALL_INSTRUMENTS_PATH = os.path.join(self.folder.name, 'enh.nc')
-        ocean_grid.SHIPS_ONLY_PATH = os.path.join(self.folder.name, 'std.nc')
-        ocean_grid.HADSST_PATH = os.path.join(self.folder.name, 'hadsst.nc')
+        self.saved = {name: getattr(ocean_grid, name) for name in PATHS}
+        for name, file_name in PATHS.items():
+            setattr(ocean_grid, name, os.path.join(self.folder.name, file_name))
         self.addCleanup(self.restore)
 
     def restore(self):
-        ocean_grid.ALL_INSTRUMENTS_PATH, ocean_grid.SHIPS_ONLY_PATH, ocean_grid.HADSST_PATH = self.saved
+        for name, path in self.saved.items():
+            setattr(ocean_grid, name, path)
 
 
 class ReadingTheBoxAverages(InFolder):
@@ -165,34 +200,39 @@ class OceanWeights(unittest.TestCase):
         self.assertAlmostEqual(mean[0], (3 * 2 - 2) / 4)
 
 
-class ReadingTheAdjustedGrid(InFolder):
+class ReadingTheMetOfficeGrids(InFolder):
     def test_values_land_in_the_right_box_and_month(self):
-        lat = np.arange(87.5, -90, -5.0)        # north to south, to show the order does not matter
-        lon = np.arange(-177.5, 180, 5.0)
-        with netCDF4.Dataset(ocean_grid.HADSST_PATH, 'w') as file:
-            file.createDimension('time', None)
-            file.createDimension('latitude', len(lat))
-            file.createDimension('longitude', len(lon))
-            time = file.createVariable('time', 'f8', ('time',))
-            time.units = 'days since 1850-01-01T00:00:00Z'
-            file.createVariable('latitude', 'f8', ('latitude',))[:] = lat
-            file.createVariable('longitude', 'f8', ('longitude',))[:] = lon
-            tos = file.createVariable('tos', 'f8', ('time', 'latitude', 'longitude'), fill_value=-1e30)
-            # December 1899 (skipped), then January and February 1900, mid-month as in the real file.
-            time[:] = [(np.datetime64(day) - np.datetime64('1850-01-01')) / np.timedelta64(1, 'D')
-                       for day in ('1899-12-16', '1900-01-16', '1900-02-15')]
-            values = np.ma.masked_all((3, len(lat), len(lon)))
-            values[0, :, :] = 9.0
-            values[1, list(lat).index(-42.5), list(lon).index(147.5)] = 0.25
-            values[2, list(lat).index(62.5), list(lon).index(-17.5)] = -0.5
-            tos[:] = values
+        write_met_office(ocean_grid.HADSST_PATH, 'tos', {(0, TASMAN): 0.25, (1, ICELAND): -0.5})
         anomalies = read_hadsst(1900)
 
         self.assertEqual(anomalies.shape, (12, N_CELLS))
-        tasman, iceland = cell_index(np.array([-42.5, 62.5]), np.array([147.5, -17.5]))
+        tasman, iceland = cell_index(np.array([TASMAN[0], ICELAND[0]]), np.array([TASMAN[1], ICELAND[1]]))
         self.assertAlmostEqual(anomalies[0, tasman], 0.25)
         self.assertAlmostEqual(anomalies[1, iceland], -0.5)
         self.assertEqual(int(np.isfinite(anomalies).sum()), 2)
+
+    def test_the_pair_keeps_only_the_boxes_and_months_both_files_have(self):
+        write_met_office(ocean_grid.HADSST_UNADJUSTED_PATH, 'tos',
+                         {(0, TASMAN): 0.1, (1, TASMAN): 0.2, (1, ICELAND): -0.5})
+        write_met_office(ocean_grid.HADSST_PATH, 'tos', {(0, TASMAN): 0.4, (1, ICELAND): -0.3})
+        unadjusted, adjusted = read_hadsst_pair(1900)
+
+        tasman, iceland = cell_index(np.array([TASMAN[0], ICELAND[0]]), np.array([TASMAN[1], ICELAND[1]]))
+        self.assertTrue(np.array_equal(np.isfinite(unadjusted), np.isfinite(adjusted)), 'the two cover the same boxes')
+        self.assertTrue(np.isnan(unadjusted[1, tasman]), 'a value with no adjusted counterpart is left out')
+        self.assertAlmostEqual(adjusted[0, tasman] - unadjusted[0, tasman], 0.3)
+        self.assertAlmostEqual(adjusted[1, iceland] - unadjusted[1, iceland], 0.2)
+        self.assertAlmostEqual(read_hadsst(1900, 'unadjusted')[1, tasman], 0.2, msg='read alone, the file is whole')
+
+    def test_observations_are_counted_by_region_and_year(self):
+        write_met_office(ocean_grid.HADSST_COUNTS_PATH, 'numobs', {(0, TASMAN): 40, (1, TASMAN): 2, (1, ICELAND): 7})
+        counts = read_hadsst_counts(1900)
+
+        weights = ocean_area_weights()
+        south = Region('south', 'South', north=0)
+        self.assertEqual(float(counts.sum()), 49, 'a box with no observations counts as none')
+        self.assertEqual(list(observations_per_year(counts, region_parts(OCEAN_REGIONS[0], weights))), [49])
+        self.assertEqual(list(observations_per_year(counts, region_parts(south, weights))), [42])
 
 
 if __name__ == '__main__':

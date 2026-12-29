@@ -1,12 +1,13 @@
 """Read a GHCN-Monthly v4 release and average its stations into 5x5 degree boxes.
 
-The same code grids the unadjusted (QCU) and the adjusted (QCF) file, so any
-difference between the two results comes from NOAA's adjustments alone.
+The same code grids the unadjusted (QCU) and the adjusted (QCF) file. Before
+that, match_releases keeps only the station-months the two files share, so the
+two results differ by NOAA's adjustments and by nothing else.
 """
 
 import glob
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -50,6 +51,7 @@ class Release:
     values: np.ndarray        # per row x 12, deg C, NaN where missing or rejected
     flagged: int              # values dropped because they failed quality control
     filled: int = 0           # sea only: values taken from NOAA's ships-only file (see ocean_grid)
+    unmatched: int = 0        # values set aside by match_releases: the other file has no value there
 
 
 @dataclass
@@ -155,9 +157,42 @@ def land_area_weights():
     return area * land
 
 
-def station_anomalies(release):
-    """Each value minus its station's own baseline average for that calendar month."""
-    in_baseline = (release.year >= BASELINE[0]) & (release.year <= BASELINE[1])
+def match_releases(unadjusted, adjusted):
+    """Keep only the station-months that have a value in both files.
+
+    NOAA's adjusted file leaves out some of what the unadjusted file holds:
+    stretches of a station's record that its homogenization could not adjust.
+    Averaged as they stand, the two files would then differ in coverage as well
+    as in the adjustments. Returns copies of both in which a value is kept only
+    where the other file has one for the same station, year and month, so that
+    every later step sees the same stations in the same months.
+    """
+    def keys(release):
+        return np.char.add(release.station_ids[release.station], np.char.mod('%04d', release.year))
+
+    def positions(of, within):
+        """For each row of `of`, the row of `within` with the same station and year, or -1."""
+        order = np.argsort(within)
+        found = np.clip(np.searchsorted(within[order], of), 0, len(within) - 1)
+        return np.where(within[order][found] == of, order[found], -1)
+
+    unadjusted_keys, adjusted_keys = keys(unadjusted), keys(adjusted)
+    matched = []
+    for release, other, row in ((unadjusted, adjusted, positions(unadjusted_keys, adjusted_keys)),
+                                (adjusted, unadjusted, positions(adjusted_keys, unadjusted_keys))):
+        shared = np.isfinite(release.values) & (row >= 0)[:, None] & np.isfinite(other.values[np.clip(row, 0, None)])
+        matched.append(replace(release, values=np.where(shared, release.values, np.nan),
+                               unmatched=int(np.isfinite(release.values).sum() - shared.sum())))
+    return tuple(matched)
+
+
+def station_anomalies(release, baseline=BASELINE):
+    """Each value minus its station's own average for that calendar month over the baseline years.
+
+    The site's series all use BASELINE. Another period can be passed to see
+    what the choice changes: a different period lets different stations in.
+    """
+    in_baseline = (release.year >= baseline[0]) & (release.year <= baseline[1])
     n_stations = len(release.station_ids)
     totals = np.zeros((n_stations, 12))
     counts = np.zeros((n_stations, 12))
