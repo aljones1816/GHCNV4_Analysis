@@ -74,7 +74,8 @@ def ocean_boxes(last_year):
 
     # The site's own unadjusted record, as a check on the Met Office's:
     # 1. Read NOAA's monthly average of the ship and buoy reports in each 2x2
-    #    degree box of ocean. Ships move, so each box stands in for a station.
+    #    degree box of ocean. Most reports came from ships under way, so each
+    #    box stands in for a station.
     #                                                        scripts/ocean_grid.py
     release = read_icoads(last_year)
 
@@ -147,12 +148,17 @@ def main():
     print(f'{TITLES[surface]} along the fitted trend, {years[0]}-{years[-1]}')
     print(f"  Unadjusted:                 {change['unadjusted']:+.2f} C")
     print(f"  Adjusted:                   {change['adjusted']:+.2f} C")
-    print(f"  Adjusted minus unadjusted:  {change['adjusted'] - change['unadjusted']:+.2f} C")
+    gap = change['adjusted'] - change['unadjusted']
+    print(f"  Adjusted minus unadjusted:  {gap:+.2f} C")
+    # The difference is taken before rounding. When the two rounded figures
+    # above do not subtract to it, show the subtraction with one more digit.
+    if round(round(change['adjusted'], 2) - round(change['unadjusted'], 2), 2) != round(gap, 2):
+        print(f"    (before rounding: {change['adjusted']:.3f} - {change['unadjusted']:.3f} = {gap:+.3f})")
     if 'reconstruction' in change:
-        gap = series['reconstruction'] - series['unadjusted']
+        yearly_gap = series['reconstruction'] - series['unadjusted']
         print('Independent check on the unadjusted line, from NOAA\'s ICOADS box averages at sea')
         print(f"  Unadjusted, ICOADS at sea:  {change['reconstruction']:+.2f} C")
-        print(f'  Typical gap between the two unadjusted lines in a year: {np.sqrt(np.mean((gap - gap.mean()) ** 2)):.2f} C')
+        print(f'  Typical gap between the two unadjusted lines in a year: {np.sqrt(np.mean((yearly_gap - yearly_gap.mean()) ** 2)):.2f} C')
     print(f'Yearly values are in {output_path}')
 
 

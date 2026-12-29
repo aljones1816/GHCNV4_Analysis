@@ -6,7 +6,10 @@ import {
   BASELINE, anomaliesFrom, averageAcross, boxAverages, boxShape, jumpAt, knownRegion, monthlyReadings, movedStation,
   regionEstimates, removeJump, STATIONS, yearlyRecords,
 } from '../public/explain-data.js';
-import { difference, linearTrend, movingAverage, periodMeans, rebaselineMonthly, yearToDate } from '../public/stats.js';
+import { beforeRounding } from '../public/chart.js';
+import {
+  difference, digitsThatAgree, linearTrend, movingAverage, periodMeans, rebaselineMonthly, roundsApart, yearToDate,
+} from '../public/stats.js';
 
 const close = (actual, expected, tolerance = 1e-9) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} is not ${expected}`);
 
@@ -194,4 +197,35 @@ test('a jump is measured against the neighbours and taken out', () => {
   const trend = (values) => linearTrend(years, values).perDecade;
   assert.ok(trend(neighbours) - trend(station) > 0.1);
   close(trend(removeJump(station, index, measured)), trend(neighbours), 0.03);
+});
+
+/* ---------- Rounded figures and the difference quoted beside them ---------- */
+
+test('rounded figures that do not subtract to the rounded difference are noticed', () => {
+  // 1.455 and 1.292 show as 1.46 and 1.29, which are 0.17 apart; the difference itself shows as 0.16.
+  assert.equal(roundsApart(1.4553, 1.2921), true);
+  // 1.54 and 1.78 are 0.24 apart before and after rounding.
+  assert.equal(roundsApart(1.5401, 1.7799), false);
+  // Figures that are missing cannot disagree.
+  assert.equal(roundsApart(null, 1.2), false);
+  assert.equal(roundsApart(1.2, undefined), false);
+});
+
+test('the note uses the fewest extra digits at which the subtraction holds', () => {
+  assert.equal(digitsThatAgree(1.4553, 1.2921), 3);
+  // At three places 0.1235 - 0.1005 would read 0.124 - 0.101 = 0.023, which still does not subtract; four places do.
+  assert.equal(roundsApart(0.10049, 0.12351, 3), true);
+  assert.equal(digitsThatAgree(0.10049, 0.12351, 2) >= 3, true);
+  for (const [from, to] of [[1.4553, 1.2921], [1.3849, 1.1062], [0.3349, 0.6651], [-0.2049, 0.1049]]) {
+    const digits = digitsThatAgree(from, to);
+    assert.equal(roundsApart(from, to, digits), false);
+  }
+});
+
+test('the subtraction is written out only when the rounded figures disagree', () => {
+  assert.equal(beforeRounding(1.5401, 1.7799), '');
+  // The difference is always the second figure minus the first, as everywhere on the site.
+  assert.equal(beforeRounding(1.4553, 1.2921), '1.292 \u2212 1.455 = \u22120.163');
+  // A negative figure being taken away goes in brackets, so two minus signs never meet.
+  assert.equal(beforeRounding(-0.2049, 0.1049), '0.105 \u2212 (\u22120.205) = 0.310');
 });

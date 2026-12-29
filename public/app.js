@@ -1,4 +1,4 @@
-import { LINE_STYLES, chartToPng, createChart, formatNumber, readTheme } from './chart.js';
+import { LINE_STYLES, beforeRounding, chartToPng, createChart, formatNumber, readTheme } from './chart.js';
 import { bandName, createHeat } from './heat.js';
 import { boxName, createMap } from './map.js';
 import { createChapters } from './nav.js';
@@ -98,7 +98,7 @@ const DEFAULT_REGION = 'combined';
 
 // Settings that belong to the Lab. They live in the same address as the rest,
 // so that a link to an experiment reopens it as it was left.
-const LAB_KEYS = ['lsurf', 'keep', 'omit', 'seed', 'cover', 'shares', 'ref', 'lfrom', 'lto'];
+const LAB_KEYS = ['lsurf', 'keep', 'omit', 'seed', 'cover', 'methods', 'shares', 'ref', 'lfrom', 'lto'];
 
 const state = {
   region: DEFAULT_REGION,
@@ -466,7 +466,8 @@ function trendChanges(regionId, points) {
   if (!fits[0] || !fits[1]) return null;
   const raw = changeAlong(fits[0]);
   const adjusted = changeAlong(fits[1]);
-  // The difference is taken before anything is rounded, so the three numbers can disagree in the last digit.
+  // The difference is taken before anything is rounded, so the three numbers can disagree
+  // in the last digit. Where they do, the page writes the subtraction out (beforeRounding).
   return { raw, adjusted, gap: adjusted - raw };
 }
 
@@ -501,6 +502,11 @@ function renderHeadline(points, theme) {
     sentence = `Over these years the adjustments change the trend by ${signed(gap)}.`;
   }
   byId('headline-sentence').textContent = sentence;
+
+  const sum = beforeRounding(raw, adjusted);
+  const rounding = byId('headline-rounding');
+  rounding.hidden = !sum;
+  rounding.textContent = sum ? `The difference is taken before rounding: ${sum}.` : '';
 }
 
 function seriesCaption(model) {
@@ -660,7 +666,7 @@ function setUpSurfaces() {
     return entry;
   });
   part('panels').replaceChildren(...panels.map(({ panel }) => panel));
-  figures.surfaces = { root, subtitle: part('subtitle'), caption: part('caption'), table: part('table'), panels };
+  figures.surfaces = { root, subtitle: part('subtitle'), caption: part('caption'), table: part('table'), note: part('note'), panels };
 }
 
 function renderSurfaces(points, theme) {
@@ -689,6 +695,7 @@ function renderSurfaces(points, theme) {
   const everything = shown.flatMap(({ values }) => values.filter(isNumber));
   const reach = Math.max(0.2, ...everything.map(Math.abs)) * 1.08;
   const rows = [];
+  const sums = [];
   for (const { entry, values, changes } of shown) {
     const name = SURFACES[entry.which].name;
     const fit = linearTrend(xs, values);
@@ -713,16 +720,81 @@ function renderSurfaces(points, theme) {
       rows: [{ name: 'Adjusted minus unadjusted', color: theme.ink, values }],
       pointNoun: PERIODS[state.period].noun,
     }, theme);
-    if (changes) rows.push([name, signed(changes.raw), signed(changes.adjusted), signed(changes.gap)]);
+    if (changes) {
+      rows.push([name, signed(changes.raw), signed(changes.adjusted), signed(changes.gap)]);
+      const sum = beforeRounding(changes.raw, changes.adjusted);
+      if (sum) sums.push(`${name.toLowerCase()}, ${sum}`);
+    }
   }
 
   figure.subtitle.textContent = `Adjusted minus unadjusted for the same latitudes on each surface, ${rangeLabel()}, in °C. All panels share one scale; the dashed line is the fitted trend of the difference.`;
   figure.table.replaceChildren(simpleTable(
     ['Change along the trend', 'Unadjusted', 'Adjusted', 'Adjusted minus unadjusted'], rows,
   ));
+  figure.note.hidden = sums.length === 0;
+  figure.note.textContent = sums.length ? `Each difference is taken before rounding, so its last digit can be one away from the two figures beside it: ${sums.join('; ')}.` : '';
   figure.caption.textContent = shown.length > 1
     ? 'A difference that rises over time means the adjustments increase the warming; one that falls means they reduce it. On land the corrections are mostly for station moves and changes of instrument and observing time. At sea they are for changes in how ships and buoys measure, and early readings from buckets, which ran cold, are corrected upwards. The two do not have to agree in direction, and over long periods they often do not.'
     : 'This region exists on one surface only, so there is nothing to set beside it.';
+}
+
+/* ---------- The unadjusted sea surface, built two ways ---------- */
+
+function setUpCheck() {
+  const root = byId('figure-check');
+  const part = (role) => root.querySelector(`[data-role="${role}"]`);
+  figures.check = {
+    root, subtitle: part('subtitle'), legend: part('legend'), caption: part('caption'), facts: part('facts'),
+    chart: createChart(part('plot'), { label: '', shape: { ratio: 0.44, least: 220, most: 340 } }),
+  };
+}
+
+/**
+ * The global ocean from the Met Office's unadjusted files and from this site's
+ * own reconstruction, over the whole record. It does not follow the settings
+ * above: it is evidence about the method, the same whatever is on show.
+ */
+function renderCheck(theme) {
+  const figure = figures.check;
+  const count = data.last_complete_year - firstYear() + 1;
+  const years = Array.from({ length: count }, (_, i) => firstYear() + i);
+  const yearly = (id) => periodMeans(data.monthly.ocean[id], count, ALL_MONTHS);
+  const lines = [
+    { id: RAW_ID, name: 'Unadjusted, from the Met Office’s HadSST4', endLabel: 'HadSST4', values: yearly(RAW_ID) },
+    { id: 'recon', name: 'Unadjusted, rebuilt by this site from ICOADS', endLabel: 'ICOADS', values: yearly('recon') },
+  ].map((line) => ({ ...line, color: theme.series[line.id], ...styleOf(line.id) }));
+  const span = `${years[0]}${EN_DASH}${years[years.length - 1]}`;
+
+  figure.subtitle.textContent = `Global ocean, ${span}, yearly, in °C from the ${data.station_baseline.join(EN_DASH)} average. No bias adjustments in either line.`;
+  figure.chart.update({
+    label: 'Line chart of the unadjusted global sea surface temperature built two ways, from HadSST4 and from ICOADS. The two lines run almost on top of each other.',
+    xs: years,
+    labels: years.map(String),
+    domain: [years[0], years[years.length - 1]],
+    layers: lines.map((line) => ({ id: line.id, color: line.color, thin: line.thin, dash: line.dash, kind: 'annual', values: line.values })).reverse(),
+    rows: [...lines, { name: 'ICOADS minus HadSST4', color: theme.secondary, values: difference(lines[1].values, lines[0].values), mark: false }],
+    endLabels: lines.map((line) => ({ id: line.id, text: line.endLabel })),
+  }, theme);
+  renderPlainLegend(figure, lines);
+
+  const rise = (values) => changeAlong(linearTrend(years, values));
+  const check = data.validation.ocean;
+  const effect = rise(yearly(ADJUSTED_ID)) - rise(lines[0].values);
+  const fact = (label, value, note) => element('div', {}, [
+    element('dt', { textContent: label }),
+    element('dd', {}, [value, ...(note ? [element('span', { className: 'fact-note', textContent: note })] : [])]),
+  ]);
+  figure.facts.replaceChildren(
+    fact('Typical difference in one year', `${formatNumber(check.all_boxes.rms, 2)}${DEGREES}`, 'root mean square'),
+    fact('Correlation, year by year', formatNumber(check.all_boxes.correlation, 3)),
+    fact(`Change along the ${span} trend`, `${signed(rise(lines[0].values))} and ${signed(rise(lines[1].values))}`, 'HadSST4 and ICOADS'),
+    fact('For scale, the effect of the adjustments', signed(effect), 'adjusted minus unadjusted'),
+  );
+  const sea = data.summary.ocean.recon;
+  figure.caption.textContent = `The ICOADS line uses ${whole(sea.boxes_used)} boxes of ocean 2° on a side. `
+    + `Kept to the boxes and months both versions have, the two still differ by ${formatNumber(check.shared_boxes.rms, 2)}${DEGREES} in a typical year, `
+    + 'so what separates them is processing and not coverage. It is several times smaller than the effect of the adjustments. '
+    + 'The monthly data refresh stops without publishing if the two drift apart.';
 }
 
 /* ---------- Coverage ---------- */
@@ -1217,6 +1289,8 @@ function render() {
   diff.caption.textContent = differenceCaption(differenceModel);
 
   renderSurfaces(points, theme);
+  renderCheck(theme);
+  renderOnward();
   renderNumbers(seriesModel);
   renderSoFar(theme);
   renderCoverage(theme);
@@ -1225,6 +1299,26 @@ function render() {
   syncControls();
   writeUrl();
   if (anchor) anchor.scrollIntoView();
+}
+
+/**
+ * Links from a finding to the experiment that tests it carry the settings on
+ * show, so the Lab opens on the same surface and, for the trend, the same years.
+ */
+function renderOnward() {
+  const lsurf = `lsurf=${surface()}`;
+  const wholeYears = state.period === 'year' && state.to - state.from >= 4;
+  const targets = {
+    interval: wholeYears ? `./?${lsurf}&lfrom=${state.from}&lto=${state.to}#lab-interval` : `./?${lsurf}#lab-interval`,
+    sampling: `./?${lsurf}#lab-sampling`,
+    coverage: `./?${lsurf}&cover=${firstYear()}#lab-coverage`,
+    baseline: `./?${lsurf}#lab-baseline`,
+    weighting: '#lab-weighting',
+    adjustments: '#lab-adjustments',
+  };
+  for (const link of document.querySelectorAll('#the-data [data-onward]')) {
+    link.setAttribute('href', targets[link.dataset.onward]);
+  }
 }
 
 /* ---------- Controls ---------- */
@@ -1471,11 +1565,14 @@ function setUpViews() {
     } else if (name === 'lab') {
       building.lab ??= import('./lab.js').then((module) => {
         lab = module.createLab(roots.lab, pageHost);
-        chapters.lab = createChapters(byId('lab-nav'), roots.lab, { label: 'Experiment', home: 'lab' });
       });
+      // The Lab shows one experiment at a time. Arriving from elsewhere it opens at the top,
+      // title and all; moving between experiments it stays at the settings they share.
       building.lab.then(() => {
         lab.render();
-        settle();
+        if (!scroll) return;
+        if (changed || !target || target === roots.lab) window.scrollTo(0, 0);
+        else if (byId('lab-controls').getBoundingClientRect().top < 0) byId('lab-controls').scrollIntoView();
       }).catch((error) => console.error(error));
     } else {
       if (name === 'data' && changed) render();
@@ -1502,9 +1599,13 @@ function setUpViews() {
     const url = new URL(link.href);
     // The link's settings are laid over the ones already chosen; the rest stay as they are.
     const merged = new URLSearchParams(window.location.search);
-    for (const [key, value] of url.searchParams) merged.set(key, value);
+    // An empty setting in a link ("omit=") clears that setting.
+    for (const [key, value] of url.searchParams) {
+      if (value === '') merged.delete(key);
+      else merged.set(key, value);
+    }
     const query = merged.toString().replace(/%2C/g, ',');
-    window.history.pushState(null, '', `${url.pathname}?${query}${url.hash}`);
+    window.history.pushState(null, '', `${url.pathname}${query ? `?${query}` : ''}${url.hash}`);
     resetState();
     readUrl();
     render();
@@ -1685,12 +1786,6 @@ function renderSources() {
   const landSummary = data.summary.land.raw;
   byId('matched-note').textContent = `On land that leaves ${count(landSummary.values_used)} monthly values from ${count(landSummary.stations_used)} stations; `
     + `${count(landSummary.values_unmatched)} unadjusted values with no adjusted counterpart are set aside, as are the ${count(landSummary.values_failing_qc)} that failed NOAA’s quality checks.`;
-  const check = data.validation.ocean.all_boxes;
-  const sea = data.summary.ocean.recon;
-  byId('validation-note').textContent = `As a check on the sea surface, the unadjusted record is also rebuilt from a separate archive, NOAA’s ICOADS, with this site’s own method: `
-    + `${count(sea.boxes_used)} boxes of ocean 2° on a side, each treated as a station. Over ${check.years} years the two versions of the global ocean average differ by `
-    + `${formatNumber(check.rms, 2)}${DEGREES} from year to year (root mean square) and correlate at ${formatNumber(check.correlation, 3)}. The data refresh stops if they drift apart. `
-    + 'That reconstruction is the dashed line offered under “Compare with” in the first chart.';
 }
 
 async function start() {
@@ -1727,6 +1822,7 @@ async function start() {
     fileStem: 'simpletemp_minus-unadjusted',
   });
   setUpSurfaces();
+  setUpCheck();
   setUpCoverage();
   setUpLatitude();
   setUpControls();

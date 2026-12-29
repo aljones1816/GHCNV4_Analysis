@@ -25,7 +25,7 @@
 //   tickFormat  turns an axis tick into text; defaults to plain numbers
 //   pointNoun   "year" or "month", for the keyboard instructions
 
-import { isNumber, niceTicks } from './stats.js';
+import { digitsThatAgree, isNumber, niceTicks, roundsApart } from './stats.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MINUS = '\u2212';
@@ -44,6 +44,18 @@ export function formatNumber(value, decimals = 2, { sign = false } = {}) {
   const isZero = Number(fixed) === 0;
   if (value < 0 && !isZero) return MINUS + fixed;
   return sign && !isZero ? '+' + fixed : fixed;
+}
+
+/**
+ * The subtraction behind a difference, written with enough digits to be seen
+ * to hold, for the times the rounded figures on show do not subtract to the
+ * rounded difference beside them. Empty when they do.
+ */
+export function beforeRounding(from, to, decimals = 2) {
+  if (!roundsApart(from, to, decimals)) return '';
+  const digits = digitsThatAgree(from, to, decimals);
+  const term = (value) => (value < 0 ? `(${formatNumber(value, digits)})` : formatNumber(value, digits));
+  return `${formatNumber(to, digits)} ${MINUS} ${term(from)} = ${formatNumber(to - from, digits)}`;
 }
 
 /** Read the colour roles the stylesheet defines for the current theme. */

@@ -61,6 +61,10 @@
             after corrections for known measurement biases, so you can see what the
             observations show and what the corrections change.
           </p>
+          <p class="ways">
+            New to the subject? <a href="#how-it-works">Follow the walkthrough</a>.
+            Want to test the result? <a href="#lab">Run the experiments in the Lab</a>.
+          </p>
         </header>
 
         <form class="toolbar" id="controls" aria-label="What the charts show">
@@ -159,8 +163,9 @@
                 <p class="figure-sub" data-role="subtitle"></p>
                 <div class="figure-actions">
                   <button type="button" class="text-button" data-role="table-toggle" aria-pressed="false">Show table</button>
-                  <button type="button" class="text-button" data-role="download-png">Download PNG</button>
-                  <button type="button" class="text-button" data-role="download-csv">Download CSV</button>
+                  <span class="actions-label">Download</span>
+                  <button type="button" class="text-button" data-role="download-png" aria-label="Download the chart as a PNG image">PNG</button>
+                  <button type="button" class="text-button" data-role="download-csv" aria-label="Download the values as a CSV file">CSV</button>
                 </div>
               </div>
               <div class="legend" data-role="legend"></div>
@@ -173,6 +178,7 @@
               <h3 id="headline-title">Change along the fitted trend</h3>
               <p class="rail-span" id="headline-span"></p>
               <dl class="results" id="headline-results"></dl>
+              <p class="rail-rounding" id="headline-rounding" hidden></p>
               <p class="rail-sentence" id="headline-sentence"></p>
               <p class="rail-note">
                 This is the rise of a straight line fitted to the values in the chart. It is
@@ -196,6 +202,10 @@
               <p class="table-note" id="so-far-note"></p>
             </section>
           </details>
+          <ul class="onward" aria-label="Go further">
+            <li><span class="onward-kind">In the Lab</span> <span class="onward-links"><a href="#lab-interval" data-onward="interval">How much does the choice of years matter?</a></span></li>
+            <li><span class="onward-kind">In the walkthrough</span> <span class="onward-links"><a href="#idea-anomaly">What an anomaly is</a> <a href="#idea-trend">Why the change is read off a fitted line</a></span></li>
+          </ul>
         </section>
 
         <!-- 2 -->
@@ -218,8 +228,9 @@
               </div>
               <div class="figure-actions">
                 <button type="button" class="text-button" data-role="table-toggle" aria-pressed="false">Show table</button>
-                <button type="button" class="text-button" data-role="download-png">Download PNG</button>
-                <button type="button" class="text-button" data-role="download-csv">Download CSV</button>
+                <span class="actions-label">Download</span>
+                <button type="button" class="text-button" data-role="download-png" aria-label="Download the chart as a PNG image">PNG</button>
+                <button type="button" class="text-button" data-role="download-csv" aria-label="Download the values as a CSV file">CSV</button>
               </div>
             </div>
             <div class="legend" data-role="legend"></div>
@@ -237,8 +248,13 @@
             </div>
             <div class="panels three" data-role="panels"></div>
             <div class="table-scroll" data-role="table" tabindex="0" role="region" aria-label="Table of the change on each surface"></div>
+            <p class="table-note" data-role="note" hidden></p>
             <figcaption data-role="caption"></figcaption>
           </figure>
+          <ul class="onward" aria-label="Go further">
+            <li><span class="onward-kind">In the Lab</span> <span class="onward-links"><a href="#lab-adjustments" data-onward="adjustments">The effect of the adjustments for every start year</a></span></li>
+            <li><span class="onward-kind">In the walkthrough</span> <span class="onward-links"><a href="#idea-adjustments">A station that moved</a> <a href="#idea-ocean">Buckets, engine intakes and buoys</a></span></li>
+          </ul>
         </section>
 
         <!-- 3 -->
@@ -251,7 +267,8 @@
                 <p class="figure-sub" data-role="subtitle"></p>
               </div>
               <div class="figure-actions">
-                <button type="button" class="text-button" data-role="download-csv" disabled>Download CSV</button>
+                <span class="actions-label">Download</span>
+                <button type="button" class="text-button" data-role="download-csv" aria-label="Download the values as a CSV file" disabled>CSV</button>
               </div>
             </div>
             <div class="map-controls">
@@ -282,6 +299,10 @@
             <div class="plot map-plot" data-role="plot"><p class="plot-message">Loading the map…</p></div>
             <figcaption data-role="caption"></figcaption>
           </figure>
+          <ul class="onward" aria-label="Go further">
+            <li><span class="onward-kind">In the Lab</span> <span class="onward-links"><a href="#lab-sampling" data-onward="sampling">How many places need to be measured?</a></span></li>
+            <li><span class="onward-kind">In the walkthrough</span> <span class="onward-links"><a href="#idea-boxes">Why the globe is divided into grid boxes</a></span></li>
+          </ul>
         </section>
 
         <!-- 4 -->
@@ -298,7 +319,8 @@
               <p class="figure-sub" data-role="subtitle"></p>
               <div class="figure-actions">
                 <button type="button" class="text-button" data-role="table-toggle" aria-pressed="false">Show table</button>
-                <button type="button" class="text-button" data-role="download-csv">Download CSV</button>
+                <span class="actions-label">Download</span>
+                <button type="button" class="text-button" data-role="download-csv" aria-label="Download the values as a CSV file">CSV</button>
               </div>
             </div>
             <div class="panels" data-role="panels">
@@ -322,204 +344,275 @@
                 <p class="figure-sub" data-role="subtitle"></p>
               </div>
               <div class="figure-actions">
-                <button type="button" class="text-button" data-role="download-csv" disabled>Download CSV</button>
+                <span class="actions-label">Download</span>
+                <button type="button" class="text-button" data-role="download-csv" aria-label="Download the values as a CSV file" disabled>CSV</button>
               </div>
             </div>
             <div class="map-legend" data-role="legend"></div>
             <div class="plot heat-plot" data-role="plot"><p class="plot-message">Loading the coverage data…</p></div>
             <figcaption data-role="caption"></figcaption>
           </figure>
+          <ul class="onward" aria-label="Go further">
+            <li><span class="onward-kind">In the Lab</span> <span class="onward-links"><a href="#lab-coverage" data-onward="coverage">What would the coverage of 1900 cost?</a></span></li>
+            <li><span class="onward-kind">In the walkthrough</span> <span class="onward-links"><a href="#idea-sample">What a sample of places can and cannot say</a></span></li>
+          </ul>
         </section>
 
         <!-- 5 -->
         <section class="question" id="q-method" aria-labelledby="q5-title">
           <h2 id="q5-title"><span class="q-number" aria-hidden="true">5</span>How are the results calculated?</h2>
 
-          <div class="method">
-            <div class="method-steps" data-surface="combined">
+          <div class="ledger">
+            <section class="ledger-row" data-surface="combined">
               <h3>The method, in five steps</h3>
+              <div class="ledger-body steps-list">
               <ol>
-                <li>
-                  <strong>Start from the archived observations.</strong> On land, NOAA’s
-                  GHCN-Monthly file gives a monthly mean temperature for each weather station.
-                  At sea, the Met Office’s HadSST4 gives the sea surface temperature in each
-                  5° box of ocean, built from ship and buoy reports. Both are published in an
-                  unadjusted and an adjusted version.
-                </li>
-                <li>
-                  <strong>Compare each station with itself.</strong> Each monthly value becomes
-                  an anomaly: its difference from the same station’s 1961–1990 average for that
-                  month. That puts a mountain station and a desert station on the same footing.
-                  HadSST4 is published as anomalies already.
-                </li>
-                <li>
-                  <strong>Average the stations in each grid box.</strong> The globe is divided
-                  into boxes 5° on a side and the stations in each are averaged, so a region
-                  dense with stations counts once.
-                </li>
-                <li>
-                  <strong>Combine land and sea.</strong> A box that holds both gets a land value
-                  and a sea value, each weighted by how much of the box it covers.
-                </li>
-                <li>
-                  <strong>Average the boxes by area.</strong> Boxes shrink towards the poles and
-                  are weighted by their true area. The two hemispheres are averaged separately,
-                  then combined.
-                </li>
-              </ol>
-            </div>
+              <li>
+                <strong>Start from the archived observations.</strong> On land, NOAA’s
+                GHCN-Monthly file gives a monthly mean temperature for each weather station.
+                At sea, the Met Office’s HadSST4 gives the sea surface temperature in each
+                5° box of ocean, built from ship and buoy reports. Both are published in an
+                unadjusted and an adjusted version.
+              </li>
+              <li>
+                <strong>Compare each station with itself.</strong> Each monthly value becomes
+                an anomaly: its difference from the same station’s 1961–1990 average for that
+                month. That puts a mountain station and a desert station on the same footing.
+                HadSST4 is published as anomalies already.
+              </li>
+              <li>
+                <strong>Average the stations in each grid box.</strong> The globe is divided
+                into boxes 5° on a side and the stations in each are averaged, so a region
+                dense with stations counts once.
+              </li>
+              <li>
+                <strong>Combine land and sea.</strong> A box that holds both gets a land value
+                and a sea value, each weighted by how much of the box it covers.
+              </li>
+              <li>
+                <strong>Average the boxes by area.</strong> Boxes shrink towards the poles and
+                are weighted by their true area. The two hemispheres are averaged separately,
+                then combined.
+              </li>
+            </ol>
+              </div>
+            </section>
 
-            <div class="method-steps" data-surface="land" hidden>
+            <section class="ledger-row" data-surface="land" hidden>
               <h3>The method, in four steps</h3>
+              <div class="ledger-body steps-list">
               <ol>
-                <li>
-                  <strong>Start from the archived observations.</strong> NOAA’s GHCN-Monthly file
-                  gives a monthly mean temperature for each weather station, in an unadjusted
-                  and an adjusted version. Values that failed NOAA’s quality checks are left out.
-                </li>
-                <li>
-                  <strong>Compare each station with itself.</strong> Each monthly value becomes
-                  an anomaly: its difference from the same station’s 1961–1990 average for that
-                  month. That puts a mountain station and a desert station on the same footing.
-                </li>
-                <li>
-                  <strong>Average the stations in each grid box.</strong> The globe is divided
-                  into boxes 5° on a side and the stations in each are averaged, so a region
-                  dense with stations counts once.
-                </li>
-                <li>
-                  <strong>Average the boxes by area.</strong> Each box is weighted by the land it
-                  holds. The two hemispheres are averaged separately, then combined.
-                </li>
-              </ol>
-            </div>
+              <li>
+                <strong>Start from the archived observations.</strong> NOAA’s GHCN-Monthly file
+                gives a monthly mean temperature for each weather station, in an unadjusted
+                and an adjusted version. Values that failed NOAA’s quality checks are left out.
+              </li>
+              <li>
+                <strong>Compare each station with itself.</strong> Each monthly value becomes
+                an anomaly: its difference from the same station’s 1961–1990 average for that
+                month. That puts a mountain station and a desert station on the same footing.
+              </li>
+              <li>
+                <strong>Average the stations in each grid box.</strong> The globe is divided
+                into boxes 5° on a side and the stations in each are averaged, so a region
+                dense with stations counts once.
+              </li>
+              <li>
+                <strong>Average the boxes by area.</strong> Each box is weighted by the land it
+                holds. The two hemispheres are averaged separately, then combined.
+              </li>
+            </ol>
+              </div>
+            </section>
 
-            <div class="method-steps" data-surface="ocean" hidden>
+            <section class="ledger-row" data-surface="ocean" hidden>
               <h3>The method at sea</h3>
+              <div class="ledger-body steps-list">
               <ol>
-                <li>
-                  <strong>Start from the archived observations.</strong> Ships move, so there are
-                  no fixed stations. The Met Office’s HadSST4 turns ship and buoy reports into a
-                  monthly anomaly for each 5° box of ocean, measured from 1961–1990, and
-                  publishes it with and without its bias adjustments.
-                </li>
-                <li>
-                  <strong>Average the boxes by area.</strong> Each box is weighted by the sea it
-                  holds. The two hemispheres are averaged separately, then combined. This is the
-                  same last step as on land, run by the same code.
-                </li>
-                <li>
-                  <strong>Check it independently.</strong> The dashed line rebuilds the
-                  unadjusted record from NOAA’s ICOADS archive instead, treating each 2° box of
-                  ocean as a station and taking it through the same steps as the land.
-                </li>
-              </ol>
-            </div>
+              <li>
+                <strong>Start from the archived observations.</strong> Most historical
+                observations at sea were made from ships under way, so there are few long
+                records at one spot to treat as stations. The Met Office’s HadSST4 gathers
+                ship and buoy reports into a monthly anomaly for each 5° box of ocean, measured
+                from 1961–1990, and publishes it with and without its bias adjustments.
+              </li>
+              <li>
+                <strong>Average the boxes by area.</strong> Each box is weighted by the sea it
+                holds. The two hemispheres are averaged separately, then combined. This is the
+                same last step as on land, run by the same code.
+              </li>
+              <li>
+                <strong>Check it independently.</strong> The dashed line rebuilds the
+                unadjusted record from NOAA’s ICOADS archive instead, treating each 2° box of
+                ocean as a station and taking it through the same steps as the land.
+              </li>
+            </ol>
+              </div>
+            </section>
 
-            <div class="method-notes">
-              <h3>The two lines are matched</h3>
-              <p>
-                The unadjusted and adjusted lines use exactly the same stations, months and grid
-                boxes: a value enters one only if the other has it too. The gap between them is
-                then the effect of the adjustments and not of one file holding more data than
-                the other. <span id="matched-note"></span>
-              </p>
-              <p id="validation-note"></p>
-            </div>
-          </div>
+            <section class="ledger-row" id="matched">
+              <h3>The two records are matched</h3>
+              <div class="ledger-body">
+                <p>
+                  The unadjusted and adjusted lines use exactly the same stations, months and
+                  grid boxes: a value enters one only if the other has it too. The gap between
+                  them is then the effect of the adjustments and not of one file holding more
+                  data than the other. <span id="matched-note"></span>
+                </p>
+              </div>
+            </section>
 
-          <div class="explainers">
-            <div id="unadjusted">
+            <section class="ledger-row is-wide" id="ocean-check">
+              <h3>An independent check at sea</h3>
+              <div class="ledger-body">
+                <p>
+                  Two versions of a record can differ for three reasons, and only one of them
+                  is the adjustments.
+                </p>
+                <ul>
+                  <li>
+                    <strong>Adjustments.</strong> Corrections for known measurement biases. The
+                    matched pair above differs in these alone.
+                  </li>
+                  <li>
+                    <strong>Coverage.</strong> One version has data in places or months the
+                    other lacks. Matching takes this out as well.
+                  </li>
+                  <li>
+                    <strong>Other processing.</strong> Which archive the reports come from,
+                    which of them pass quality control, and how they are gathered into grid
+                    boxes.
+                  </li>
+                </ul>
+                <p>
+                  To see how large the third is, this site builds the unadjusted sea surface a
+                  second way: from NOAA’s ICOADS archive instead of the Met Office’s files, with
+                  its own code, treating each 2° box of ocean as if it were a station. Neither
+                  line below has any bias adjustment in it.
+                </p>
+
+                <figure class="figure with-rail" id="figure-check">
+                  <div>
+                    <p class="figure-sub" data-role="subtitle"></p>
+                    <div class="legend" data-role="legend"></div>
+                    <div class="plot" data-role="plot"></div>
+                    <figcaption data-role="caption"></figcaption>
+                  </div>
+                  <div class="rail">
+                    <h4>How closely the two agree</h4>
+                    <dl class="facts" data-role="facts"></dl>
+                  </div>
+                </figure>
+                <ul class="onward" aria-label="Go further">
+                  <li><span class="onward-kind">On this page</span> <span class="onward-links"><a href="./?region=ocean&amp;series=raw,adjusted,recon#q-observations">Draw the ICOADS line beside the ocean records in the first chart</a></span></li>
+                  <li><span class="onward-kind">In the Lab</span> <span class="onward-links"><a href="#lab-adjustments" data-onward="adjustments">The adjustments set beside everything that is not an adjustment</a></span></li>
+                </ul>
+              </div>
+            </section>
+
+            <section class="ledger-row" id="unadjusted">
               <h3>What “unadjusted” means here</h3>
-              <p>
-                Unadjusted does not mean untouched. Before this site sees them the observations
-                were collected, digitised, merged from many national archives and
-                quality-controlled by NOAA and the Met Office, and values that fail those checks
-                are left out. A monthly station value is already an average of daily readings,
-                and at sea the individual reports have already been gridded.
-              </p>
-              <p>
-                What unadjusted leaves out is one later step: corrections for identified
-                measurement biases, such as a station moving, a new thermometer or observing
-                time, or the change from buckets to engine intakes to buoys at sea.
-              </p>
-            </div>
+              <div class="ledger-body">
+                <p>
+                  Unadjusted does not mean untouched. Before this site sees them the
+                  observations were collected, digitised, merged from many national archives
+                  and quality-controlled by NOAA and the Met Office, and values that fail those
+                  checks are left out. A monthly station value is already an average of daily
+                  readings, and at sea the individual reports have already been gridded.
+                </p>
+                <p>
+                  What unadjusted leaves out is one later step: corrections for identified
+                  measurement biases, such as a station moving, a new thermometer or observing
+                  time, or the change from buckets to engine intakes to buoys at sea.
+                </p>
+              </div>
+            </section>
 
-            <div id="uncertainty">
+            <section class="ledger-row" id="uncertainty">
               <h3>Four kinds of uncertainty</h3>
-              <ul>
-                <li>
-                  <strong>The trend fit.</strong> The ± on a trend says how well a straight
-                  line is pinned down by values that scatter and that resemble their neighbours
-                  from one year to the next. It says nothing about whether the values are right.
-                </li>
-                <li>
-                  <strong>Coverage.</strong> Each year’s average stands for the whole region but
-                  uses only the boxes with data. The optional band on the first chart estimates
-                  what that costs. It is a lower bound.
-                </li>
-                <li>
-                  <strong>Measurement.</strong> Individual readings carry random and systematic
-                  errors. This site does not estimate them. HadSST4 and HadCRUT5 publish
-                  ensembles that do.
-                </li>
-                <li>
-                  <strong>Method and bias correction.</strong> Reasonable choices about
-                  gridding, baselines, infilling and corrections give somewhat different
-                  results. The published records in the first chart, and the experiments in
-                  <a href="#lab">the Lab</a>, give a sense of the size.
-                </li>
-              </ul>
-              <p>None of these is the whole uncertainty, and they do not add up to one number.</p>
-            </div>
+              <div class="ledger-body">
+                <ul>
+                  <li>
+                    <strong>The trend fit.</strong> The ± on a trend says how well a straight
+                    line is pinned down by values that scatter and that resemble their
+                    neighbours from one year to the next. It says nothing about whether the
+                    values are right.
+                  </li>
+                  <li>
+                    <strong>Coverage.</strong> Each year’s average stands for the whole region
+                    but uses only the boxes with data. The optional band on the first chart
+                    estimates what that costs. It is a lower bound.
+                  </li>
+                  <li>
+                    <strong>Measurement.</strong> Individual readings carry random and
+                    systematic errors. This site does not estimate them. HadSST4 and HadCRUT5
+                    publish ensembles that do.
+                  </li>
+                  <li>
+                    <strong>Method and bias correction.</strong> Reasonable choices about
+                    gridding, baselines, infilling and corrections give somewhat different
+                    results. The published records in the first chart, and the experiments in
+                    <a href="#lab">the Lab</a>, give a sense of the size.
+                  </li>
+                </ul>
+                <p>None of these is the whole uncertainty, and they do not add up to one number.</p>
+              </div>
+            </section>
 
-            <div id="limits">
+            <section class="ledger-row" id="limits">
               <h3>What a simple method leaves out</h3>
-              <ul>
-                <li>
-                  <strong>Boxes without observations are left out</strong> of the average, not
-                  estimated. Institutional analyses estimate them from surrounding data, using
-                  the fact that anomalies are correlated over long distances. That matters most
-                  in the Arctic, which is thinly observed and has warmed faster than the global
-                  average in recent decades, so leaving it out lowers the recent trend.
-                </li>
-                <li>
-                  <strong>The record starts in 1900,</strong> so it cannot give warming relative
-                  to 1850–1900. The change along a trend from 1900 is a different quantity.
-                </li>
-                <li>
-                  <strong>The adjusted line relies on NOAA’s and the Met Office’s
-                  corrections.</strong> This site applies none of its own.
-                </li>
-                <li>
-                  <strong>Simple is easier to inspect, not more accurate.</strong> The value of
-                  a short method is as a transparent baseline: it shows how much of the
-                  published result is already in the observations and how much rests on later
-                  steps.
-                </li>
-              </ul>
-            </div>
+              <div class="ledger-body">
+                <ul>
+                  <li>
+                    <strong>Boxes without observations are left out</strong> of the average,
+                    not estimated. Institutional analyses estimate them from surrounding data,
+                    using the fact that anomalies are correlated over long distances. That
+                    matters most in the Arctic, which is thinly observed and has warmed faster
+                    than the global average in recent decades, so leaving it out lowers the
+                    recent trend.
+                  </li>
+                  <li>
+                    <strong>The record starts in 1900,</strong> so it cannot give warming
+                    relative to 1850–1900. The change along a trend from 1900 is a different
+                    quantity.
+                  </li>
+                  <li>
+                    <strong>The adjusted line relies on NOAA’s and the Met Office’s
+                    corrections.</strong> This site applies none of its own.
+                  </li>
+                  <li>
+                    <strong>Simple is easier to inspect, not more accurate.</strong> The value
+                    of a short method is as a transparent baseline: it shows how much of the
+                    published result is already in the observations and how much rests on later
+                    steps.
+                  </li>
+                </ul>
+              </div>
+            </section>
 
-            <div id="replicate">
+            <section class="ledger-row" id="replicate">
               <h3>Check it yourself</h3>
-              <p>
-                The code is public and short. One command downloads the source files and
-                reproduces the numbers beside the first chart; the last digit can differ by one
-                because the page works from rounded monthly values.
-                <a href="https://github.com/aljones1816/GHCNV4_Analysis#replicate-it-yourself">Replication steps on GitHub</a>
-              </p>
-              <p>
-                To see why each step is there, follow <a href="#how-it-works">the walkthrough</a>.
-                To see how much each choice matters, try <a href="#lab">the Lab</a>.
-              </p>
-            </div>
+              <div class="ledger-body">
+                <p>
+                  The code is public and short. One command downloads the source files and
+                  reproduces the numbers beside the first chart; the last digit can differ by
+                  one because the page works from rounded monthly values.
+                  <a href="https://github.com/aljones1816/GHCNV4_Analysis#replicate-it-yourself">Replication steps on GitHub</a>
+                </p>
+              </div>
+            </section>
           </div>
+
+          <ul class="onward" aria-label="Go further">
+            <li><span class="onward-kind">In the Lab</span> <span class="onward-links"><a href="#lab-weighting" data-onward="weighting">Does it matter how the stations are averaged?</a> <a href="#lab-baseline" data-onward="baseline">What does the reference period change?</a></span></li>
+            <li><span class="onward-kind">In the walkthrough</span> <span class="onward-links"><a href="#how-it-works">Each step of the method, from one thermometer to a global record</a></span></li>
+          </ul>
         </section>
       </main>
 
       <!-- ================= The Lab ================= -->
       <main id="lab" class="lab with-chapters" hidden>
-        <nav class="chapters" id="lab-nav" aria-label="Experiments"></nav>
+        <nav class="chapters lab-index" id="lab-nav" aria-label="Experiments"></nav>
         <div class="chapter-body">
           <header class="lede">
             <h1>The Lab</h1>
@@ -528,11 +621,12 @@
               recomputes the record in your browser, so you can see how much the answer
               depends on it.
             </p>
+            <p class="ways">Using this in a class? <a href="#for-educators">Exercises and questions for each experiment</a>.</p>
             <p class="lab-note" id="lab-status" role="status">Loading the grid data…</p>
           </header>
 
           <form class="toolbar lab-toolbar" id="lab-controls" aria-label="Data used by the experiments">
-            <fieldset class="control">
+            <fieldset class="control" id="lab-surface-control">
               <legend>Surface</legend>
               <div class="segmented">
                 <button type="button" data-lab-surface="combined">Land and ocean</button>
@@ -540,31 +634,40 @@
                 <button type="button" data-lab-surface="ocean">Ocean</button>
               </div>
             </fieldset>
-            <p class="toolbar-note">
-              The experiments use the unadjusted record unless they say otherwise, and work
-              from yearly averages for each 5° grid box. Their totals can differ from the
-              Data page, which works month by month, by a few hundredths of a degree.
-            </p>
+            <p class="toolbar-note" id="lab-surface-note"></p>
           </form>
 
-          <section class="experiment" id="lab-sampling" data-nav="Fewer places" aria-labelledby="lab-sampling-title">
+          <section class="experiment" id="lab-sampling" data-nav="Fewer places"
+                   data-what="Keep a random share of the grid boxes, or leave out a whole region."
+                   data-uses="follows Surface" aria-labelledby="lab-sampling-title">
             <h2 id="lab-sampling-title"><span class="q-number" aria-hidden="true">1</span>How many places need to be measured?</h2>
             <p class="q-lead">
               The record is an average over grid boxes. Keep only some of them, the same ones
               in every year, like a thinner network of stations, and the average is worked out
               again from those alone. Then leave out a whole region and compare.
             </p>
-            <div class="bench">
-              <div class="control">
-                <label for="lab-keep">Boxes kept, chosen at random: <output id="lab-keep-value" for="lab-keep"></output></label>
-                <input type="range" id="lab-keep" min="0" max="6" step="1" value="3" />
-              </div>
-              <fieldset class="control">
-                <legend>Leave out entirely</legend>
-                <div class="control-row" id="lab-omit"></div>
-              </fieldset>
-              <div class="control">
-                <button type="button" class="quiet-button" id="lab-redraw">Draw different boxes</button>
+            <div class="bench" role="group" aria-labelledby="lab-sampling-settings">
+              <h3 class="layer-label" id="lab-sampling-settings">Settings</h3>
+              <p class="bench-data" data-lab-data="sampling"></p>
+              <div class="bench-controls">
+                <div class="control">
+                  <label for="lab-keep">Boxes kept, chosen at random: <output id="lab-keep-value" for="lab-keep"></output></label>
+                  <input type="range" id="lab-keep" min="0" max="6" step="1" value="3" />
+                </div>
+                <fieldset class="control">
+                  <legend>Leave out entirely</legend>
+                  <div class="control-row" id="lab-omit"></div>
+                </fieldset>
+                <div class="control">
+                  <span class="control-label">Random sample</span>
+                  <div class="control-row">
+                    <button type="button" class="quiet-button" id="lab-redraw">Draw different boxes</button>
+                  </div>
+                </div>
+                </div>
+              <div class="bench-actions">
+                <button type="button" class="text-button" data-lab-reset="sampling">Reset</button>
+                <button type="button" class="text-button" data-lab-copy="sampling">Copy link to this experiment</button>
               </div>
             </div>
             <div class="with-side">
@@ -578,27 +681,50 @@
                 <div class="plot" data-role="plot"></div>
               </figure>
             </div>
-            <p class="result" data-role="result" id="lab-result-sampling" aria-live="polite"></p>
-            <p class="notice">
-              Thinning at random mostly adds scatter. Neighbouring boxes share much of their
-              year-to-year variation, so the average does not need every one of them. Leaving
-              out a whole region is different: it removes whatever that region did, and no
-              amount of data elsewhere puts it back. A sparse network works only as far as it
-              is spread across the regions that behave differently.
-            </p>
+            <div class="finding" id="lab-result-sampling" aria-live="polite">
+              <h3 class="layer-label">Result</h3>
+              <dl class="facts" data-role="facts"></dl>
+              <p class="finding-text" data-role="text"></p>
+            </div>
+            <div class="reading">
+              <h3 class="layer-label">Interpretation</h3>
+              <p>
+                Thinning at random mostly adds scatter. Neighbouring boxes share much of their
+                year-to-year variation, so the average does not need every one of them.
+                Leaving out a whole region is different: it removes whatever that region did,
+                and no amount of data elsewhere puts it back. A sparse network works only as
+                far as it is spread across the regions that behave differently.
+              </p>
+              <p>
+                The range above is the spread among the random samples drawn here. It shows
+                how much the choice of boxes matters. It is not a confidence interval for
+                global temperature, which would also have to cover measurement error, the
+                places with no data in any sample, and the method itself.
+              </p>
+            </div>
           </section>
 
-          <section class="experiment" id="lab-coverage" data-nav="Missing observations" aria-labelledby="lab-coverage-title">
+          <section class="experiment" id="lab-coverage" data-nav="Missing observations"
+                   data-what="Lay the gaps of an early year over the well-observed years."
+                   data-uses="follows Surface" aria-labelledby="lab-coverage-title">
             <h2 id="lab-coverage-title"><span class="q-number" aria-hidden="true">2</span>What would gaps like those of an earlier year cost?</h2>
             <p class="q-lead">
               Pick a year. Its pattern of boxes with and without data is laid over every other
               year, as if the world had only ever been observed that well, and the record is
               worked out again.
             </p>
-            <div class="bench">
-              <div class="control">
-                <label for="lab-mask-year">Use the coverage of <output id="lab-mask-year-value" for="lab-mask-year"></output></label>
-                <input type="range" id="lab-mask-year" step="1" />
+            <div class="bench" role="group" aria-labelledby="lab-coverage-settings">
+              <h3 class="layer-label" id="lab-coverage-settings">Settings</h3>
+              <p class="bench-data" data-lab-data="coverage"></p>
+              <div class="bench-controls">
+                <div class="control">
+                  <label for="lab-mask-year">Use the coverage of <output id="lab-mask-year-value" for="lab-mask-year"></output></label>
+                  <input type="range" id="lab-mask-year" step="1" />
+                </div>
+                </div>
+              <div class="bench-actions">
+                <button type="button" class="text-button" data-lab-reset="coverage">Reset</button>
+                <button type="button" class="text-button" data-lab-copy="coverage">Copy link to this experiment</button>
               </div>
             </div>
             <div class="with-side">
@@ -612,22 +738,45 @@
                 <div class="plot" data-role="plot"></div>
               </figure>
             </div>
-            <p class="result" data-role="result" id="lab-result-coverage" aria-live="polite"></p>
-            <p class="notice">
-              This is how the coverage band on the Data page is estimated: lay a sparse year’s
-              coverage over well-observed years and see how far the average moves. It measures
-              what the gaps cost if the unobserved places behave like the places that later
-              were observed. It cannot say anything about a place that was never observed.
-            </p>
+            <div class="finding" id="lab-result-coverage" aria-live="polite">
+              <h3 class="layer-label">Result</h3>
+              <dl class="facts" data-role="facts"></dl>
+              <p class="finding-text" data-role="text"></p>
+            </div>
+            <div class="reading">
+              <h3 class="layer-label">Interpretation</h3>
+              <p>
+                This is how the coverage band on the Data page is estimated: lay a sparse
+                year’s coverage over well-observed years and see how far the average moves. It
+                measures what the gaps cost if the unobserved places behave like the places
+                that later were observed. It cannot say anything about a place that was never
+                observed.
+              </p>
+            </div>
           </section>
 
-          <section class="experiment" id="lab-weighting" data-nav="Geographic weighting" aria-labelledby="lab-weighting-title">
+          <section class="experiment" id="lab-weighting" data-nav="Geographic weighting"
+                   data-what="Four ways to average the same stations, from a plain mean to this site’s method."
+                   data-uses="land only" aria-labelledby="lab-weighting-title">
             <h2 id="lab-weighting-title"><span class="q-number" aria-hidden="true">3</span>Does it matter how the stations are averaged?</h2>
             <p class="q-lead">
               Four ways to turn the same station anomalies into one global land average, from a
-              plain mean of every station to the method this site uses. This experiment is for
-              land only, where there are stations to count.
+              plain mean of every station to the method this site uses.
             </p>
+            <div class="bench" role="group" aria-labelledby="lab-weighting-settings">
+              <h3 class="layer-label" id="lab-weighting-settings">Settings</h3>
+              <p class="bench-data" data-lab-data="weighting"></p>
+              <div class="bench-controls">
+                <fieldset class="control">
+                  <legend>Methods drawn</legend>
+                  <div class="control-row" id="lab-methods"></div>
+                </fieldset>
+                </div>
+              <div class="bench-actions">
+                <button type="button" class="text-button" data-lab-reset="weighting">Reset</button>
+                <button type="button" class="text-button" data-lab-copy="weighting">Copy link to this experiment</button>
+              </div>
+            </div>
             <figure class="figure" id="lab-fig-weighting">
               <div class="legend" data-role="legend"></div>
               <div class="plot" data-role="plot"></div>
@@ -640,7 +789,7 @@
                   <p class="figure-sub" data-role="subtitle"></p>
                 </div>
               </div>
-              <div class="bench">
+              <div class="bench is-local">
                 <div class="control">
                   <label for="lab-share-year">Year <output id="lab-share-year-value" for="lab-share-year"></output></label>
                   <input type="range" id="lab-share-year" step="1" />
@@ -648,16 +797,25 @@
               </div>
               <div class="bars" data-role="bars"></div>
             </figure>
-            <p class="result" data-role="result" id="lab-result-weighting" aria-live="polite"></p>
-            <p class="notice">
-              A plain mean of stations is mostly a mean of the places with the most stations.
-              Gridding gives each box one vote. Weighting by area stops a narrow polar box
-              counting as much as a wide tropical one. Averaging the hemispheres separately
-              keeps the thinly observed south from being outvoted by the north.
-            </p>
+            <div class="finding" id="lab-result-weighting" aria-live="polite">
+              <h3 class="layer-label">Result</h3>
+              <dl class="facts" data-role="facts"></dl>
+              <p class="finding-text" data-role="text"></p>
+            </div>
+            <div class="reading">
+              <h3 class="layer-label">Interpretation</h3>
+              <p>
+                A plain mean of stations is mostly a mean of the places with the most stations.
+                Gridding gives each box one vote. Weighting by area stops a narrow polar box
+                counting as much as a wide tropical one. Averaging the hemispheres separately
+                keeps the thinly observed south from being outvoted by the north.
+              </p>
+            </div>
           </section>
 
-          <section class="experiment" id="lab-baseline" data-nav="Baseline" aria-labelledby="lab-baseline-title">
+          <section class="experiment" id="lab-baseline" data-nav="Baseline"
+                   data-what="Shift a finished record to a new reference period, or recompute every station from it."
+                   data-uses="land or ocean" aria-labelledby="lab-baseline-title">
             <h2 id="lab-baseline-title"><span class="q-number" aria-hidden="true">4</span>What does the reference period change?</h2>
             <p class="q-lead">
               “Changing the baseline” can mean two things. One is shifting a finished record so
@@ -665,47 +823,71 @@
               stations and measuring each one’s anomalies from a different thirty years, which
               changes which stations can be used. Both are shown here.
             </p>
-            <div class="bench">
-              <div class="control">
-                <label for="lab-reference">Reference period</label>
-                <select id="lab-reference"></select>
+            <div class="bench" role="group" aria-labelledby="lab-baseline-settings">
+              <h3 class="layer-label" id="lab-baseline-settings">Settings</h3>
+              <p class="bench-data" data-lab-data="baseline"></p>
+              <div class="bench-controls">
+                <div class="control">
+                  <label for="lab-reference">Reference period</label>
+                  <select id="lab-reference"></select>
+                </div>
+                </div>
+              <div class="bench-actions">
+                <button type="button" class="text-button" data-lab-reset="baseline">Reset</button>
+                <button type="button" class="text-button" data-lab-copy="baseline">Copy link to this experiment</button>
               </div>
-              <p class="bench-note" id="lab-baseline-surface"></p>
             </div>
             <figure class="figure" id="lab-fig-baseline">
               <div class="legend" data-role="legend"></div>
               <div class="plot" data-role="plot"></div>
               <div class="table-scroll" data-role="table" tabindex="0" role="region" aria-label="Table of the reference periods"></div>
             </figure>
-            <p class="result" data-role="result" id="lab-result-baseline" aria-live="polite"></p>
-            <p class="notice">
-              Shifting moves zero and leaves the shape and the trend exactly as they were.
-              Recomputing changes the result a little, because a station needs enough years
-              inside the reference period to have a normal to be compared with. An early
-              period admits fewer stations; a recent one admits stations that opened late and
-              drops some that closed.
-            </p>
+            <div class="finding" id="lab-result-baseline" aria-live="polite">
+              <h3 class="layer-label">Result</h3>
+              <dl class="facts" data-role="facts"></dl>
+              <p class="finding-text" data-role="text"></p>
+            </div>
+            <div class="reading">
+              <h3 class="layer-label">Interpretation</h3>
+              <p>
+                Shifting moves zero and leaves the shape and the trend exactly as they were.
+                Recomputing changes the result a little, because a station needs enough years
+                inside the reference period to have a normal to be compared with. An early
+                period admits fewer stations; a recent one admits stations that opened late
+                and drops some that closed.
+              </p>
+            </div>
           </section>
 
-          <section class="experiment" id="lab-interval" data-nav="Time interval" aria-labelledby="lab-interval-title">
+          <section class="experiment" id="lab-interval" data-nav="Time interval"
+                   data-what="Fit a trend to any stretch of years, and to every other stretch of the same length."
+                   data-uses="follows Surface" aria-labelledby="lab-interval-title">
             <h2 id="lab-interval-title"><span class="q-number" aria-hidden="true">5</span>How much does the choice of years matter?</h2>
             <p class="q-lead">
               Choose a first and a last year. The upper chart fits a trend to that stretch. The
               lower chart shows the trend for every stretch of the same length in the record,
               so you can see how typical yours is.
             </p>
-            <div class="bench">
-              <div class="control">
-                <label for="lab-from">First year <output id="lab-from-value" for="lab-from"></output></label>
-                <input type="range" id="lab-from" step="1" />
-              </div>
-              <div class="control">
-                <label for="lab-to">Last year <output id="lab-to-value" for="lab-to"></output></label>
-                <input type="range" id="lab-to" step="1" />
-              </div>
-              <div class="control">
-                <span class="control-label">Try</span>
-                <div class="control-row" id="lab-interval-presets"></div>
+            <div class="bench" role="group" aria-labelledby="lab-interval-settings">
+              <h3 class="layer-label" id="lab-interval-settings">Settings</h3>
+              <p class="bench-data" data-lab-data="interval"></p>
+              <div class="bench-controls">
+                <div class="control">
+                  <label for="lab-from">First year <output id="lab-from-value" for="lab-from"></output></label>
+                  <input type="range" id="lab-from" step="1" />
+                </div>
+                <div class="control">
+                  <label for="lab-to">Last year <output id="lab-to-value" for="lab-to"></output></label>
+                  <input type="range" id="lab-to" step="1" />
+                </div>
+                <div class="control">
+                  <span class="control-label">Stretches to try</span>
+                  <div class="control-row" id="lab-interval-presets"></div>
+                </div>
+                </div>
+              <div class="bench-actions">
+                <button type="button" class="text-button" data-lab-reset="interval">Reset</button>
+                <button type="button" class="text-button" data-lab-copy="interval">Copy link to this experiment</button>
               </div>
             </div>
             <figure class="figure" id="lab-fig-interval">
@@ -721,22 +903,41 @@
               </div>
               <div class="plot" data-role="plot"></div>
             </figure>
-            <p class="result" data-role="result" id="lab-result-interval" aria-live="polite"></p>
-            <p class="notice">
-              Short stretches are dominated by year-to-year variability, such as El Niño, La
-              Niña and large volcanic eruptions, and their ± grows quickly as they shrink. No
-              fixed number of years is “enough”. What matters is how large the trend is next to
-              the variability, and that differs between regions and periods.
-            </p>
+            <div class="finding" id="lab-result-interval" aria-live="polite">
+              <h3 class="layer-label">Result</h3>
+              <dl class="facts" data-role="facts"></dl>
+              <p class="finding-text" data-role="text"></p>
+            </div>
+            <div class="reading">
+              <h3 class="layer-label">Interpretation</h3>
+              <p>
+                Short stretches are dominated by year-to-year variability, such as El Niño, La
+                Niña and large volcanic eruptions, and their ± grows quickly as they shrink. No
+                fixed number of years is “enough”. What matters is how large the trend is next
+                to the variability, and that differs between regions and periods.
+              </p>
+            </div>
           </section>
 
-          <section class="experiment" id="lab-adjustments" data-nav="Adjustments" aria-labelledby="lab-adjustments-title">
+          <section class="experiment" id="lab-adjustments" data-nav="Adjustments"
+                   data-what="The effect of the adjustments for every start year, and beside other processing differences."
+                   data-uses="all three surfaces" aria-labelledby="lab-adjustments-title">
             <h2 id="lab-adjustments-title"><span class="q-number" aria-hidden="true">6</span>What do the adjustments do, and since when?</h2>
             <p class="q-lead">
               The effect of the adjustments on the trend depends on the surface and on the year
               the trend starts from. Each panel shows adjusted minus unadjusted, for the change
               along a trend from each start year to the present.
             </p>
+            <div class="bench" role="group" aria-labelledby="lab-adjustments-settings">
+              <h3 class="layer-label" id="lab-adjustments-settings">Settings</h3>
+              <p class="bench-data" data-lab-data="adjustments"></p>
+              <div class="bench-controls">
+                <p class="bench-note">Nothing to set: every start year is drawn at once.</p>
+                </div>
+              <div class="bench-actions">
+                <button type="button" class="text-button" data-lab-copy="adjustments">Copy link to this experiment</button>
+              </div>
+            </div>
             <figure class="figure" id="lab-fig-effect">
               <p class="figure-sub" data-role="subtitle"></p>
               <div class="panels three" data-role="panels"></div>
@@ -751,15 +952,29 @@
               </div>
               <div class="panels" data-role="panels"></div>
             </figure>
-            <p class="result" data-role="result" id="lab-result-adjustments" aria-live="polite"></p>
-            <p class="notice" id="lab-notice-adjustments">
-              The second ocean panel compares two unadjusted versions of the sea surface, the
-              Met Office’s and this site’s own from ICOADS, which differ in processing and
-              coverage but not in adjustments. A comparison of raw and adjusted data from
-              different sources would fold that difference into its answer. Matching the data,
-              as the first panel does, keeps it out.
-            </p>
+            <div class="finding" id="lab-result-adjustments" aria-live="polite">
+              <h3 class="layer-label">Result</h3>
+              <dl class="facts" data-role="facts"></dl>
+              <p class="finding-text" data-role="text"></p>
+            </div>
+            <div class="reading">
+              <h3 class="layer-label">Interpretation</h3>
+              <p>
+                A single start year gives a single answer, and the answer changes sign: over
+                the whole record the corrections at sea remove more warming than the
+                corrections on land add, and over recent decades both add a little.
+              </p>
+              <p id="lab-notice-adjustments">
+                The second ocean panel compares two unadjusted versions of the sea surface, the
+                Met Office’s and this site’s own from ICOADS, which differ in processing and
+                coverage but not in adjustments. A comparison of raw and adjusted data from
+                different sources would fold that difference into its answer. Matching the
+                data, as the first panel does, keeps it out.
+              </p>
+            </div>
           </section>
+
+          <nav class="lab-pager" id="lab-pager" aria-label="Other experiments"></nav>
         </div>
       </main>
 
@@ -1137,10 +1352,12 @@
                   see where.
                 </li>
                 <li data-do="Subtract the neighbours">
-                  Neighbours share the same weather, so taking their average away leaves a nearly
-                  flat line. Except for a step of <span data-value="step">0.78 °C</span> in
-                  <span data-value="moved">1982</span>, the year this station was moved. Weather
-                  didn’t do that.
+                  Nearby stations tend to warm and cool together from one year to the next, so
+                  taking the neighbours’ average away removes most of that shared variation and
+                  leaves a nearly flat line. Except for a step of
+                  <span data-value="step">0.78 °C</span> in <span data-value="moved">1982</span>,
+                  the year this station was moved. A shift that none of the neighbours shows is
+                  unlikely to be weather.
                 </li>
                 <li data-do="Shift the earlier years">
                   The adjustment estimates the size of the step and shifts every reading before
@@ -1175,14 +1392,89 @@
           <article class="idea" id="idea-ocean" data-nav="Buckets, intakes and buoys">
             <h3>8. At sea, the way of measuring changed more than once</h3>
             <p>
-              There are no fixed stations at sea. For most of the record the temperature of the
-              sea surface comes from ships, and the way ships took it changed with their
-              technology: a bucket of water hauled on deck, then a thermometer in the pipe that
-              takes in cooling water for the engine, then sensors on drifting and moored buoys.
-              Each reads a little differently from the others for physical reasons. Water in an
-              uninsulated bucket cools by evaporation before the thermometer goes in. An engine
-              room is warm. A buoy has neither problem.
+              At sea, most historical observations were made from moving platforms. For most
+              of the record the temperature of the sea surface comes from ships under way, and
+              the way ships took it changed with their technology. Each method reads a little
+              differently from the others, for physical reasons.
             </p>
+            <figure class="figure mechanisms" id="fig-methods">
+              <p class="figure-sub">Three ways to take the temperature of the sea. Schematic, not to scale.</p>
+              <div class="legend">
+                <span class="legend-item"><span class="legend-dot" style="--key: var(--series-unadjusted)"></span><span>Where the thermometer is</span></span>
+              </div>
+              <div class="mechanism-row">
+                <div class="mechanism">
+                  <svg viewBox="0 0 260 150" role="img" aria-label="Diagram of a bucket of sea water being hauled up the side of a ship, with heat leaving it on the way.">
+                    <rect class="water" x="0" y="110" width="260" height="40" />
+                    <path class="hull" d="M0,62 H92 L80,110 H0" />
+                    <path d="M50,62 V50 H88 L100,46 V76" />
+                    <path class="hull" d="M92,78 H108 L105,95 H95 Z" />
+                    <path d="M93,78 Q100,68 107,78" />
+                    <path class="faint" d="M98,100 v5 M102,102 v6" />
+                    <path class="flow" d="M116,90 q5,-5 0,-10 q-5,-5 0,-10 M126,90 q5,-5 0,-10 q-5,-5 0,-10" />
+                    <path d="M0,110 H260" />
+                    <circle class="sensor" cx="100" cy="87" r="4" />
+                    <text x="138" y="72">loses heat to the air</text>
+                    <text x="138" y="86">before it is read</text>
+                  </svg>
+                  <h4>Buckets</h4>
+                  <p class="mechanism-when">The main method until about 1940</p>
+                  <p>
+                    A sample is hauled on deck and a thermometer put in it. On the way the water
+                    cools, mostly by evaporation, so an uninsulated bucket tends to read cold.
+                  </p>
+                </div>
+                <div class="mechanism">
+                  <svg viewBox="0 0 260 150" role="img" aria-label="Diagram of a ship’s hull in cross-section, with a pipe taking in sea water several metres below the surface and running through a warm engine room.">
+                    <rect class="water" x="0" y="44" width="260" height="106" />
+                    <path class="hull" d="M16,20 V112 Q16,128 32,128 H118 Q134,128 134,112 V20 Z" />
+                    <rect class="hull" x="36" y="82" width="50" height="34" />
+                    <path d="M134,93 H86 M134,101 H86" />
+                    <path class="flow" d="M48,76 q5,-4 0,-8 q-5,-4 0,-8 M61,76 q5,-4 0,-8 q-5,-4 0,-8 M74,76 q5,-4 0,-8 q-5,-4 0,-8" />
+                    <path d="M0,44 H16 M134,44 H260" />
+                    <path class="faint" d="M156,97 H140 M144,93 L140,97 L144,101" />
+                    <path class="faint" d="M176,44 V97 M172,44 H180 M172,97 H180" />
+                    <circle class="sensor" cx="112" cy="97" r="4" />
+                    <text x="75" y="40" text-anchor="middle">warm engine room</text>
+                    <text x="61" y="103" text-anchor="middle">engine</text>
+                    <text x="186" y="68">several</text>
+                    <text x="186" y="82">metres down</text>
+                  </svg>
+                  <h4>Engine intakes</h4>
+                  <p class="mechanism-when">Common from the 1940s</p>
+                  <p>
+                    The thermometer sits in the pipe that brings in cooling water for the
+                    engine, inside a warm hull, so these readings tend to run warm.
+                  </p>
+                </div>
+                <div class="mechanism">
+                  <svg viewBox="0 0 260 150" role="img" aria-label="Diagram of two buoys with sensors just below the surface: one drifting with a drogue hanging beneath it, one moored to the sea bed.">
+                    <rect class="water" x="0" y="52" width="260" height="98" />
+                    <path d="M70,61 V96" />
+                    <rect class="drogue" x="62" y="96" width="16" height="30" />
+                    <circle class="hull" cx="70" cy="52" r="9" />
+                    <path class="faint" d="M50,32 H90 M85,28 L90,32 L85,36" />
+                    <path d="M185,60 Q193,100 185,136" />
+                    <path class="hull" d="M170,52 H200 L196,61 H174 Z" />
+                    <path d="M177,52 L185,26 L193,52" />
+                    <rect class="hull" x="178" y="134" width="14" height="6" />
+                    <path d="M0,52 H61 M79,52 H170 M200,52 H260" />
+                    <path class="faint" d="M0,140 H260" />
+                    <circle class="sensor" cx="70" cy="59" r="4" />
+                    <circle class="sensor" cx="185" cy="63" r="4" />
+                    <text x="70" y="22" text-anchor="middle">drifting</text>
+                    <text x="185" y="18" text-anchor="middle">moored</text>
+                  </svg>
+                  <h4>Buoys</h4>
+                  <p class="mechanism-when">From the 1980s; most readings today</p>
+                  <p>
+                    The sensor sits in the sea itself, on a float that drifts with the current
+                    or is anchored in place. Buoys read slightly cooler than engine intakes,
+                    and far more consistently.
+                  </p>
+                </div>
+              </div>
+            </figure>
             <p>
               So when the mix of methods changes, the average shifts even if the sea does not.
               This invented ocean shows how that plays out when the true warming is known.
@@ -1336,12 +1628,14 @@
           <section aria-labelledby="about-thanks">
             <h2 id="about-thanks">Acknowledgments</h2>
             <p>
-              The original simpleTemp analysis, developed in 2021, was inspired by an analysis
-              shared by climate scientist Zeke Hausfather demonstrating how a temperature record
-              could be reconstructed from unadjusted observations using R. I implemented my own
-              version in Python, adapting and extending the methodology. That reconstruction now
-              serves as the foundation for simpleTemp’s broader interactive exploration of
-              temperature records and the science behind them.
+              The original simpleTemp analysis, developed in 2021, was adapted from an analysis
+              shared by climate scientist
+              <a href="https://zekehausfather.com/">Zeke Hausfather</a> using R to reconstruct
+              temperature records from unadjusted observations. I reimplemented the analysis in
+              Python and subsequently extended the methodology. The original R implementation is
+              no longer available to me, so I cannot establish precisely which elements were
+              retained. This early analysis became the foundation for simpleTemp’s broader
+              exploration of instrumental temperature records.
             </p>
           </section>
 
@@ -1353,6 +1647,96 @@
               <li><a href="https://github.com/aljones1816/GHCNV4_Analysis#how-the-record-is-built">The method in full</a>, with what changed and why</li>
             </ul>
             <p id="updated"></p>
+          </section>
+
+          <section aria-labelledby="for-educators">
+            <h2 id="for-educators">For educators</h2>
+            <p>
+              The Lab works as a set of short exercises for an introductory university course
+              in climate science, earth science or data analysis. Each link below opens one
+              experiment already set up. Students need a browser and nothing else; the
+              <a href="#how-it-works">walkthrough</a> covers the ideas the exercises rely on
+              and takes about half an hour.
+            </p>
+            <h3>What students should be able to do afterwards</h3>
+            <ul>
+              <li>Explain why a temperature record is built from anomalies and from grid boxes, and not from a plain average of thermometer readings.</li>
+              <li>Tell apart the effect of a bias adjustment from the effect of having data in different places or from different sources.</li>
+              <li>Say what a trend’s ± does and does not cover, and why a short stretch of years supports weaker conclusions than a long one.</li>
+              <li>Test a claim about the record by changing one choice and reading the result.</li>
+            </ul>
+            <h3>Exercises</h3>
+            <p>
+              Ask for a prediction before the link is opened. The numbers move a little with
+              each monthly refresh of the data, so the questions are about patterns.
+            </p>
+            <ol class="exercises">
+              <li>
+                <a href="./?lsurf=combined&amp;cover=1900#lab-coverage">How well was the world observed in 1900?</a>
+                <p>
+                  Which regions have no data on the map? How far does the 1950 to present trend
+                  move when later years are seen only through the boxes observed in 1900, and
+                  what does that suggest about why it moves so little? Then choose Land under
+                  Surface and compare. What can this test not tell you about a place that was
+                  never observed?
+                </p>
+              </li>
+              <li>
+                <a href="./?lsurf=combined&amp;keep=5&amp;omit=&amp;seed=1#lab-sampling">How many places need to be measured?</a>
+                <p>
+                  Keep 5% of the grid boxes, then 1%. Now keep every box and leave out
+                  everything north of 60°N. Why does thinning at random cost so little while
+                  removing one region changes the answer? What does the shaded range describe,
+                  and why is it not an uncertainty range for global temperature?
+                </p>
+              </li>
+              <li>
+                <a href="./?methods=stations,hemispheres&amp;shares=1950#lab-weighting">How does uneven station density influence a simple average?</a>
+                <p>
+                  In 1950, what share of the stations sat between 30°N and 60°N, and what share
+                  of the land? Which way should a plain mean of every station err, and does the
+                  chart agree? Switch on the two methods in between and say what each step
+                  corrects.
+                </p>
+              </li>
+              <li>
+                <a href="./?lsurf=land&amp;ref=1991-2020#lab-baseline">What is the difference between shifting a baseline and recomputing it?</a>
+                <p>
+                  Which of the two leaves the trend exactly as it was, and why must it? Why does
+                  recomputing change the number of stations used? Try 1901–1930. When someone
+                  says a record “uses a different baseline”, which of the two do they usually
+                  mean?
+                </p>
+              </li>
+              <li>
+                <a href="./?lsurf=combined&amp;lfrom=1998&amp;lto=2012#lab-interval">What can a fifteen-year trend show?</a>
+                <p>
+                  Compare the trend for 1998–2012 with its ±. How many other fifteen-year
+                  stretches had a lower trend? Find the shortest stretch ending in the latest
+                  year whose trend is clearly larger than its ±.
+                </p>
+              </li>
+              <li>
+                <a href="#lab-adjustments">Why do the adjustments have different effects over different intervals?</a>
+                <p>
+                  Over the whole record, do the adjustments add to the warming or reduce it, on
+                  land, at sea and for both together? From which start years does the answer at
+                  sea change sign? What happened to the way ships measured the sea around 1940
+                  that could explain it? The
+                  <a href="#idea-ocean">walkthrough’s section on buckets, engine intakes and buoys</a>
+                  has the mechanism.
+                </p>
+              </li>
+            </ol>
+            <h3>Reading the results</h3>
+            <p>
+              Each experiment ends with a result for the settings on show and an interpretation
+              that holds whatever the settings. “Copy link to this experiment” gives an address
+              that reopens it exactly as a student left it, which is a convenient thing to hand
+              in with an answer. Students who program can go a step further and
+              <a href="https://github.com/aljones1816/GHCNV4_Analysis#replicate-it-yourself">reproduce the headline numbers</a>
+              from the source files with one command, then change the method and see what moves.
+            </p>
           </section>
 
           <section aria-labelledby="about-data">
@@ -1427,6 +1811,7 @@
         <p id="sources"></p>
         <p>
           <a href="#about">About simpleTemp</a>, with sources and further reading.
+          <a href="#for-educators">For educators</a>.
           Code and replication steps:
           <a href="https://github.com/aljones1816/GHCNV4_Analysis">github.com/aljones1816/GHCNV4_Analysis</a>
         </p>

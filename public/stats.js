@@ -236,3 +236,22 @@ export function rollingTrends(years, values, length) {
   }
   return runs;
 }
+
+/**
+ * Whether two figures, each rounded for display, fail to subtract to the
+ * rounded difference shown beside them. Differences on this site are taken
+ * before rounding, so the last digit shown can be one out.
+ */
+export function roundsApart(from, to, decimals = 2) {
+  if (!isNumber(from) || !isNumber(to)) return false;
+  const shown = (value) => Number(value.toFixed(decimals));
+  return Math.abs((shown(to) - shown(from)) - shown(to - from)) > 0.5 * 10 ** -decimals;
+}
+
+/** The fewest decimals, above those displayed, at which the subtraction is seen to hold. */
+export function digitsThatAgree(from, to, decimals = 2) {
+  for (let digits = decimals + 1; digits < decimals + 4; digits++) {
+    if (!roundsApart(from, to, digits)) return digits;
+  }
+  return decimals + 4;
+}

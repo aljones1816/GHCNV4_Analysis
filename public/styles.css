@@ -278,6 +278,17 @@ h1 {
   text-wrap: pretty;
 }
 
+.ways {
+  margin-top: 0.375rem;
+  font-size: 0.9375rem;
+  color: var(--ink-secondary);
+}
+
+.ways a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 h2 {
   font-size: clamp(1.375rem, 1.15rem + 0.9vw, 1.75rem);
   font-weight: 720;
@@ -318,7 +329,7 @@ h3 {
 
   /* A section opened from a link stops below the settings, not under them. */
   #the-data .question,
-  #the-data .explainers > div {
+  #the-data .ledger-row {
     scroll-margin-top: 6.5rem;
   }
 }
@@ -612,10 +623,18 @@ input[type="range"] {
 .question,
 .experiment {
   position: relative;
-  margin-top: clamp(2.5rem, 5vw, 3.5rem);
+  margin-top: clamp(2.75rem, 5vw, 3.75rem);
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--axis);
+  scroll-margin-top: 4.5rem;
+}
+
+/* A second figure under the same question starts under a fainter rule. */
+.question > .figure + .figure,
+.experiment > .figure + .figure {
+  margin-top: 2rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--rule);
-  scroll-margin-top: 4.5rem;
 }
 
 .toolbar + .question,
@@ -715,6 +734,51 @@ input[type="range"] {
   color: var(--ink-secondary);
 }
 
+/* Shown only when the rounded figures above do not subtract to the rounded difference. */
+.rail-rounding {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A few named numbers beside a chart. */
+.rail h4 {
+  font-size: 0.9375rem;
+  font-weight: 680;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.625rem;
+}
+
+.facts dt {
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--ink-secondary);
+}
+
+.facts dd {
+  margin-top: 0.125rem;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  font-stretch: 86%;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.fact-note {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  font-stretch: 100%;
+  color: var(--ink-secondary);
+}
+
 @media (min-width: 66rem) {
   .with-rail {
     grid-template-columns: minmax(0, 1fr) 16.5rem;
@@ -734,6 +798,17 @@ input[type="range"] {
   .results > div + div {
     margin-top: 0.75rem;
     padding-top: 0.75rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .rail .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .rail .facts > div + div {
+    margin-top: 0.625rem;
+    padding-top: 0.625rem;
     border-top: 1px solid var(--rule);
   }
 }
@@ -772,8 +847,25 @@ input[type="range"] {
 .figure-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1rem;
+  align-items: center;
+  gap: 0 0.625rem;
   margin-left: auto;
+  font-size: 0.8125rem;
+}
+
+.figure-actions .text-button {
+  font-size: inherit;
+}
+
+/* "Download" names the pair of formats after it, and a rule sets them off from the table switch. */
+.actions-label {
+  color: var(--ink-secondary);
+}
+
+.text-button + .actions-label {
+  margin-left: 0.25rem;
+  padding-left: 0.875rem;
+  border-left: 1px solid var(--rule);
 }
 
 .legend {
@@ -818,7 +910,7 @@ input[type="range"] {
 /* A line that can be switched on and off is a chip. */
 button.legend-item {
   padding: 0 0.625rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--rule);
   cursor: pointer;
 }
 
@@ -828,6 +920,7 @@ button.legend-item:hover {
 
 button.legend-item[aria-pressed="false"] {
   border-style: dashed;
+  border-color: var(--border);
   color: var(--ink-secondary);
 }
 
@@ -1226,66 +1319,129 @@ tbody tr:last-child > * {
   display: none;
 }
 
-/* Method */
+/* Longer explanations: a heading in the margin, the words beside it in a
+   column narrow enough to read, and a rule between one and the next. */
 
-.method {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: 1.5rem 3.5rem;
+.ledger {
   margin-top: 1rem;
 }
 
-.method ol,
-.explainers ul,
+.ledger-row {
+  padding: 1.375rem 0;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: 4.5rem;
+}
+
+.ledger-row:first-child,
+.ledger-row[hidden] + .ledger-row:not([hidden]):nth-child(-n + 3) {
+  padding-top: 0.25rem;
+  border-top: 0;
+}
+
+.ledger-row > h3 {
+  margin-bottom: 0.5rem;
+  text-wrap: balance;
+}
+
+.ledger-body {
+  max-width: 41rem;
+  line-height: 1.55;
+}
+
+.ledger-body > * + * {
+  margin-top: 0.75rem;
+}
+
+.ledger-row.is-wide .ledger-body {
+  max-width: none;
+}
+
+.ledger-row.is-wide .ledger-body > p,
+.ledger-row.is-wide .ledger-body > ul:not(.onward) {
+  max-width: 41rem;
+}
+
+.ledger-body .figure {
+  margin-top: 1.25rem;
+}
+
+.ledger ol,
+.ledger ul:not(.onward),
 .prose ul {
-  margin: 0.625rem 0 0;
   padding-left: 1.25rem;
 }
 
-.method li,
-.explainers li {
-  max-width: 38em;
-  margin-bottom: 0.625rem;
+.prose ul {
+  margin: 0.625rem 0 0;
+}
+
+.ledger li {
   padding-left: 0.2rem;
 }
 
-.method strong,
-.explainers strong {
+.ledger li + li {
+  margin-top: 0.5rem;
+}
+
+.ledger strong {
   font-weight: 650;
 }
 
-.method ol li::marker {
+.ledger ol li::marker {
   font-weight: 650;
   color: var(--ink-secondary);
 }
 
-.explainers ul li::marker,
+.ledger ul li::marker,
 .prose ul li::marker {
   color: var(--axis);
 }
 
-.method-notes p,
-.explainers p {
-  max-width: 38em;
-  margin-top: 0.625rem;
+@media (min-width: 60rem) {
+  .ledger-row {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    gap: 0 2.5rem;
+    align-items: start;
+  }
+
+  .ledger-row > h3 {
+    margin: 0.1rem 0 0;
+  }
 }
 
-.method-notes p:empty {
-  display: none;
-}
+/* From a finding to the experiment that tests it, or the lesson that explains it. */
 
-.explainers {
+.onward {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  gap: 0 3.5rem;
-  margin-top: 0.5rem;
+  gap: 0.25rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
 }
 
-.explainers > div {
-  margin-top: 1.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--rule);
-  scroll-margin-top: 4.5rem;
+.onward li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  margin: 0;
+  padding: 0;
+}
+
+.onward-kind {
+  flex: none;
+  min-width: 9rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.onward-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1.5rem;
 }
 
 .colophon {
@@ -1433,7 +1589,7 @@ tbody tr:last-child > * {
   }
 }
 
-/* The Lab */
+/* The Lab: one experiment on the bench at a time, with the list of them beside it. */
 
 .lab-note {
   margin-top: 0.5rem;
@@ -1446,24 +1602,121 @@ tbody tr:last-child > * {
 }
 
 .lab-toolbar {
-  border-bottom: 0;
+  scroll-margin-top: 3.25rem;
+}
+
+/* The Surface buttons step back for an experiment that does not use them; the label and the note stay readable. */
+.control.is-idle .segmented {
+  opacity: 0.55;
+}
+
+.control.is-idle .segmented button {
+  cursor: default;
 }
 
 .experiment > h2 .q-number {
   margin-right: 0.15em;
 }
 
-/* An experiment's own settings, set apart from the words around them. */
+.experiment[hidden] {
+  display: none;
+}
+
+/* Only one experiment is on show, so each starts straight under the Surface control. */
+.lab .experiment {
+  margin-top: 0;
+  padding-top: 1.125rem;
+  border-top: 0;
+}
+
+/* The list says what each experiment changes and which data it uses. */
+.lab-index a {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.5rem 0 0.5rem 0.75rem;
+}
+
+.index-name {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.index-number {
+  display: inline-block;
+  min-width: 1.25em;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.index-what,
+.index-uses {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--ink-secondary);
+}
+
+.index-uses::before {
+  content: "Data: ";
+}
+
+.lab-index a[aria-current="true"] {
+  background: var(--wash);
+}
+
+@media (min-width: 70rem) {
+  .lab.with-chapters {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: 0 2.75rem;
+  }
+}
+
+/* Each experiment has the same four layers under its question: the settings,
+   what the data then shows, the result in numbers, and how to read it. A small
+   heading names each of the three that are not charts. */
+
+.layer-label {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  font-stretch: 100%;
+  line-height: 1.3;
+  color: var(--ink-secondary);
+}
+
+/* Settings: the one tinted band on the page, so it reads as the thing to handle. */
 .bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin-top: 1.125rem;
+  padding: 0.75rem 1rem 0.875rem;
+  border-radius: 6px;
+  background: var(--wash);
+  font-size: 0.9375rem;
+}
+
+.bench > .layer-label {
+  margin-bottom: -0.5rem;
+}
+
+.bench-data {
+  max-width: 52em;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+.data-tag {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.bench-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.75rem 1.75rem;
-  margin-top: 1rem;
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
-  font-size: 0.9375rem;
 }
 
 .bench .control:has(input[type="range"]) {
@@ -1478,16 +1731,28 @@ tbody tr:last-child > * {
 }
 
 .bench-note {
-  flex: 1 1 16rem;
-  max-width: 40em;
   font-size: 0.875rem;
   color: var(--ink-secondary);
 }
 
-.figure .bench {
+.bench-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.8125rem;
+}
+
+.bench-actions .text-button {
+  font-size: inherit;
+}
+
+/* A setting that belongs to one chart sits with that chart, untinted. */
+.bench.is-local {
   margin-top: 0.5rem;
-  border: 0;
   padding: 0;
+  background: none;
 }
 
 .with-side {
@@ -1506,26 +1771,81 @@ tbody tr:last-child > * {
   }
 }
 
-/* What the experiment found, in the reader's own settings. */
-.result {
-  max-width: 46em;
-  margin-top: 1.25rem;
-  padding-left: 0.875rem;
-  border-left: 3px solid var(--ink);
-  font-size: 1.0625rem;
+/* Result: the numbers the reader's own settings came to, under the firmest rule in the experiment. */
+.finding {
+  margin-top: 1.75rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--ink);
   font-variant-numeric: tabular-nums;
+}
+
+.finding .facts {
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.875rem 2rem;
+  margin-top: 0.5rem;
+}
+
+.finding .facts dd {
+  font-size: 1.5rem;
+}
+
+.finding-text {
+  max-width: 44em;
+  margin-top: 0.875rem;
   text-wrap: pretty;
 }
 
-.result:empty {
-  display: none;
-}
-
-.notice {
-  max-width: 46em;
-  margin-top: 0.875rem;
+/* Interpretation: what holds whatever the settings, in a quieter voice. */
+.reading {
+  max-width: 44em;
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
   color: var(--ink-secondary);
   text-wrap: pretty;
+}
+
+.reading p {
+  margin-top: 0.375rem;
+}
+
+.reading p + p {
+  margin-top: 0.625rem;
+}
+
+/* On to the next experiment. */
+.lab-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.lab-pager a {
+  display: grid;
+  gap: 0.125rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.lab-pager a:hover .pager-name {
+  text-decoration: underline;
+}
+
+.pager-next {
+  margin-left: auto;
+  text-align: right;
+}
+
+.pager-word {
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
+}
+
+.pager-name {
+  font-weight: 650;
 }
 
 /* Paired bars: where the stations are, and where the land is */
@@ -1851,6 +2171,95 @@ tbody tr:last-child > * {
 .predict-outcome strong {
   color: var(--ink);
   font-weight: 650;
+}
+
+/* How each method at sea takes the temperature: three small line drawings in
+   the ink of the page, with one coloured dot for where the thermometer is. */
+
+.mechanisms {
+  margin-top: 1.25rem;
+  padding: 1rem 0 0.25rem;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.mechanism-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: 1.25rem 1.5rem;
+  margin-top: 0.5rem;
+}
+
+.mechanism svg {
+  display: block;
+  width: 100%;
+  max-width: 19rem;
+  height: auto;
+  margin-bottom: 0.5rem;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mechanism .water {
+  fill: var(--wash);
+  stroke: none;
+}
+
+.mechanism .hull {
+  fill: var(--page);
+}
+
+.mechanism .drogue {
+  stroke-dasharray: 3 3;
+}
+
+.mechanism .faint {
+  stroke: var(--ink-secondary);
+  stroke-width: 1;
+}
+
+.mechanism .flow {
+  stroke: var(--ink-secondary);
+  stroke-width: 1.25;
+}
+
+.mechanism .sensor {
+  fill: var(--series-unadjusted);
+  stroke: var(--page);
+  stroke-width: 2;
+}
+
+.mechanism text {
+  fill: var(--ink-secondary);
+  stroke: none;
+  font-size: 11.5px;
+}
+
+.mechanism h4 {
+  font-size: 0.9375rem;
+  font-weight: 680;
+}
+
+.mechanism-when {
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
+}
+
+.mechanism p:last-child {
+  margin-top: 0.375rem;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.legend-dot {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--key);
 }
 
 /* The invented fleet under the invented ocean */
@@ -2211,6 +2620,30 @@ tbody tr:last-child > * {
   margin-top: 0.375rem;
 }
 
+/* Exercises: the question is the link, the prompts sit under it. */
+.prose .exercises {
+  padding-left: 1.5rem;
+}
+
+.prose .exercises li {
+  margin-top: 1rem;
+  padding-left: 0.25rem;
+}
+
+.prose .exercises li::marker {
+  font-weight: 650;
+  color: var(--ink-secondary);
+}
+
+.prose .exercises li > a {
+  font-weight: 650;
+}
+
+.prose .exercises p {
+  margin-top: 0.25rem;
+  color: var(--ink-secondary);
+}
+
 .prose .references {
   padding-left: 0;
   list-style: none;
@@ -2345,6 +2778,8 @@ tbody tr:last-child > * {
   }
 
   .bench input[type="range"],
+  .step-play input[type="range"],
+  .bias-controls.step-play input[type="range"],
   .map-year input[type="range"] {
     height: 2.75rem;
   }

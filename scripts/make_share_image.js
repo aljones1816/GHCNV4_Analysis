@@ -14,8 +14,8 @@ const OUTPUT = path.join(__dirname, '..', 'public', 'share.png');
 
 // Keep the name, the headline, the main chart and the numbers beside it; hide the rest.
 const CARD_STYLE = `
-  .views, #theme-toggle, .deck, #controls, #q-observations > h2, .figure-head, figcaption, .detail,
-  .rail-sentence, .rail-note, #q-adjustments, #q-map, #q-coverage, #q-method, .colophon, .skip { display: none !important; }
+  .views, #theme-toggle, .deck, .ways, #controls, #q-observations > h2, .figure-head, figcaption, .detail,
+  .rail-sentence, .rail-note, .rail-rounding, .onward, #q-adjustments, #q-map, #q-coverage, #q-method, .colophon, .skip { display: none !important; }
   .page { padding: 26px 44px 0; max-width: none; }
   .masthead { border: 0; padding: 0; }
   .wordmark { font-size: 24px; }

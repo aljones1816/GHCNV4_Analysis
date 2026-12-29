@@ -4,7 +4,7 @@
 // draws the pictures and moves them from one step to the next. The arithmetic
 // is in explain-data.js and stats.js.
 
-import { createChart, formatNumber, readTheme, svgElement } from './chart.js';
+import { beforeRounding, createChart, formatNumber, readTheme, svgElement } from './chart.js';
 import {
   BASELINE, FLEET_BIASES, STATIONS, anomaliesFrom, averageAcross, boxAverages, boxShape, correctedFleet, inventedOcean, jumpAt,
   knownRegion, measuredByFleet, monthlyReadings, movedStation, noise, regionEstimates, removeJump, yearlyRecords,
@@ -1359,6 +1359,8 @@ function resultFigure(root, source) {
   stage.append(mount);
   const chart = createChart(mount, { label: '', shape: SHAPE });
   const RECENT = 1980;
+  const rounding = element('p', { className: 'table-note', hidden: true });
+  table.after(rounding);
 
   return () => {
     const theme = readTheme();
@@ -1395,12 +1397,15 @@ function resultFigure(root, source) {
     };
     const surfaces = [['Land', 'global'], ['Ocean', 'ocean'], ['Land and ocean', 'combined']];
     const cell = (textContent) => element('td', { textContent });
+    const sums = [];
     const head = [`Change along the trend`, `Unadjusted, ${first}${EN_DASH}${last}`, `Adjusted, ${first}${EN_DASH}${last}`, 'Adjusted minus unadjusted', `Adjusted minus unadjusted, ${RECENT}${EN_DASH}${last}`];
     table.replaceChildren(element('table', {}, [
       element('thead', {}, [element('tr', {}, head.map((textContent) => element('th', { scope: 'col', textContent })))]),
       element('tbody', {}, surfaces.map(([name, region]) => {
         const raw = change(region, 'raw', first);
         const adjusted = change(region, 'adjusted', first);
+        const sum = beforeRounding(raw, adjusted);
+        if (sum) sums.push(`${name.toLowerCase()}, ${sum}`);
         return element('tr', {}, [
           element('th', { scope: 'row', textContent: name }),
           cell(signed(raw)), cell(signed(adjusted)), cell(signed(adjusted - raw)),
@@ -1408,6 +1413,9 @@ function resultFigure(root, source) {
         ]);
       })),
     ]));
+
+    rounding.hidden = sums.length === 0;
+    rounding.textContent = sums.length ? `Each difference is taken before rounding, so its last digit can be one away from the two figures beside it: ${sums.join('; ')}.` : '';
 
     const raw = change('combined', 'raw', first);
     const adjusted = change('combined', 'adjusted', first);

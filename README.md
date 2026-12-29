@@ -7,15 +7,17 @@ The site is at https://simpletemp.alanjones.dev. This repository holds everythin
 The site has four views:
 
 - **Data.** Five questions in order: what the observations show, how the adjusted and unadjusted records differ, where the anomalies are, how complete the coverage is, and how the results are calculated. Land and ocean together, land only or ocean only; by region and period; with the published records from NASA and from the Met Office and the Climatic Research Unit to compare.
-- **Lab.** Six experiments on the real data. Each changes one choice (how many places are measured, which regions are missing, how stations are weighted, the reference period, the years a trend is fitted to, the adjustments) and works the record out again.
+- **Lab.** Six experiments on the real data. Each changes one choice (how many places are measured, which regions are missing, how stations are weighted, the reference period, the years a trend is fitted to, the adjustments) and works the record out again. One experiment is on show at a time, laid out the same way each time: the question, its settings and the data it uses, the charts, the result in numbers, and how to read it. Each can be reset on its own and has its own link.
 - **Walkthrough.** A lesson in four parts, from one thermometer to a global record, with a figure to step through for each idea. Invented examples are labelled as invented.
-- **About.** Where the project came from, the data it uses, and the literature behind it.
+- **About.** Where the project came from, the data it uses, the literature behind it, and a short set of exercises for teaching, each a link that opens one experiment already set up.
 
-Every setting is kept in the address, so a copied link reopens the same view.
+Every setting is kept in the address, so a copied link reopens the same view. In the Lab, "Copy link to this experiment" gives an address with that experiment's settings alone, such as `?lsurf=land&ref=1991-2020#lab-baseline`.
+
+Figures are shown to 0.01 °C and tables of the data to the 0.001 °C the files hold. A difference is always worked out from the unrounded values, so now and then it is one digit away from what the two rounded figures beside it would give (+1.46 and +1.29 with a difference of −0.16). Wherever that happens the page writes the subtraction out next to them with enough decimal places to show it, and `replicate.py` does the same.
 
 ## Acknowledgments
 
-The original simpleTemp analysis, developed in 2021, was inspired by an analysis shared by climate scientist Zeke Hausfather demonstrating how a temperature record could be reconstructed from unadjusted observations using R. I implemented my own version in Python, adapting and extending the methodology. That reconstruction now serves as the foundation for simpleTemp's broader interactive exploration of temperature records and the science behind them.
+The original simpleTemp analysis, developed in 2021, was adapted from an analysis shared by climate scientist [Zeke Hausfather](https://zekehausfather.com/) using R to reconstruct temperature records from unadjusted observations. I reimplemented the analysis in Python and subsequently extended the methodology. The original R implementation is no longer available to me, so I cannot establish precisely which elements were retained. This early analysis became the foundation for simpleTemp's broader exploration of instrumental temperature records.
 
 ## History
 
@@ -72,13 +74,14 @@ Global temperature change along the fitted trend, 1900-2025
   Unadjusted:                 +1.46 C
   Adjusted:                   +1.29 C
   Adjusted minus unadjusted:  -0.16 C
+    (before rounding: 1.292 - 1.455 = -0.163)
 Independent check on the unadjusted line, from NOAA's ICOADS box averages at sea
   Unadjusted, ICOADS at sea:  +1.46 C
   Typical gap between the two unadjusted lines in a year: 0.02 C
 Yearly values are in data/clean/replication_combined_annual.csv
 ```
 
-The first three are the numbers beside the first chart on the site. They shift slightly from month to month as the source files are updated. The third is worked out before rounding, so it can differ by one in the last digit from the difference of the two numbers above it. The site computes the same numbers in the browser from monthly values rounded to four decimals, so its last digit can also differ by one.
+The first three are the numbers beside the first chart on the site. They shift slightly from month to month as the source files are updated. The third is worked out before rounding, so it can differ by one in the last digit from the difference of the two numbers above it. When it does, as here, the script prints the subtraction with one more digit, and the site does the same beside its own figures: every difference on the site is taken before rounding, and wherever the rounded figures on show do not subtract to it, the unrounded subtraction is written out next to them. The site computes these numbers in the browser from monthly values rounded to four decimals, so its last digit can also differ by one from the script's.
 
 The difference is negative because, over the whole record, the corrections at sea remove more warming than the corrections on land add. From 1950 or 1980 the corrections add warming, as the site shows when you choose those years.
 
@@ -170,7 +173,7 @@ The adjusted line goes through the same steps from NOAA's adjusted file. Regiona
 
 ### The sea surface
 
-There are no fixed stations at sea, and this project does not process individual ship and buoy reports. It uses two published products.
+Most historical observations at sea were made from ships under way, so there are few long records at one spot to treat as stations, and this project does not process individual ship and buoy reports. It uses two published products.
 
 **The comparison pair is HadSST4, with and without bias corrections.** The Met Office publishes HadSST.4 as monthly anomalies from 1961–1990 on a 5° grid, in two versions built from the same reports with the same quality control and gridding: one with its bias corrections, and one "unadjusted" that the user guide provides for quantifying those corrections. `read_hadsst_pair` reads both and keeps the box-months both have (the adjusted grid is a subset of the unadjusted one; about 9,900 box-months are set aside). Both then go through the same area-weighted average. The gap between the two ocean lines is therefore the Met Office's bias corrections and nothing else that this project can identify: same reports, same gridding, same boxes, same averaging.
 
@@ -241,7 +244,7 @@ Two other things changed at the same time. The sign convention for differences i
 ## The parts of the repository
 
 - **The pipeline** (`main.py` and `scripts/`), in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region, and the agreement between the two unadjusted ocean versions), `grid-combined.json`, `grid.json` and `grid-ocean.json` (yearly values per grid box, for the maps and the Lab), and `lab.json`. The monthly series are also saved as CSV files in `data/clean/`.
-- **The website** (`public/`), a static page with no server and no build step. `app.js` is the Data view and the routing between views, `lab.js` the Lab, `explain.js` and `explain-data.js` the walkthrough, `chart.js`, `map.js` and `heat.js` the drawing, `stats.js` and `gridmath.js` the arithmetic, and `nav.js` the chapter list beside the Lab and the walkthrough. All the words are in `index.html`.
+- **The website** (`public/`), a static page with no server and no build step. `app.js` is the Data view and the routing between views, `lab.js` the Lab, `explain.js` and `explain-data.js` the walkthrough, `chart.js`, `map.js` and `heat.js` the drawing, `stats.js` and `gridmath.js` the arithmetic, and `nav.js` the chapter list beside the walkthrough. All the words are in `index.html`.
 
 `#lab`, `#how-it-works` and `#about` in the address open those views; `#lab-baseline`, `#part-3`, `#idea-trend` and the like open them at one section.
 
