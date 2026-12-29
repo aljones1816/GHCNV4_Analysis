@@ -1,4 +1,4 @@
-// The "How it works" tab: a lesson in four parts. Each figure starts on the
+// The walkthrough: a lesson in four parts. Each figure starts on the
 // "before", and the reader presses a button, named for what it does, to cause
 // each "after". The words, captions included, are in index.html; this file
 // draws the pictures and moves them from one step to the next. The arithmetic
@@ -6,8 +6,8 @@
 
 import { createChart, formatNumber, readTheme, svgElement } from './chart.js';
 import {
-  BASELINE, STATIONS, anomaliesFrom, averageAcross, boxAverages, boxShape, jumpAt, knownRegion, monthlyReadings,
-  movedStation, noise, regionEstimates, removeJump, yearlyRecords,
+  BASELINE, FLEET_BIASES, STATIONS, anomaliesFrom, averageAcross, boxAverages, boxShape, correctedFleet, inventedOcean, jumpAt,
+  knownRegion, measuredByFleet, monthlyReadings, movedStation, noise, regionEstimates, removeJump, yearlyRecords,
 } from './explain-data.js';
 import { binColor } from './map.js';
 import { difference, isNumber, linearTrend, periodMeans, rebaselineMonthly } from './stats.js';
@@ -125,6 +125,11 @@ function crossFade(stage, change) {
  * element holding those controls. On the last step it takes the button's
  * place, and what the reader finds out is put where the caption was with
  * say(). Returns { redraw, enable, fill, say }.
+ *
+ * A step can ask the reader to guess what it will show before they press its
+ * button: its <li> carries data-predict="Question|First answer|Second|Third"
+ * and data-outcome, the number of the answer that is right, counting from 0.
+ * Guessing is optional, and the button works either way.
  */
 function stepper(figure, show, play = null) {
   const list = figure.querySelector('.steps');
@@ -150,10 +155,47 @@ function stepper(figure, show, play = null) {
     row.append(play);
   }
   row.append(element('div', { className: 'step-where' }, [back, again, count]));
-  figure.append(row, live);
+  const predict = element('div', { className: 'predict', hidden: true });
+  figure.append(row, predict, live);
 
   let index = 0;
   let enabled = true;
+  const guesses = new Map();
+  const askedBy = (caption) => {
+    if (!caption || !caption.dataset.predict) return null;
+    const [question, ...options] = caption.dataset.predict.split('|');
+    return { question, options, outcome: Number(caption.dataset.outcome) };
+  };
+  const lower = (words) => words[0].toLowerCase() + words.slice(1);
+
+  /** Under the button: the guess the next step asks for, or what came of the guess made for this one. */
+  const paintPrediction = () => {
+    const ahead = askedBy(captions[index + 1]);
+    const behind = askedBy(captions[index]);
+    if (ahead) {
+      const choices = ahead.options.map((option, i) => {
+        const button = element('button', { type: 'button', className: 'quiet-button', textContent: option });
+        button.setAttribute('aria-pressed', String(guesses.get(index + 1) === i));
+        button.addEventListener('click', () => {
+          guesses.set(index + 1, i);
+          paintPrediction();
+          predict.querySelectorAll('button')[i].focus();
+        });
+        return button;
+      });
+      const group = element('div', { className: 'control-row choices' }, choices);
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', 'Your guess');
+      predict.replaceChildren(element('span', { className: 'predict-question', textContent: `A guess first, if you like. ${ahead.question}` }), group);
+    } else if (behind && guesses.has(index)) {
+      const guess = guesses.get(index);
+      const verdict = guess === behind.outcome ? 'That is what happened.' : `What happened: ${lower(behind.options[behind.outcome])}.`;
+      predict.replaceChildren(element('p', { className: 'predict-outcome' }, [
+        `You expected: ${lower(behind.options[guess])}. `, element('strong', { textContent: verdict }),
+      ]));
+    }
+    predict.hidden = !ahead && !(behind && guesses.has(index));
+  };
 
   const say = (words) => {
     own.textContent = words || '';
@@ -178,10 +220,15 @@ function stepper(figure, show, play = null) {
     for (const button of [next, back, again]) button.disabled = !enabled;
     figure.dataset.step = index + 1;
     show(index, from);
-    if (announce) live.textContent = captions[index].textContent.replace(/\s+/g, ' ').trim();
+    paintPrediction();
+    if (announce) {
+      const outcome = predict.querySelector('.predict-outcome');
+      live.textContent = `${captions[index].textContent.replace(/\s+/g, ' ').trim()}${outcome ? ` ${outcome.textContent}` : ''}`;
+    }
   };
 
   const restart = () => {
+    guesses.clear();
     index = 0;
     paint(null, true);
     next.focus();
@@ -223,7 +270,7 @@ function stepper(figure, show, play = null) {
   };
 }
 
-/** The key to a chart's lines, rebuilt for each step: [{ name, color, style }], where style may be 'thin' or 'dashed'. */
+/** The key to a chart's lines, rebuilt for each step: [{ name, color, style }], where style may be 'thin', 'dashed', 'long' or 'dot'. */
 function showKeys(holder, keys) {
   holder.replaceChildren(...keys.map((key) => {
     const mark = element('span', { className: `legend-key ${key.style || ''}` });
@@ -295,10 +342,10 @@ function chartFigure(figure, source, build, play = null) {
   };
 }
 
-/** The whole globe as one value per year, for one of the site's series, on a chosen baseline. */
-function globalYearly(data, id, baseline) {
+/** One value per year for one of the site's series, on a chosen baseline: the whole globe unless another region is named. */
+function globalYearly(data, id, baseline, region = 'combined') {
   const count = data.last_complete_year - data.first_year + 1;
-  return periodMeans(rebaselineMonthly(data.monthly.combined[id], data.first_year, baseline), count, ALL_MONTHS);
+  return periodMeans(rebaselineMonthly(data.monthly[region][id], data.first_year, baseline), count, ALL_MONTHS);
 }
 
 /** How much a fitted line rises from its first year to its last. */
@@ -415,7 +462,7 @@ function anomalyFigure(root) {
     };
     const three = [
       { name: 'Mountain', color: theme.series.raw, values: mountain.anomalies },
-      { name: 'Coast', color: theme.series.crutem, values: coast.anomalies },
+      { name: 'Coast', color: theme.series.adjusted, values: coast.anomalies },
       { name: 'Desert', color: theme.series.giss, values: desert.anomalies },
     ];
     const together = {
@@ -449,7 +496,7 @@ function anomalyFigure(root) {
   return steps.redraw;
 }
 
-/* ---------- 2. A few stations can't give the temperature, but they can give the change ---------- */
+/* ---------- 2. A few stations, and what they can and cannot give ---------- */
 
 function sampleFigure(root) {
   const figure = root.querySelector('#fig-sample');
@@ -462,7 +509,7 @@ function sampleFigure(root) {
   const COLD = hottestFirst.slice(-8);
   const SPREAD = [1, 5, 19, 23, 25, 29, 43, 47];
   // Temperatures are coloured by how far they sit from the region's usual 15 °C,
-  // anomalies on the steps the map on the data tab uses.
+  // anomalies on the steps the map of the data uses.
   const views = {
     reading: { id: 'reading', edges: [1, 3, 6, 9, 12], centre: 15 },
     anomaly: { id: 'anomaly', edges: [0.25, 0.75, 1.5, 2.5, 4], centre: 0 },
@@ -653,7 +700,7 @@ function sampleFigure(root) {
   return steps.redraw;
 }
 
-/* ---------- 3. Anomalies keep the average honest when stations come and go ---------- */
+/* ---------- 3. Stations come and go ---------- */
 
 function stationsFigure(root) {
   const figure = root.querySelector('#fig-stations');
@@ -842,7 +889,7 @@ function areaPicture(root) {
   };
 }
 
-/* ---------- 5. The baseline decides where zero is ---------- */
+/* ---------- 5. The baseline sets where zero is ---------- */
 
 function baselineFigure(root, source) {
   const figure = root.querySelector('#fig-baseline');
@@ -858,14 +905,14 @@ function baselineFigure(root, source) {
     const years = yearsFrom(first, last);
     const values = globalYearly(data, 'raw', [start, start + LENGTH - 1]);
     return {
-      label: `Line chart of global temperature from raw readings, measured from the ${name(start)} average.`,
+      label: `Line chart of global temperature from unadjusted observations, measured from the ${name(start)} average.`,
       xs: years,
       labels: years.map(String),
       domain: [first, last],
       range,
       spans: [{ from: start, to: start + LENGTH - 1, label: 'Baseline' }],
       layers: [{ id: 'raw', color: theme.series.raw, kind: 'annual', values }],
-      rows: [{ name: 'Raw readings', color: theme.series.raw, values }],
+      rows: [{ name: 'Unadjusted', color: theme.series.raw, values }],
     };
   };
   const built = (theme) => {
@@ -938,7 +985,7 @@ function trendFigure(root, source) {
     };
     const unfitted = {
       ...base,
-      label: `Line chart of global temperature from raw readings, year by year from ${first} to ${last}.`,
+      label: `Line chart of global temperature from unadjusted observations, year by year from ${first} to ${last}.`,
       layers: [{ id: 'all', color: theme.series.raw, kind: 'annual', values }],
       rows: [{ ...yearly, values }],
       keys: [yearly],
@@ -1002,7 +1049,7 @@ function trendFigure(root, source) {
   };
 }
 
-/* ---------- 7. An adjustment removes a jump the weather didn't cause ---------- */
+/* ---------- 7. Finding and removing a jump at one station ---------- */
 
 function adjustmentFigure(root) {
   const figure = root.querySelector('#fig-adjustment');
@@ -1095,6 +1142,210 @@ function adjustmentFigure(root) {
   return steps.redraw;
 }
 
+/* ---------- 8. At sea, the way of measuring changed more than once ---------- */
+
+function oceanFigure(root, source) {
+  const figure = root.querySelector('#fig-ocean');
+  const play = figure.querySelector('[data-role="own"]');
+  const sliders = { bucket: figure.querySelector('#bias-bucket'), intake: figure.querySelector('#bias-intake') };
+  const outputs = { bucket: figure.querySelector('#bias-bucket-value'), intake: figure.querySelector('#bias-intake-value') };
+  const ocean = inventedOcean();
+  const { years, truth, shares, recent } = ocean;
+  const FIRST = years[0];
+  const LAST = years[years.length - 1];
+  const labels = years.map(String);
+  const measured = measuredByFleet(ocean);
+  const corrected = correctedFleet(ocean, measured);
+  const upTo = (values, year) => values.map((value, i) => (years[i] <= year ? value : null));
+  const since = recent - FIRST;
+  const fitFrom = (values, from = 0) => linearTrend(years.slice(from), values.slice(from));
+  const rise = (values, from = 0) => fitFrom(values, from).slope * (LAST - years[from]);
+  const axis = (lists) => extent(lists).map((value, i) => value + (i ? 0.15 : -0.15));
+  const range = axis([truth, measured]);
+  // Wide enough for anything the reader's own biases can do, so the axis holds still while they drag.
+  const widest = axis([truth, measuredByFleet(ocean, { bucket: -0.6, intake: 0, buoy: 0 }), measuredByFleet(ocean, { bucket: 0, intake: 0.4, buoy: 0 })]);
+
+  const fleetHolder = figure.querySelector('[data-role="fleet"]');
+  const fleetLegend = element('div', { className: 'legend' });
+  fleetHolder.before(fleetLegend);
+  const fleetChart = createChart(fleetHolder, { label: '', shape: { ratio: 0.2, least: 120, most: 150 } });
+  const METHODS = [
+    { id: 'bucket', name: 'Buckets' },
+    { id: 'intake', name: 'Engine intakes', style: 'long' },
+    { id: 'buoy', name: 'Buoys', style: 'dot' },
+  ];
+  // The years each step is about, shaded on the chart of the fleet.
+  const ERAS = [null, [FIRST, 1938], [1939, 1979], [1980, LAST], null, null, null];
+
+  const modelWith = (theme, mine, more = {}) => ({
+    xs: years,
+    labels,
+    domain: [FIRST, LAST],
+    range,
+    layers: [
+      { id: 'measured', color: theme.series.raw, kind: 'annual', values: mine },
+      { id: 'truth', color: theme.ink, kind: 'annual', values: truth, thin: true },
+    ],
+    rows: [
+      { name: 'True sea temperature', color: theme.ink, values: truth },
+      { name: 'As measured', color: theme.series.raw, values: mine },
+    ],
+    keys: [{ name: 'True sea temperature', color: theme.ink, style: 'thin' }, { name: 'As measured by the fleet', color: theme.series.raw }],
+    ...more,
+  });
+
+  const { steps, draw, after } = chartFigure(figure, null, (theme) => {
+    const truthKey = { name: 'True sea temperature', color: theme.ink, style: 'thin' };
+    const correctedKey = { name: 'Corrected', color: theme.series.adjusted };
+    const whole = fitFrom(measured);
+    const late = fitFrom(measured, since);
+    const line = (fit, from) => years.map((year) => (year >= from ? fit.at(year) : null));
+    return {
+      models: [
+        {
+          ...modelWith(theme, years.map(() => null)),
+          label: 'Line chart of the true temperature of an invented ocean, rising steadily from 1900 to 2020.',
+          rows: [{ name: 'True sea temperature', color: theme.ink, values: truth }],
+          keys: [truthKey],
+        },
+        modelWith(theme, upTo(measured, 1938), {
+          label: 'The same chart with the fleet’s measurements up to 1938, which run below the true line by a steady amount.',
+        }),
+        modelWith(theme, upTo(measured, recent - 1), {
+          events: [{ at: 1940, label: 'Fleet changes' }],
+          label: 'The measurements continue to 1979. Around 1940 they jump from below the true line to above it.',
+        }),
+        modelWith(theme, measured, {
+          events: [{ at: recent, label: 'Buoys arrive' }],
+          label: 'The measurements continue to 2020. After 1980 they drift back down towards the true line.',
+        }),
+        modelWith(theme, measured, {
+          spans: [{ from: recent, to: LAST, label: `Since ${recent}` }],
+          layers: [
+            { id: 'fit-whole', color: theme.series.raw, kind: 'trend', values: line(whole, FIRST) },
+            { id: 'fit-late', color: theme.series.raw, kind: 'trend', values: line(late, recent) },
+            { id: 'measured', color: theme.series.raw, kind: 'annual', values: measured },
+            { id: 'truth', color: theme.ink, kind: 'annual', values: truth, thin: true },
+          ],
+          label: 'The measured line with two fitted trends: one over the whole record, steeper than the truth, and one since 1980, shallower than the truth.',
+        }),
+        {
+          ...modelWith(theme, measured),
+          layers: [
+            { id: 'measured', color: theme.series.raw, kind: 'annual', values: measured, thin: true },
+            { id: 'corrected', color: theme.series.adjusted, kind: 'annual', values: corrected },
+            { id: 'truth', color: theme.ink, kind: 'annual', values: truth, thin: true },
+          ],
+          rows: [
+            { name: 'True sea temperature', color: theme.ink, values: truth },
+            { name: 'As measured', color: theme.series.raw, values: measured },
+            { name: 'Corrected', color: theme.series.adjusted, values: corrected },
+          ],
+          keys: [truthKey, { name: 'As measured by the fleet', color: theme.series.raw, style: 'thin' }, correctedKey],
+          label: 'The corrected measurements lie on the true line for the whole record.',
+        },
+        modelWith(theme, measured, { range: widest, label: 'The true line and the measurements, with the size of each bias set by the reader.' }),
+      ],
+      how: ['cut', 'fade', 'fade', 'fade', 'fade', 'fade', 'fade'],
+      values: {
+        'true-slope': plain(ocean.perDecade, 2),
+        'true-rise': signed(rise(truth)),
+        first: String(FIRST),
+        last: String(LAST),
+        'bucket-bias': plain(Math.abs(FLEET_BIASES.bucket)),
+        'intake-bias': plain(FLEET_BIASES.intake),
+        'war-jump': plain((measured[1942 - FIRST] - truth[1942 - FIRST]) - (measured[1938 - FIRST] - truth[1938 - FIRST])),
+        'measured-rise': signed(rise(measured)),
+        recent: String(recent),
+        'measured-recent': signed(rise(measured, since)),
+        'true-recent': signed(rise(truth, since)),
+      },
+    };
+  }, play);
+
+  const biasWords = (value, cold) => (value === 0 ? 'true' : `${formatNumber(Math.abs(value), 2)}${DEGREES} ${cold ? 'cold' : 'warm'}`);
+  // The bucket's slider gives the size of its bias; the bias itself is cold, so negative.
+  const own = () => ({ bucket: -Number(sliders.bucket.value), intake: Number(sliders.intake.value), buoy: 0 });
+  const showOwn = (theme, tell) => {
+    const biases = own();
+    outputs.bucket.textContent = biasWords(biases.bucket, true);
+    outputs.intake.textContent = biasWords(biases.intake, false);
+    const mine = measuredByFleet(ocean, biases);
+    draw(modelWith(theme, mine, { range: widest, label: 'The true line and the measurements, with the size of each bias set by the reader.' }), theme);
+    if (!tell) return;
+    steps.say(biases.bucket === 0 && biases.intake === 0
+      ? 'With no bias in either method the fleet measures the truth, however its mix changes.'
+      : `With these biases the measured line rises ${signed(rise(mine))} over the whole record against a true ${signed(rise(truth))}, `
+        + `and ${signed(rise(mine, since))} since ${recent} against a true ${signed(rise(truth, since))}.`);
+  };
+  for (const slider of Object.values(sliders)) slider.addEventListener('input', () => showOwn(readTheme(), true));
+
+  let shownStep = -1;
+  after((index, built, theme) => {
+    const era = ERAS[index];
+    showKeys(fleetLegend, METHODS.map((method) => ({ name: method.name, color: theme.ink, style: method.style })));
+    fleetChart.update({
+      label: 'Line chart of the share of each year’s readings taken with buckets, engine intakes and buoys in the invented fleet.',
+      xs: years,
+      labels,
+      domain: [FIRST, LAST],
+      range: [0, 100],
+      zeroBased: true,
+      spans: era ? [{ from: era[0], to: era[1] }] : [],
+      layers: METHODS.map((method) => ({
+        id: method.id, color: theme.ink, kind: 'annual', dash: method.style, values: shares.map((share) => share[method.id] * 100),
+      })),
+      rows: METHODS.map((method) => ({ name: method.name, color: theme.ink, dash: method.style, values: shares.map((share) => share[method.id] * 100) })),
+      format: (value) => `${Math.round(value)}%`,
+      tickFormat: (tick) => `${tick}%`,
+    }, theme);
+    const last = built.models.length - 1;
+    if (index === last) {
+      // Arriving at the last step starts from the sizes the lesson used; a redraw keeps the reader's own.
+      if (shownStep !== last) {
+        sliders.bucket.value = -FLEET_BIASES.bucket;
+        sliders.intake.value = FLEET_BIASES.intake;
+      }
+      showOwn(theme, false);
+    }
+    shownStep = index;
+  });
+
+  // What the real corrections do to the real ocean, once the data is here.
+  const real = root.querySelector('[data-role="ocean-real"]');
+  const showReal = () => {
+    const data = source.data();
+    real.hidden = !data;
+    if (!data) return;
+    const span = yearsFrom(data.first_year, data.last_complete_year);
+    const effect = (from) => {
+      const at = from - data.first_year;
+      const [adjusted, raw] = ['adjusted', 'raw'].map((id) => {
+        const fit = linearTrend(span.slice(at), globalYearly(data, id, BASELINE, 'ocean').slice(at));
+        return fit.slope * (span[span.length - 1] - from);
+      });
+      return adjusted - raw;
+    };
+    const whole = effect(data.first_year);
+    const late = effect(recent);
+    const pattern = whole < 0 && late > 0
+      ? 'The real record has the same shape: the corrections take warming away over the long run and add some over recent decades.'
+      : 'In the real record the corrections also differ between the long run and recent decades.';
+    real.replaceChildren(
+      `${pattern} Over ${data.first_year}${EN_DASH}${data.last_complete_year} the Met Office’s corrections change the trend of the global ocean by ${signed(whole)}; `
+      + `from ${recent} they change it by ${signed(late)}. `,
+      element('a', { href: './?region=ocean', textContent: 'See the ocean record' }),
+      ' ',
+      element('a', { href: './?lsurf=ocean#lab-adjustments', textContent: 'See the effect for every start year in the Lab' }),
+    );
+  };
+
+  return () => {
+    steps.redraw();
+    showReal();
+  };
+}
+
 /* ---------- All the corrections, added up ---------- */
 
 function resultFigure(root, source) {
@@ -1103,14 +1354,16 @@ function resultFigure(root, source) {
   const message = figure.querySelector('.plot-message');
   const legend = figure.querySelector('.legend');
   const caption = figure.querySelector('[data-role="result"]');
+  const table = figure.querySelector('[data-role="result-table"]');
   const mount = element('div', { className: 'plot' });
   stage.append(mount);
   const chart = createChart(mount, { label: '', shape: SHAPE });
+  const RECENT = 1980;
 
   return () => {
     const theme = readTheme();
     const data = source.data();
-    for (const node of [stage, legend, caption]) node.hidden = !data;
+    for (const node of [stage, legend, caption, table]) node.hidden = !data;
     message.hidden = Boolean(data);
     if (!data) {
       message.textContent = source.failed() ? 'The temperature data didn’t load. Reload the page to try again.' : 'Loading temperature data…';
@@ -1120,29 +1373,52 @@ function resultFigure(root, source) {
     const last = data.last_complete_year;
     const years = yearsFrom(first, last);
     const lines = [
-      { id: 'adjusted', name: 'Adjusted readings', color: theme.series.adjusted },
-      { id: 'raw', name: 'Raw readings', color: theme.series.raw },
+      { id: 'adjusted', name: 'Adjusted', color: theme.series.adjusted },
+      { id: 'raw', name: 'Unadjusted', color: theme.series.raw },
     ].map((line) => ({ ...line, values: globalYearly(data, line.id, BASELINE) }));
     chart.update({
-      label: `Line chart of global temperature from ${first} to ${last}, from raw readings and from adjusted readings. The two lines run close together.`,
+      label: `Line chart of global temperature from ${first} to ${last}, from unadjusted and from adjusted observations. The two lines run close together.`,
       xs: years,
       labels: years.map(String),
       domain: [first, last],
       layers: lines.map((line) => ({ id: line.id, color: line.color, kind: 'annual', values: line.values })),
       rows: [...lines].reverse(),
+      endLabels: lines.map((line) => ({ id: line.id, text: line.name })),
     }, theme);
     showKeys(legend, [...lines].reverse());
 
-    // The same measure, and the same verdict, as the tiles the data tab opens on.
-    const [adjusted, raw] = lines.map((line) => riseAlong(linearTrend(years, line.values)));
+    // The same measure as the numbers beside the first chart of the data: the change along the fitted trend.
+    const change = (region, id, from) => {
+      const at = from - first;
+      const fit = linearTrend(years.slice(at), globalYearly(data, id, BASELINE, region).slice(at));
+      return fit.slope * (last - from);
+    };
+    const surfaces = [['Land', 'global'], ['Ocean', 'ocean'], ['Land and ocean', 'combined']];
+    const cell = (textContent) => element('td', { textContent });
+    const head = [`Change along the trend`, `Unadjusted, ${first}${EN_DASH}${last}`, `Adjusted, ${first}${EN_DASH}${last}`, 'Adjusted minus unadjusted', `Adjusted minus unadjusted, ${RECENT}${EN_DASH}${last}`];
+    table.replaceChildren(element('table', {}, [
+      element('thead', {}, [element('tr', {}, head.map((textContent) => element('th', { scope: 'col', textContent })))]),
+      element('tbody', {}, surfaces.map(([name, region]) => {
+        const raw = change(region, 'raw', first);
+        const adjusted = change(region, 'adjusted', first);
+        return element('tr', {}, [
+          element('th', { scope: 'row', textContent: name }),
+          cell(signed(raw)), cell(signed(adjusted)), cell(signed(adjusted - raw)),
+          cell(signed(change(region, 'adjusted', RECENT) - change(region, 'raw', RECENT))),
+        ]);
+      })),
+    ]));
+
+    const raw = change('combined', 'raw', first);
+    const adjusted = change('combined', 'adjusted', first);
     const gap = adjusted - raw;
     const size = formatNumber(Math.abs(gap), 2);
     let verdict;
-    if (Number(size) === 0) verdict = 'The adjustments make no difference to the warming.';
-    else if (gap > 0) verdict = `The adjustments add ${size}${DEGREES} to the warming.`;
-    else verdict = `Here the adjustments take ${size}${DEGREES} off the warming.`;
-    caption.textContent = `Real data: the whole globe, land and ocean. Along the straight line since ${first} the raw readings warm `
-      + `${plain(raw, 2)} and the adjusted readings ${plain(adjusted, 2)}. ${verdict} This is the chart the data tab opens on.`;
+    if (Number(size) === 0) verdict = 'the adjustments make no difference to the trend';
+    else if (gap > 0) verdict = `the adjustments add ${size}${DEGREES}`;
+    else verdict = `the adjustments take ${size}${DEGREES} off`;
+    caption.textContent = `Real data. Along the fitted trend since ${first} the unadjusted global record warms ${plain(raw, 2)} and the adjusted one ${plain(adjusted, 2)}: `
+      + `${verdict}. The warming is there before any correction is made; the corrections change its size by about ${Math.round((100 * Math.abs(gap)) / Math.abs(adjusted))}%.`;
   };
 }
 
@@ -1161,6 +1437,7 @@ export function createExplainer(root, source) {
     baselineFigure(root, source),
     trendFigure(root, source),
     adjustmentFigure(root),
+    oceanFigure(root, source),
     resultFigure(root, source),
   ];
   const render = () => {

@@ -6,29 +6,44 @@
   font-display: swap;
 }
 
-/* Colour roles. The adjusted line is a neutral slate so that it stays apart from
-   the three hues for every kind of colour vision. The map steps are a blue and
-   a red ramp matched in lightness, light near zero in light mode and dark near
-   zero in dark mode. Light values first; the dark set is declared twice below so the
-   toggle beats the OS setting in both directions. */
+/* Colour roles.
+
+   Lines: colour says which kind of record a line is. Blue is this site's
+   unadjusted record, orange its adjusted one, green a record published by
+   someone else. Within a kind, lines differ by dash. The three hues were
+   checked for separation under protanopia, deuteranopia and tritanopia, in
+   both themes, against the page colour.
+
+   Maps: a blue and a red ramp matched in lightness around a neutral grey, and
+   a hatch for "no data", which is never the same as the grey for "near zero".
+   Coverage uses a separate one-hue ramp so it is not read as warm or cool.
+
+   Light values first; the dark set is declared twice below so the toggle beats
+   the OS setting in both directions. */
 :root {
   color-scheme: light;
-  --page: #edf1f4;
+  --page: #f5f7f8;
   --surface: #ffffff;
   --ink: #13212c;
-  --ink-secondary: #566571;
-  --grid: #e3e8ec;
-  --axis: #bcc6cd;
-  --border: rgba(19, 33, 44, 0.14);
+  --ink-secondary: #50606c;
+  --grid: #e2e7eb;
+  --axis: #b5c0c8;
+  --border: rgba(19, 33, 44, 0.2);
+  --rule: rgba(19, 33, 44, 0.13);
   --wash: rgba(19, 33, 44, 0.06);
   --focus: #1b64be;
-  --series-raw: #257de0;
-  --series-adjusted: #566571;
-  --series-giss: #f47230;
-  --series-crutem: #00b894;
-  --map-land: #f3f5f7;
-  --map-coast: #aab5bd;
-  --map-middle: #dde3e8;
+  --series-unadjusted: #1f6fd0;
+  --series-adjusted: #d9601f;
+  --series-published: #0a9478;
+  --seq-1: #dbe3e9;
+  --seq-2: #b3c2cd;
+  --seq-3: #8499a8;
+  --seq-4: #556c7c;
+  --seq-5: #2a4152;
+  --map-land: #e7ecef;
+  --map-coast: #96a3ad;
+  --map-missing: #c3cdd4;
+  --map-middle: #d2d9df;
   --map-cool-1: #b6d5f8;
   --map-cool-2: #84b9f3;
   --map-cool-3: #338ced;
@@ -44,22 +59,28 @@
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) {
     color-scheme: dark;
-    --page: #0e151b;
-    --surface: #172028;
+    --page: #10171d;
+    --surface: #1a242d;
     --ink: #e9eef2;
-    --ink-secondary: #96a3ad;
-    --grid: #28333d;
-    --axis: #42505b;
-    --border: rgba(233, 238, 242, 0.14);
+    --ink-secondary: #9aa7b1;
+    --grid: #222d37;
+    --axis: #45535f;
+    --border: rgba(233, 238, 242, 0.22);
+    --rule: rgba(233, 238, 242, 0.14);
     --wash: rgba(233, 238, 242, 0.08);
     --focus: #84b9f3;
-    --series-raw: #338ced;
-    --series-adjusted: #c5ced5;
-    --series-giss: #e76624;
-    --series-crutem: #00a888;
-    --map-land: #222e38;
-    --map-coast: #556470;
-    --map-middle: #36424c;
+    --series-unadjusted: #4a9bf0;
+    --series-adjusted: #e8792f;
+    --series-published: #22b598;
+    --seq-1: #22303a;
+    --seq-2: #364a58;
+    --seq-3: #54707f;
+    --seq-4: #86a2b1;
+    --seq-5: #c3d5df;
+    --map-land: #1d2832;
+    --map-coast: #5a6975;
+    --map-missing: #34424d;
+    --map-middle: #3a4650;
     --map-cool-1: #0f4a96;
     --map-cool-2: #1b64be;
     --map-cool-3: #257de0;
@@ -75,22 +96,28 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #0e151b;
-  --surface: #172028;
+  --page: #10171d;
+  --surface: #1a242d;
   --ink: #e9eef2;
-  --ink-secondary: #96a3ad;
-  --grid: #28333d;
-  --axis: #42505b;
-  --border: rgba(233, 238, 242, 0.14);
+  --ink-secondary: #9aa7b1;
+  --grid: #222d37;
+  --axis: #45535f;
+  --border: rgba(233, 238, 242, 0.22);
+  --rule: rgba(233, 238, 242, 0.14);
   --wash: rgba(233, 238, 242, 0.08);
   --focus: #84b9f3;
-  --series-raw: #338ced;
-  --series-adjusted: #c5ced5;
-  --series-giss: #e76624;
-  --series-crutem: #00a888;
-  --map-land: #222e38;
-  --map-coast: #556470;
-  --map-middle: #36424c;
+  --series-unadjusted: #4a9bf0;
+  --series-adjusted: #e8792f;
+  --series-published: #22b598;
+  --seq-1: #22303a;
+  --seq-2: #364a58;
+  --seq-3: #54707f;
+  --seq-4: #86a2b1;
+  --seq-5: #c3d5df;
+  --map-land: #1d2832;
+  --map-coast: #5a6975;
+  --map-missing: #34424d;
+  --map-middle: #3a4650;
   --map-cool-1: #0f4a96;
   --map-cool-2: #1b64be;
   --map-cool-3: #257de0;
@@ -109,6 +136,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scroll-padding-top: 4.5rem;
+}
+
 body {
   margin: 0;
   background: var(--page);
@@ -120,16 +151,20 @@ body {
 }
 
 .page {
-  max-width: 75rem;
+  max-width: 78rem;
   margin: 0 auto;
-  padding: 1.25rem clamp(1rem, 4vw, 2.5rem) 3rem;
+  padding: 0.75rem clamp(1rem, 4vw, 2.5rem) 3rem;
 }
 
 h1,
 h2,
 h3,
+h4,
 p,
 ul,
+ol,
+dl,
+dd,
 figure,
 fieldset {
   margin: 0;
@@ -138,6 +173,11 @@ fieldset {
 a {
   color: inherit;
   text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
 }
 
 :focus-visible {
@@ -145,32 +185,60 @@ a {
   outline-offset: 2px;
 }
 
-/* Masthead and introduction */
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  left: 0.5rem;
+  top: -3rem;
+  z-index: 10;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--page);
+}
+
+.skip:focus {
+  top: 0.5rem;
+}
+
+/* Masthead: the name, the four views, the theme */
 
 .masthead {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: 1rem 2rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--rule);
 }
 
 .wordmark {
-  font-weight: 700;
-  font-stretch: 88%;
-  font-size: 1.125rem;
+  font-weight: 760;
+  font-stretch: 84%;
+  font-size: 1.1875rem;
   letter-spacing: -0.01em;
+  text-decoration: none;
 }
 
-/* The two tabs. The one on show is underlined; the settings buttons further
-   down the page are filled, so the two are not mistaken for each other. */
 .views {
   display: flex;
   gap: 1.5rem;
-  margin: 0 auto 0 1rem;
+  margin-right: auto;
 }
 
 .views a {
-  padding: 0.4rem 0 0.3rem;
+  padding: 0.5rem 0 0.375rem;
   border-bottom: 2px solid transparent;
   font-weight: 600;
   color: var(--ink-secondary);
@@ -187,128 +255,86 @@ a {
   color: var(--ink);
 }
 
-.intro {
-  padding: clamp(1.75rem, 5vw, 3.5rem) 0 clamp(1.5rem, 3vw, 2.25rem);
+/* Titles */
+
+.lede {
+  padding: clamp(1.125rem, 2.4vw, 1.625rem) 0 clamp(0.875rem, 1.6vw, 1.125rem);
 }
 
 h1 {
-  max-width: 17em;
-  font-size: clamp(2rem, 1.1rem + 3.9vw, 3.75rem);
+  max-width: 27em;
+  font-size: clamp(1.75rem, 1.2rem + 2.1vw, 2.625rem);
   font-weight: 760;
-  font-stretch: 76%;
-  line-height: 1.02;
-  letter-spacing: -0.015em;
-  text-wrap: balance;
+  font-stretch: 78%;
+  line-height: 1.04;
+  letter-spacing: -0.012em;
 }
 
 .deck {
-  max-width: 40em;
-  margin-top: 1rem;
-  font-size: 1.125rem;
+  max-width: 66em;
+  margin-top: 0.625rem;
+  font-size: 1.0625rem;
   color: var(--ink-secondary);
+  text-wrap: pretty;
 }
 
 h2 {
-  font-size: 1.1875rem;
-  font-weight: 680;
-  font-stretch: 90%;
-  line-height: 1.25;
+  font-size: clamp(1.375rem, 1.15rem + 0.9vw, 1.75rem);
+  font-weight: 720;
+  font-stretch: 82%;
+  line-height: 1.12;
+  letter-spacing: -0.008em;
+  text-wrap: balance;
 }
 
 h3 {
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
+  font-size: 1.0625rem;
+  font-weight: 680;
+  font-stretch: 92%;
+  line-height: 1.25;
 }
 
-/* The short answer: three numbers and a sentence */
+/* Controls */
 
-.headline {
-  margin-bottom: 1.75rem;
-}
-
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 0.75rem;
-}
-
-.tile {
-  padding: 1rem 1.125rem 1.125rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-}
-
-.tile-label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-
-.tile-value {
-  margin-top: 0.35rem;
-  font-size: clamp(2rem, 1.4rem + 2vw, 2.75rem);
-  font-weight: 720;
-  font-stretch: 80%;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
-}
-
-.tile-note {
-  margin-top: 0.3rem;
-  font-size: 0.875rem;
-  color: var(--ink-secondary);
-}
-
-.headline-sentence {
-  max-width: 46em;
-  margin-top: 0.875rem;
-  font-size: 1.125rem;
-}
-
-.fine-print {
-  display: block;
-  margin-top: 0.3rem;
-  font-size: 0.875rem;
-  color: var(--ink-secondary);
-}
-
-.detail[hidden],
-.controls[hidden] {
-  display: none;
-}
-
-/* Text that differs between the land and the ocean view is written out twice
-   and one copy hidden. */
-[data-surface][hidden] {
-  display: none;
-}
-
-/* Controls: one row above everything they scope */
-
-.controls {
+.toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.875rem 1.5rem;
-  padding-bottom: 1rem;
+  gap: 0.75rem 1.5rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  background: var(--page);
   font-size: 0.9375rem;
+}
+
+/* On a screen with room, the settings stay in reach while the page scrolls. */
+@media (min-width: 60rem) and (min-height: 40rem) {
+  #controls.toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+
+  /* A section opened from a link stops below the settings, not under them. */
+  #the-data .question,
+  #the-data .explainers > div {
+    scroll-margin-top: 6.5rem;
+  }
 }
 
 .control {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.25rem;
   min-width: 0;
   padding: 0;
   border: 0;
 }
 
 .control > label,
-.control > legend {
+.control > legend,
+.control-label {
   padding: 0;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -316,7 +342,12 @@ h3 {
 }
 
 .control > legend {
-  margin-bottom: 0.3rem;
+  margin-bottom: 0.25rem;
+}
+
+.control output {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .control-row {
@@ -331,8 +362,6 @@ h3 {
   color: var(--ink-secondary);
 }
 
-.presets,
-.surfaces,
 .choices {
   display: inline-flex;
   flex-wrap: wrap;
@@ -341,10 +370,11 @@ h3 {
 
 input[type="number"],
 select,
-.quiet-button {
+.quiet-button,
+.segmented button {
   height: 2.25rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 5px;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -358,14 +388,18 @@ input[type="number"] {
 }
 
 select {
+  max-width: 100%;
   padding: 0 0.5rem;
 }
 
 .quiet-button {
+  display: inline-flex;
+  align-items: center;
   padding: 0 0.75rem;
   background: transparent;
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: none;
 }
 
 .quiet-button:hover {
@@ -385,6 +419,74 @@ select {
   background: var(--ink);
   border-color: var(--ink);
   color: var(--page);
+}
+
+/* A choice of one among a few: buttons that share their edges. */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+.segmented button {
+  padding: 0 0.75rem;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.segmented button + button {
+  margin-left: -1px;
+}
+
+.segmented button:first-child {
+  border-radius: 5px 0 0 5px;
+}
+
+.segmented button:last-child {
+  border-radius: 0 5px 5px 0;
+}
+
+.segmented button:hover {
+  background: var(--wash);
+}
+
+.segmented button[aria-pressed="true"] {
+  position: relative;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--page);
+}
+
+.segmented button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* Things to do with a figure rather than to it: quiet until wanted. */
+.text-button {
+  min-height: 2rem;
+  padding: 0 0.125rem;
+  border: 0;
+  background: none;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-decoration-color: var(--axis);
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.text-button:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
+.text-button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .check {
@@ -408,6 +510,7 @@ select {
 }
 
 .control-end {
+  order: 2;
   margin-left: auto;
 }
 
@@ -424,20 +527,31 @@ select {
 }
 
 input[type="range"] {
-  width: min(22rem, 46vw);
+  width: min(22rem, 100%);
   accent-color: var(--ink);
 }
 
-/* The settings most readers never need sit behind one disclosure */
-
+/* Closed, the less common settings are one word in the row. Open, they take a row of their own. */
 .more-options {
+  order: 1;
+  align-self: flex-end;
+}
+
+.more-options:not([open]) summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.25rem;
+}
+
+.more-options[open] {
+  order: 9;
   flex-basis: 100%;
 }
 
 .more-options summary,
 .detail > summary {
   display: inline-block;
-  padding: 0.25rem 0;
+  padding: 0.125rem 0;
   font-weight: 600;
   color: var(--ink-secondary);
   cursor: pointer;
@@ -475,18 +589,6 @@ input[type="range"] {
   padding-top: 0.75rem;
 }
 
-.detail {
-  margin-top: 1.5rem;
-}
-
-.detail > summary {
-  font-size: 1.0625rem;
-}
-
-.detail .numbers:first-of-type {
-  margin-top: 1rem;
-}
-
 .control-message {
   flex-basis: 100%;
   font-size: 0.875rem;
@@ -497,14 +599,150 @@ input[type="range"] {
   display: none;
 }
 
-/* Figures */
+.toolbar-note {
+  flex: 1 1 24rem;
+  max-width: 44em;
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+}
+
+/* The page is a sequence of questions. Each has a number, which hangs in the
+   margin where there is one. */
+
+.question,
+.experiment {
+  position: relative;
+  margin-top: clamp(2.5rem, 5vw, 3.5rem);
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: 4.5rem;
+}
+
+.toolbar + .question,
+.toolbar + .experiment {
+  margin-top: 0;
+  padding-top: 1.125rem;
+  border-top: 0;
+}
+
+.q-number {
+  display: inline-block;
+  min-width: 1.15em;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 88rem) {
+  .question > h2 .q-number {
+    position: absolute;
+    left: -2.25rem;
+    min-width: 0;
+    width: 1.5rem;
+    text-align: right;
+  }
+}
+
+.q-lead {
+  max-width: 46em;
+  margin-top: 0.5rem;
+  text-wrap: pretty;
+}
+
+.question > h2 + .figure,
+.question > h2 + .with-rail {
+  margin-top: 0.375rem;
+}
+
+.with-rail > .figure {
+  margin-top: 0;
+}
+
+/* The first chart and, beside it, the numbers it comes to. */
+
+.with-rail {
+  display: grid;
+  gap: 1rem 2.5rem;
+}
+
+.rail h3 {
+  font-size: 0.9375rem;
+}
+
+.rail-span {
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+}
+
+.results {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin-top: 0.75rem;
+}
+
+.results dt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.results dd {
+  margin-top: 0.125rem;
+  font-size: clamp(1.625rem, 1.3rem + 1.2vw, 2.125rem);
+  font-weight: 720;
+  font-stretch: 80%;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rail-sentence {
+  max-width: 40em;
+  margin-top: 0.875rem;
+  font-size: 0.9375rem;
+}
+
+.rail-note {
+  max-width: 40em;
+  margin-top: 0.625rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--ink-secondary);
+}
+
+@media (min-width: 66rem) {
+  .with-rail {
+    grid-template-columns: minmax(0, 1fr) 16.5rem;
+    align-items: start;
+  }
+
+  .rail {
+    padding: 0.25rem 0 0.25rem 1.5rem;
+    border-left: 1px solid var(--rule);
+  }
+
+  .results {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .results > div + div {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--rule);
+  }
+}
+
+/* Figures sit on the page itself: no boxes, a rule above where one is needed. */
 
 .figure {
-  margin-bottom: 1.25rem;
-  padding: clamp(1rem, 2.5vw, 1.5rem);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
+  position: relative;
+  margin-top: 1.5rem;
 }
 
 .figure-head {
@@ -512,48 +750,75 @@ input[type="range"] {
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem 1.5rem;
+  gap: 0.25rem 1.5rem;
 }
 
 .figure-sub {
-  margin-top: 0.15rem;
+  flex: 1 1 20rem;
+  max-width: 50em;
   font-size: 0.9375rem;
   color: var(--ink-secondary);
+}
+
+.figure-head > div:first-child {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.figure-head h3 + .figure-sub {
+  margin-top: 0.125rem;
 }
 
 .figure-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
-}
-
-.figure-actions .quiet-button {
-  height: 2rem;
-  font-size: 0.875rem;
+  gap: 0 1rem;
+  margin-left: auto;
 }
 
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
-  margin: 0.875rem 0 0.25rem -0.5rem;
+  align-items: center;
+  gap: 0.25rem 0.375rem;
+  margin: 0.5rem 0 0.375rem;
   font-size: 0.9375rem;
+}
+
+.legend-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.375rem;
+}
+
+.legend-group + .legend-group {
+  margin-left: 0.75rem;
+}
+
+.legend-label {
+  margin-right: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
 }
 
 .legend-item {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 2rem;
-  padding: 0 0.5rem;
+  min-height: 1.875rem;
+  padding: 0 0.375rem 0 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 5px;
   background: transparent;
   color: var(--ink);
   font: inherit;
 }
 
+/* A line that can be switched on and off is a chip. */
 button.legend-item {
+  padding: 0 0.625rem;
+  border: 1px solid var(--border);
   cursor: pointer;
 }
 
@@ -561,161 +826,57 @@ button.legend-item:hover {
   background: var(--wash);
 }
 
-.legend-item[hidden] {
+button.legend-item[aria-pressed="false"] {
+  border-style: dashed;
+  color: var(--ink-secondary);
+}
+
+button.legend-item[aria-pressed="false"]::before {
+  content: "+";
+  font-weight: 700;
+}
+
+button.legend-item[aria-pressed="false"] .legend-key {
   display: none;
 }
 
 .legend-key {
-  width: 1.25rem;
+  flex: none;
+  width: 1.375rem;
   height: 0;
   border-top: 3px solid var(--key);
-  border-radius: 2px;
 }
 
-/* Keys for the two other ways a line is drawn: thin and faint, or dashed. */
+/* Keys for the other ways a line is drawn: thin, short dashes, long dashes. */
 .legend-key.thin {
-  border-top-width: 1px;
+  border-top-width: 1.5px;
 }
 
-.legend-key.dashed {
-  border-top-width: 2px;
-  border-top-style: dashed;
-  border-radius: 0;
+.legend-key.dashed,
+.legend-key.short {
+  border-top: 0;
+  height: 2px;
+  background: repeating-linear-gradient(to right, var(--key) 0 5px, transparent 5px 8px);
 }
 
-button.legend-item[aria-pressed="false"] {
-  color: var(--ink-secondary);
+.legend-key.long {
+  border-top: 0;
+  height: 1.5px;
+  background: repeating-linear-gradient(to right, var(--key) 0 9px, transparent 9px 11.5px, var(--key) 11.5px 13.5px, transparent 13.5px 16px);
 }
 
-button.legend-item[aria-pressed="false"] .legend-key {
-  border-top-style: dotted;
-  opacity: 0.7;
+.legend-key.dot {
+  border-top: 0;
+  height: 2px;
+  background: repeating-linear-gradient(to right, var(--key) 0 2px, transparent 2px 5px);
 }
 
-button.legend-item::after {
-  content: "hide";
-  font-size: 0.75rem;
-  color: var(--ink-secondary);
-  opacity: 0;
-}
-
-button.legend-item[aria-pressed="false"]::after {
-  content: "show";
-  opacity: 1;
-}
-
-button.legend-item:hover::after,
-button.legend-item:focus-visible::after {
-  opacity: 1;
-}
-
-/* Small multiples: two charts that share the years but not a value axis */
-
-.panels {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: 1.25rem 2rem;
-  margin-top: 1rem;
-}
-
-.panels[hidden] {
-  display: none;
-}
-
-.panel h3 {
-  margin-bottom: 0.4rem;
-}
-
-/* Map */
-
-.map-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem 1.5rem;
-  margin-top: 1rem;
-  font-size: 0.9375rem;
-}
-
-.map-controls .control[hidden] {
-  display: none;
-}
-
-.map-year output {
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-
-.map-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0.5rem 1.5rem;
-  margin: 1rem 0 0.75rem;
-  font-size: 0.8125rem;
-  color: var(--ink-secondary);
-}
-
-.map-legend > div:first-child {
-  flex: 0 1 29rem;
-  min-width: 0;
-}
-
-.scale {
-  display: flex;
-}
-
-.scale-step {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.scale-swatch {
+.legend-swatch {
+  flex: none;
+  width: 1.25rem;
   height: 0.75rem;
-  background: var(--swatch);
-  border: 1px solid var(--border);
-  border-left-width: 0;
-}
-
-.scale-step:first-child .scale-swatch {
-  border-left-width: 1px;
-}
-
-.scale-edge {
-  display: block;
-  margin-top: 0.2rem;
-  text-align: right;
-  transform: translateX(50%);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.scale-end {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 0.2rem;
-}
-
-.scale-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 1.15rem;
-}
-
-.scale-key .scale-swatch {
-  width: 1rem;
-  border-left-width: 1px;
-}
-
-.map-plot svg {
-  touch-action: pan-y;
-  border-radius: 4px;
-}
-
-.map-plot .tooltip {
-  min-width: 0;
-  white-space: nowrap;
+  border-radius: 2px;
+  background: var(--key);
 }
 
 .plot {
@@ -761,10 +922,6 @@ button.legend-item:focus-visible::after {
   pointer-events: none;
 }
 
-.tooltip[hidden] {
-  display: none;
-}
-
 .tooltip-title {
   margin-bottom: 0.25rem;
   font-weight: 600;
@@ -773,7 +930,7 @@ button.legend-item:focus-visible::after {
 
 .tooltip-row {
   display: grid;
-  grid-template-columns: 1rem 3.6rem 1fr;
+  grid-template-columns: 1.125rem 3.6rem 1fr;
   align-items: center;
   gap: 0.5rem;
   white-space: nowrap;
@@ -782,6 +939,14 @@ button.legend-item:focus-visible::after {
 .tooltip-key {
   height: 0;
   border-top: 2px solid var(--key);
+}
+
+.tooltip-key.dashed {
+  border-top-style: dashed;
+}
+
+.tooltip-key.long {
+  border-top-style: dotted;
 }
 
 .tooltip-value {
@@ -794,23 +959,165 @@ button.legend-item:focus-visible::after {
   color: var(--ink-secondary);
 }
 
-figcaption {
-  max-width: 46em;
-  margin-top: 0.75rem;
+figcaption,
+.lesson-caption {
+  max-width: 48em;
+  margin-top: 0.625rem;
   font-size: 0.9375rem;
   color: var(--ink-secondary);
+  text-wrap: pretty;
 }
 
 figcaption:empty {
   display: none;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+/* Small multiples: charts that share their years, side by side */
+
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.25rem 2rem;
+  margin-top: 0.75rem;
+}
+
+.panels.three {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1.25rem 1.5rem;
+}
+
+.panel h3,
+.panel h4 {
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.panel-number {
+  margin: 0.125rem 0 0.25rem;
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-number strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.panel-link {
+  font-size: 0.875rem;
+}
+
+/* Map and the latitude chart */
+
+.map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.map-year {
+  flex: 1 1 16rem;
+  max-width: 30rem;
+}
+
+.map-year .control-row {
+  flex-wrap: nowrap;
+}
+
+.map-year input[type="range"] {
+  flex: 1;
+  width: auto;
+  min-width: 6rem;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1.5rem;
+  margin: 0.875rem 0 0.625rem;
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
+}
+
+.map-legend > div:first-child {
+  flex: 0 1 29rem;
+  min-width: 0;
+}
+
+.scale {
+  display: flex;
+}
+
+.scale-step {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.scale-swatch {
+  height: 0.75rem;
+  background: var(--swatch);
+  border: 1px solid var(--border);
+  border-left-width: 0;
+}
+
+.scale-step:first-child .scale-swatch {
+  border-left-width: 1px;
+}
+
+.scale-edge {
+  display: block;
+  margin-top: 0.2rem;
+  text-align: right;
+  transform: translateX(50%);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.scale-end {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.2rem;
+}
+
+.scale-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding-bottom: 1.05rem;
+}
+
+.scale-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.scale-key .scale-swatch {
+  width: 1rem;
+  border-left-width: 1px;
+}
+
+/* The same hatch the map draws over a box with no data. */
+.scale-swatch.is-missing {
+  background: repeating-linear-gradient(45deg, var(--map-missing) 0 1.5px, transparent 1.5px 4.5px);
+}
+
+.map-plot svg,
+.side-map svg {
+  touch-action: pan-y;
+  border-radius: 3px;
   overflow: hidden;
-  clip-path: inset(50%);
+}
+
+.map-plot .tooltip,
+.heat-plot .tooltip {
+  min-width: 0;
   white-space: nowrap;
 }
 
@@ -820,12 +1127,16 @@ figcaption:empty {
   max-height: 26rem;
   margin-top: 0.5rem;
   overflow: auto;
-  border: 1px solid var(--grid);
-  border-radius: 6px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
 }
 
 .table-scroll {
   overflow-x: auto;
+}
+
+.table-scroll:empty {
+  display: none;
 }
 
 table {
@@ -837,25 +1148,32 @@ table {
 
 th,
 td {
-  padding: 0.5rem 0.875rem;
-  border-bottom: 1px solid var(--grid);
+  padding: 0.4375rem 0.875rem;
+  border-bottom: 1px solid var(--rule);
   text-align: right;
   white-space: nowrap;
 }
 
 th:first-child,
 td:first-child {
+  padding-left: 0;
   text-align: left;
+}
+
+.table-view th:first-child,
+.table-view td:first-child {
+  padding-left: 0.875rem;
 }
 
 thead th {
   position: sticky;
   top: 0;
-  background: var(--surface);
+  background: var(--page);
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--ink-secondary);
   vertical-align: bottom;
+  white-space: normal;
 }
 
 tbody th {
@@ -864,6 +1182,11 @@ tbody th {
 
 tbody tr:last-child > * {
   border-bottom: 0;
+}
+
+.figure > .table-scroll {
+  max-width: 44rem;
+  margin-top: 0.75rem;
 }
 
 .series-name {
@@ -876,25 +1199,25 @@ tbody tr:last-child > * {
   color: var(--ink-secondary);
 }
 
+.detail {
+  margin-top: 1rem;
+}
+
 .numbers {
-  margin: 2.25rem 0 0;
+  margin-top: 1rem;
 }
 
-.numbers[hidden] {
-  display: none;
+.numbers + .numbers {
+  margin-top: 1.75rem;
 }
 
-.numbers + .figure {
-  margin-top: 2.25rem;
-}
-
-.numbers h2 {
-  margin-bottom: 0.5rem;
+.numbers h3 {
+  margin-bottom: 0.375rem;
 }
 
 .table-note {
-  max-width: 46em;
-  margin-top: 0.625rem;
+  max-width: 48em;
+  margin-top: 0.5rem;
   font-size: 0.875rem;
   color: var(--ink-secondary);
 }
@@ -903,65 +1226,374 @@ tbody tr:last-child > * {
   display: none;
 }
 
-.numbers thead th {
-  background: var(--page);
-}
+/* Method */
 
-.numbers th,
-.numbers td {
-  border-bottom-color: var(--border);
-}
-
-.numbers th:first-child,
-.numbers td:first-child {
-  padding-left: 0;
-}
-
-/* How it works: a lesson in one column. Words, a figure to step through, then more words. */
-
-.explain {
-  max-width: 46rem;
-  margin: 0 auto;
-}
-
-.explain .intro {
-  padding-bottom: clamp(1.5rem, 3vw, 2.25rem);
-}
-
-.explain [hidden] {
-  display: none;
-}
-
-.jump {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.25rem;
+.method {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1.5rem 3.5rem;
   margin-top: 1rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
 }
 
-.jump a {
-  padding: 0.4rem 0;
+.method ol,
+.explainers ul,
+.prose ul {
+  margin: 0.625rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.method li,
+.explainers li {
+  max-width: 38em;
+  margin-bottom: 0.625rem;
+  padding-left: 0.2rem;
+}
+
+.method strong,
+.explainers strong {
+  font-weight: 650;
+}
+
+.method ol li::marker {
+  font-weight: 650;
   color: var(--ink-secondary);
 }
 
-.jump a:hover {
+.explainers ul li::marker,
+.prose ul li::marker {
+  color: var(--axis);
+}
+
+.method-notes p,
+.explainers p {
+  max-width: 38em;
+  margin-top: 0.625rem;
+}
+
+.method-notes p:empty {
+  display: none;
+}
+
+.explainers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 0 3.5rem;
+  margin-top: 0.5rem;
+}
+
+.explainers > div {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: 4.5rem;
+}
+
+.colophon {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+}
+
+.colophon p + p {
+  margin-top: 0.35rem;
+}
+
+.noscript {
+  margin: 1rem;
+  text-align: center;
+}
+
+/* A long page with a list of its sections beside it. On a narrow screen the
+   list folds into a bar that stays at the top and names the current section. */
+
+.chapters {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin: 0 calc(-1 * clamp(1rem, 4vw, 2.5rem));
+  padding: 0 clamp(1rem, 4vw, 2.5rem);
+  border-bottom: 1px solid var(--rule);
+  background: var(--page);
+  font-size: 0.9375rem;
+}
+
+.chapters summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.chapters summary::-webkit-details-marker {
+  display: none;
+}
+
+.chapters-label {
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.chapters-label::after {
+  content: ":";
+}
+
+.chapters-current {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chapters summary::after {
+  content: "+";
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.chapters details[open] summary::after {
+  content: "\2212";
+}
+
+.chapters ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chapters details > ol {
+  max-height: 65vh;
+  overflow: auto;
+  padding-bottom: 0.75rem;
+}
+
+.chapters a {
+  display: block;
+  padding: 0.375rem 0 0.375rem 0.75rem;
+  border-left: 2px solid transparent;
+  color: var(--ink-secondary);
+  text-decoration: none;
+}
+
+.chapters li li a {
+  padding-left: 1.5rem;
+  font-size: 0.875rem;
+}
+
+.chapters a:hover {
   color: var(--ink);
 }
 
-.part {
-  padding-top: clamp(1.75rem, 4vw, 2.5rem);
-  border-top: 1px solid var(--border);
-  scroll-margin-top: 0.5rem;
+.chapters a[aria-current="true"] {
+  border-left-color: var(--ink);
+  color: var(--ink);
+  font-weight: 650;
 }
 
-.part + .part {
-  margin-top: clamp(2.5rem, 6vw, 3.5rem);
+.chapters li.is-part > a {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.chapters li.is-part + li.is-part {
+  margin-top: 0.375rem;
+}
+
+@media (min-width: 70rem) {
+  .with-chapters {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    gap: 0 3rem;
+    align-items: start;
+  }
+
+  .chapters {
+    top: 1.5rem;
+    margin: clamp(1.5rem, 3vw, 2.25rem) 0 0;
+    padding: 0;
+    border-bottom: 0;
+    background: none;
+    max-height: calc(100vh - 3rem);
+    overflow: auto;
+  }
+
+  .chapters summary {
+    display: none;
+  }
+
+  .chapters details > ol {
+    max-height: none;
+    padding-bottom: 0;
+  }
+}
+
+/* The Lab */
+
+.lab-note {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+}
+
+.lab-note:empty {
+  display: none;
+}
+
+.lab-toolbar {
+  border-bottom: 0;
+}
+
+.experiment > h2 .q-number {
+  margin-right: 0.15em;
+}
+
+/* An experiment's own settings, set apart from the words around them. */
+.bench {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1.75rem;
+  margin-top: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.9375rem;
+}
+
+.bench .control:has(input[type="range"]) {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+
+.bench input[type="range"] {
+  width: 100%;
+  height: 2.25rem;
+  margin: 0;
+}
+
+.bench-note {
+  flex: 1 1 16rem;
+  max-width: 40em;
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+}
+
+.figure .bench {
+  margin-top: 0.5rem;
+  border: 0;
+  padding: 0;
+}
+
+.with-side {
+  display: grid;
+  gap: 0 2rem;
+}
+
+.side-map {
+  max-width: 26rem;
+}
+
+@media (min-width: 62rem) {
+  .with-side {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    align-items: start;
+  }
+}
+
+/* What the experiment found, in the reader's own settings. */
+.result {
+  max-width: 46em;
+  margin-top: 1.25rem;
+  padding-left: 0.875rem;
+  border-left: 3px solid var(--ink);
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+  text-wrap: pretty;
+}
+
+.result:empty {
+  display: none;
+}
+
+.notice {
+  max-width: 46em;
+  margin-top: 0.875rem;
+  color: var(--ink-secondary);
+  text-wrap: pretty;
+}
+
+/* Paired bars: where the stations are, and where the land is */
+
+.bars {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 44rem;
+  margin-top: 0.875rem;
+  font-size: 0.875rem;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.bar-name {
+  font-weight: 600;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+.bar-pair {
+  display: grid;
+  gap: 2px;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar-fill {
+  height: 0.6875rem;
+  min-width: 2px;
+  border-radius: 0 3px 3px 0;
+  background: var(--key);
+}
+
+/* The walkthrough: words, a figure to step through, then more words. */
+
+.explain .chapter-body,
+.lab .chapter-body {
+  min-width: 0;
+}
+
+.explain .chapter-body {
+  max-width: 46rem;
+}
+
+.part {
+  margin-top: clamp(2rem, 4vw, 2.75rem);
+  padding-top: clamp(1.5rem, 3vw, 2rem);
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: 4rem;
+}
+
+.lede + .part {
+  margin-top: 0.75rem;
 }
 
 .part-title {
-  font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.25rem);
+  font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.125rem);
   font-weight: 740;
   font-stretch: 78%;
   line-height: 1.08;
@@ -976,14 +1608,14 @@ tbody tr:last-child > * {
 }
 
 .part-lead {
-  max-width: 34em;
-  margin-top: 0.875rem;
-  font-size: 1.125rem;
+  max-width: 36em;
+  margin-top: 0.75rem;
+  font-size: 1.0625rem;
 }
 
 .idea {
   margin-top: clamp(1.75rem, 4vw, 2.5rem);
-  scroll-margin-top: 0.5rem;
+  scroll-margin-top: 4rem;
 }
 
 .idea + .idea {
@@ -1001,18 +1633,22 @@ tbody tr:last-child > * {
 
 .idea h3 {
   font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
-  color: var(--ink);
 }
 
 .idea h4 {
   margin-top: 2rem;
   font-size: 1.125rem;
-  scroll-margin-top: 0.5rem;
+  scroll-margin-top: 4rem;
 }
 
 .idea > p {
   max-width: 40rem;
   margin-top: 0.75rem;
+  text-wrap: pretty;
+}
+
+.idea > p:empty {
+  display: none;
 }
 
 .idea > .idea-note {
@@ -1020,26 +1656,26 @@ tbody tr:last-child > * {
   color: var(--ink-secondary);
 }
 
-/* A figure to step through: a picture, the words for the step it is on, and a button for the next. */
-
+/* A figure to step through sits in a frame of two rules, so it reads as one
+   object with its captions and its button. */
 .lesson-figure {
   position: relative;
   margin: 1.25rem 0;
-}
-
-.lesson-figure .figure-sub {
-  margin-top: 0;
+  padding: 1rem 0 1.125rem;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
 }
 
 .lesson-figure .legend {
   min-height: 1.75rem;
-  margin-top: 0.5rem;
+  margin-top: 0.375rem;
   margin-bottom: 0;
   font-size: 0.875rem;
 }
 
 .lesson-figure .legend-item {
   min-height: 1.75rem;
+  margin-right: 0.5rem;
 }
 
 .lesson-figure .stage,
@@ -1115,11 +1751,6 @@ tbody tr:last-child > * {
   visibility: hidden;
 }
 
-.lesson-caption {
-  max-width: 40rem;
-  margin-top: 0.75rem;
-}
-
 .step-text [data-value],
 .lesson-caption {
   font-variant-numeric: tabular-nums;
@@ -1189,6 +1820,76 @@ tbody tr:last-child > * {
   cursor: default;
 }
 
+/* An optional guess before a step, and what came of it after. It sits under
+   the button, so the button never moves. */
+.predict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  min-height: 2.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.625rem;
+  border-top: 1px dashed var(--rule);
+  font-size: 0.875rem;
+}
+
+.predict-question {
+  flex: 1 1 16rem;
+  color: var(--ink-secondary);
+}
+
+.predict .choices .quiet-button {
+  height: 2rem;
+  font-size: 0.875rem;
+}
+
+.predict-outcome {
+  color: var(--ink-secondary);
+}
+
+.predict-outcome strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+/* The invented fleet under the invented ocean */
+
+.fleet {
+  margin-top: 0.75rem;
+}
+
+.fleet-title {
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+}
+
+.bias-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 1rem;
+  max-width: none;
+  font-size: 0.875rem;
+}
+
+.bias-controls label {
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.bias-controls output {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.bias-controls.step-play input[type="range"] {
+  height: 2rem;
+}
+
+.real-link a + a {
+  margin-left: 0.25rem;
+}
+
 /* A region of squares, some of which have a station */
 
 .sample {
@@ -1220,7 +1921,7 @@ tbody tr:last-child > * {
 }
 
 .square.has-station {
-  box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 3.5px var(--surface);
+  box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 3.5px var(--page);
 }
 
 /* The squares nobody measured step back, so the eight that were stand out. */
@@ -1252,7 +1953,7 @@ tbody tr:last-child > * {
 }
 
 .has-station .square-value {
-  background: var(--surface);
+  background: var(--page);
   color: var(--ink);
   font-weight: 700;
 }
@@ -1316,7 +2017,7 @@ tbody tr:last-child > * {
   bottom: 0;
   left: var(--from);
   width: max(3px, var(--size));
-  background: var(--series-raw);
+  background: var(--series-unadjusted);
   transition: left 350ms ease-out, width 350ms ease-out;
 }
 
@@ -1401,7 +2102,7 @@ tbody tr:last-child > * {
 
 /* Averaged box by box, each box is one thing. */
 .by-box .box-square {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
+  box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--ink);
 }
 
 .box-dot {
@@ -1409,7 +2110,7 @@ tbody tr:last-child > * {
   width: 10px;
   height: 10px;
   margin: -5px 0 0 -5px;
-  border: 2px solid var(--surface);
+  border: 2px solid var(--page);
   border-radius: 50%;
   background: var(--ink);
   transition: opacity 200ms ease-out var(--wait, 0ms), transform 200ms ease-out var(--wait, 0ms);
@@ -1457,31 +2158,110 @@ tbody tr:last-child > * {
   height: auto;
 }
 
-/* A key for a row of boxes rather than a line. */
-.legend-swatch {
-  flex: none;
-  width: 1.25rem;
-  height: 0.75rem;
-  border-radius: 2px;
-  background: var(--key);
-}
-
 #fig-area .legend {
   display: grid;
   gap: 0;
 }
 
-/* Where the lesson ends: on to the charts */
+/* Where the lesson ends: on to the charts and the experiments */
+.idea-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
 .idea-end .quiet-button {
-  display: inline-flex;
-  align-items: center;
   height: 2.75rem;
   padding: 0 1.25rem;
-  text-decoration: none;
+  font-weight: 600;
+}
+
+/* About: a page of prose and a reading list */
+
+.prose {
+  max-width: 44rem;
+}
+
+.prose section {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: 1rem;
+}
+
+.prose section:first-child {
+  margin-top: 0.5rem;
+}
+
+.prose h2 {
+  font-size: 1.375rem;
+}
+
+.prose h3 {
+  margin-top: 1.5rem;
+}
+
+.prose p {
+  margin-top: 0.75rem;
+  text-wrap: pretty;
+}
+
+.prose li {
+  margin-top: 0.375rem;
+}
+
+.prose .references {
+  padding-left: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+
+.prose .references li {
+  margin-top: 0.625rem;
+  padding-left: 1.5rem;
+  text-indent: -1.5rem;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 40rem) {
-  /* The button for the next step is the full width of the card, under the thumb. */
+  .masthead {
+    flex-wrap: wrap;
+    gap: 0 1rem;
+  }
+
+  .views {
+    order: 1;
+    flex-basis: 100%;
+    gap: 1.25rem;
+    margin: 0;
+    overflow-x: auto;
+  }
+
+  .masthead > .quiet-button {
+    margin-left: auto;
+    height: 2rem;
+    font-size: 0.875rem;
+  }
+
+  .control-end {
+    margin-left: 0;
+  }
+
+  .figure-actions {
+    margin-left: 0;
+  }
+
+  .legend-group + .legend-group {
+    margin-left: 0;
+  }
+
+  /* Eleven edge labels don't fit a phone; keep every other one. */
+  .scale-step:nth-child(even) .scale-edge {
+    visibility: hidden;
+  }
+
+  /* The button for the next step is the full width of the figure, under the thumb. */
   .step-row .step-next,
   .step-play {
     flex: 1 0 100%;
@@ -1497,7 +2277,8 @@ tbody tr:last-child > * {
   }
 
   /* Three keys take two lines here; hold the room so the chart doesn't jump when the third arrives. */
-  #fig-adjustment .legend {
+  #fig-adjustment .legend,
+  #fig-ocean .legend {
     min-height: 3.5rem;
     align-content: flex-start;
   }
@@ -1512,15 +2293,25 @@ tbody tr:last-child > * {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .explain *,
-  .explain *::after {
+  *,
+  *::after,
+  *::before {
     transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
 
 /* Fingers need more to aim at than a mouse does. */
 @media (pointer: coarse) {
-  .explain .quiet-button {
+  .quiet-button,
+  .segmented button,
+  select,
+  input[type="number"] {
+    min-height: 2.75rem;
+  }
+
+  .text-button,
+  button.legend-item {
     min-height: 2.75rem;
   }
 
@@ -1535,103 +2326,26 @@ tbody tr:last-child > * {
     padding: 0 0.5rem;
   }
 
-  .jump a {
-    padding: 0.7rem 0;
-  }
-}
-
-/* Method */
-
-.method {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-  gap: 2rem 3.5rem;
-  margin-top: 3rem;
-  padding-top: 2rem;
-  border-top: 1px solid var(--border);
-}
-
-.method ul,
-.method ol {
-  margin: 0.75rem 0 0;
-  padding-left: 1.1rem;
-}
-
-.method ol {
-  padding-left: 1.3rem;
-}
-
-.method strong {
-  font-weight: 650;
-}
-
-.method-note {
-  max-width: 34em;
-  color: var(--ink-secondary);
-}
-
-.method-next {
-  margin-top: 1.75rem;
-}
-
-.method-next + .method-note {
-  margin-top: 0.75rem;
-}
-
-.method li {
-  max-width: 34em;
-  margin-bottom: 0.75rem;
-  padding-left: 0.2rem;
-}
-
-.method ul li::marker {
-  color: var(--axis);
-}
-
-.method ol li::marker {
-  font-weight: 650;
-  color: var(--ink-secondary);
-}
-
-.colophon {
-  margin-top: 2.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--border);
-  font-size: 0.875rem;
-  color: var(--ink-secondary);
-}
-
-.colophon p + p {
-  margin-top: 0.35rem;
-}
-
-.noscript {
-  margin: 1rem;
-  text-align: center;
-}
-
-@media (max-width: 40rem) {
-  .figure-actions {
-    width: 100%;
+  .chapters a {
+    padding-top: 0.625rem;
+    padding-bottom: 0.625rem;
   }
 
-  /* The tabs take a row of their own under the name. */
-  .masthead {
-    flex-wrap: wrap;
+  .predict .choices .quiet-button {
+    height: 2.75rem;
   }
 
-  .views {
-    order: 1;
-    flex-basis: 100%;
-    margin: 0;
+  .check,
+  .wordmark,
+  .detail > summary,
+  .more-options > summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
   }
 
-  .control-end {
-    margin-left: 0;
-  }
-
-  /* Eleven edge labels don't fit a phone; keep every other one. */
-  .scale-step:nth-child(even) .scale-edge {
-    visibility: hidden;
+  .bench input[type="range"],
+  .map-year input[type="range"] {
+    height: 2.75rem;
   }
 }

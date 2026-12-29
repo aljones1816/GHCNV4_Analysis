@@ -1,7 +1,7 @@
 // Pure number-crunching for the page. No DOM in here, so it runs under node too.
 // Series are plain arrays with null where there is no value.
 
-const isNumber = (value) => value !== null && value !== undefined && Number.isFinite(value);
+export const isNumber = (value) => value !== null && value !== undefined && Number.isFinite(value);
 
 export function mean(values) {
   const present = values.filter(isNumber);
@@ -216,4 +216,23 @@ export function niceTicks(low, high, target = 6) {
   return { ticks, step, decimals: step === 2.5 * power ? decimals + 1 : decimals };
 }
 
-export { isNumber };
+
+/** How much a fitted line rises from its first point to its last. */
+export function changeAlong(fit) {
+  return fit ? fit.slope * (fit.lastYear - fit.firstYear) : null;
+}
+
+/**
+ * The trend over every run of `length` consecutive years: one entry per run,
+ * { start, end, perDecade, interval }, for the runs that have every year.
+ */
+export function rollingTrends(years, values, length) {
+  const runs = [];
+  for (let first = 0; first + length <= years.length; first++) {
+    const window = values.slice(first, first + length);
+    if (!window.every(isNumber)) continue;
+    const fit = linearTrend(years.slice(first, first + length), window);
+    if (fit) runs.push({ start: years[first], end: years[first + length - 1], perDecade: fit.perDecade, interval: fit.interval });
+  }
+  return runs;
+}

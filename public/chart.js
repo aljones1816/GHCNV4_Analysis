@@ -5,7 +5,10 @@
 //   labels  what the readout calls each point: "1998" or "Mar 1998"
 //   domain  [first, last] extent of the x axis, in years
 //   layers  lines to draw: { id, color, kind: 'annual' | 'smooth' | 'trend', values, faded };
-//           `thin` and `dashed` set a supporting line apart from the ones carrying the story
+//           `thin` and `dash` ('short', 'long' or 'dot'; `dashed` means short) set a
+//           supporting line apart from the ones carrying the story
+//   endLabels  names written at the right-hand end of lines, where there is room:
+//           { id, text } for the layer with that id
 //   bands   shaded ranges behind the lines: { color, low, high }; `opacity` makes one stronger,
 //           and `xs` gives one its own x positions where the model's are too coarse
 //   rows    what the hover readout lists: { id, name, color, values }; a row can carry
@@ -54,21 +57,38 @@ export function readTheme() {
     secondary: role('--ink-secondary'),
     grid: role('--grid'),
     axis: role('--axis'),
+    // Colour says which kind of record a line is; the dash says which one of that kind.
     series: {
-      raw: role('--series-raw'),
+      raw: role('--series-unadjusted'),
       adjusted: role('--series-adjusted'),
-      giss: role('--series-giss'),
-      crutem: role('--series-crutem'),
+      recon: role('--series-unadjusted'),
+      giss: role('--series-published'),
+      crutem: role('--series-published'),
     },
+    sequence: [1, 2, 3, 4, 5].map((step) => role(`--seq-${step}`)),
     map: {
       land: role('--map-land'),
       coast: role('--map-coast'),
+      missing: role('--map-missing'),
       middle: role('--map-middle'),
       cool: [1, 2, 3, 4, 5].map((step) => role(`--map-cool-${step}`)),
       warm: [1, 2, 3, 4, 5].map((step) => role(`--map-warm-${step}`)),
     },
   };
 }
+
+/** How each line of the site's own figures is drawn, besides its colour. */
+export const LINE_STYLES = {
+  recon: { dash: 'short' },
+  giss: { thin: true },
+  crutem: { thin: true, dash: 'long' },
+};
+
+const DASHES = { short: [5, 4], long: [10, 3, 2, 3], dot: [1.5, 3.5] };
+const dashArray = (layer, scale) => {
+  const pattern = DASHES[layer.dash || (layer.dashed ? 'short' : '')];
+  return pattern ? pattern.map((length) => length * scale).join(' ') : null;
+};
 
 const degrees = (value) => `${formatNumber(value, 2, { sign: true })} °C`;
 
@@ -146,7 +166,11 @@ function bandPath(xs, low, high, x, y) {
  * Returns the scales so a hover layer can be placed on top.
  */
 export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
-  const margin = { top: 10 * scale, right: 14 * scale, bottom: 26 * scale, left: 46 * scale };
+  // Names at the ends of the lines need a margin to sit in, which a narrow chart can't spare.
+  const named = (model.endLabels || []).filter((label) => model.layers.some((layer) => layer.id === label.id));
+  const labelled = named.length > 0 && width / scale >= 560;
+  const labelRoom = labelled ? Math.max(...named.map((label) => label.text.length)) * 6.4 + 34 : 14;
+  const margin = { top: 10 * scale, right: labelRoom * scale, bottom: 26 * scale, left: 46 * scale };
   const plot = {
     left: margin.left,
     right: width - margin.right,
@@ -228,16 +252,18 @@ export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
       attributes['stroke-linecap'] = 'butt';
     }
     if (layer.thin) {
-      attributes['stroke-width'] = 1.25 * scale;
-      attributes['stroke-opacity'] = 0.9;
+      attributes['stroke-width'] = 1.4 * scale;
     }
-    if (layer.dashed) {
-      attributes['stroke-width'] = 1.5 * scale;
-      attributes['stroke-dasharray'] = `${5 * scale} ${4 * scale}`;
+    const dashes = layer.kind === 'trend' ? null : dashArray(layer, scale);
+    if (dashes) {
+      attributes['stroke-width'] = (layer.thin ? 1.4 : 1.75) * scale;
+      attributes['stroke-dasharray'] = dashes;
       attributes['stroke-linecap'] = 'butt';
     }
     if (attributes.d) svgElement('path', attributes, parent);
   }
+
+  if (labelled) drawEndLabels(parent, model, named, { x, y, plot, scale, text }, theme);
 
   // A moment something happened: a dashed line the full height of the plot, named at the top.
   for (const event of model.events || []) {
@@ -257,7 +283,7 @@ export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
 
   for (const mark of model.marks || []) {
     svgElement('circle', {
-      cx: x(mark.x), cy: y(mark.y), r: 4 * scale, fill: mark.color, stroke: theme.surface, 'stroke-width': 2 * scale,
+      cx: x(mark.x), cy: y(mark.y), r: 4 * scale, fill: mark.color, stroke: theme.page, 'stroke-width': 2 * scale,
     }, parent);
   }
 
@@ -280,6 +306,62 @@ export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
   }
 
   return { x, y, plot };
+}
+
+/**
+ * Write each line's name beside its last point. Names that would overlap are
+ * spread apart, and a name that had to move is joined to its line.
+ */
+function drawEndLabels(parent, model, named, { x, y, plot, scale, text }, theme) {
+  const height = 15 * scale;
+  const labels = [];
+  for (const label of named) {
+    // The line that carries the story for this series: the last one drawn with its id.
+    const layer = [...model.layers].reverse().find((each) => each.id === label.id && !each.faded && each.kind !== 'trend')
+      || model.layers.find((each) => each.id === label.id);
+    let last = layer.values.length - 1;
+    while (last >= 0 && !isNumber(layer.values[last])) last--;
+    if (last < 0) continue;
+    labels.push({ ...label, layer, at: x(model.xs[last]), from: y(layer.values[last]), y: y(layer.values[last]) });
+  }
+  labels.sort((a, b) => a.y - b.y);
+  // Push overlapping names apart, then slide the whole stack back inside the plot.
+  for (let pass = 0; pass < 8; pass++) {
+    for (let i = 1; i < labels.length; i++) {
+      const overlap = labels[i - 1].y + height - labels[i].y;
+      if (overlap > 0) {
+        labels[i - 1].y -= overlap / 2;
+        labels[i].y += overlap / 2;
+      }
+    }
+  }
+  if (labels.length) {
+    const over = Math.max(0, labels[labels.length - 1].y - (plot.bottom - 4 * scale));
+    const under = Math.max(0, plot.top + 6 * scale - labels[0].y);
+    for (const label of labels) label.y += under - over;
+  }
+  for (const label of labels) {
+    const start = label.at + 5 * scale;
+    const key = plot.right + 8 * scale;
+    if (Math.abs(label.y - label.from) > 2 * scale) {
+      svgElement('path', {
+        d: `M${start.toFixed(1)},${label.from.toFixed(1)}L${key.toFixed(1)},${label.y.toFixed(1)}`,
+        fill: 'none', stroke: theme.axis, 'stroke-width': scale,
+      }, parent);
+    }
+    // A short stroke in the line's own colour and dash, then its name in ink.
+    const stroke = {
+      x1: key, x2: key + 14 * scale, y1: label.y, y2: label.y,
+      stroke: label.layer.color, 'stroke-width': (label.layer.thin ? 1.4 : 2) * scale,
+    };
+    const dashes = dashArray(label.layer, scale * 0.7);
+    if (dashes) stroke['stroke-dasharray'] = dashes;
+    svgElement('line', stroke, parent);
+    const name = svgElement('text', {
+      ...text, fill: theme.ink, x: key + 19 * scale, y: label.y, 'dominant-baseline': 'central',
+    }, parent);
+    name.textContent = label.text;
+  }
 }
 
 /**
@@ -359,7 +441,7 @@ export function createChart(container, { label, shape = {}, onReadout = () => {}
       if (isNumber(value) && row.mark !== false) {
         svgElement('circle', {
           cx: xPosition, cy: scales.y(value), r: 4,
-          fill: row.color, stroke: theme.surface, 'stroke-width': 2,
+          fill: row.color, stroke: theme.page, 'stroke-width': 2,
         }, hoverLayer);
       }
       const line = document.createElement('div');
@@ -367,6 +449,7 @@ export function createChart(container, { label, shape = {}, onReadout = () => {}
       const key = document.createElement('span');
       key.className = 'tooltip-key';
       key.style.setProperty('--key', row.color);
+      if (row.dash) key.classList.add(row.dash === 'long' ? 'long' : 'dashed');
       const number = document.createElement('span');
       number.className = 'tooltip-value';
       number.textContent = isNumber(value) ? (row.format || format)(value) : 'no data';
@@ -502,7 +585,7 @@ export async function chartToPng({ title, subtitle, legend, model, footnotes }, 
   const svg = svgElement('svg', { xmlns: SVG_NS, width, height, viewBox: `0 0 ${width} ${height}` });
   const style = svgElement('style', {}, svg);
   style.textContent = await embeddedFontRule();
-  svgElement('rect', { width, height, fill: theme.surface }, svg);
+  svgElement('rect', { width, height, fill: theme.page }, svg);
 
   const heading = svgElement('text', {
     x: padding, y: 58, fill: theme.ink, 'font-family': FONT, 'font-size': 30, 'font-weight': 700, 'font-stretch': '88%',
@@ -517,7 +600,10 @@ export async function chartToPng({ title, subtitle, legend, model, footnotes }, 
   ruler.font = `16px ${FONT}`;
   let cursor = padding;
   for (const item of legend) {
-    svgElement('line', { x1: cursor, x2: cursor + 22, y1: 113, y2: 113, stroke: item.color, 'stroke-width': 3, 'stroke-linecap': 'round' }, svg);
+    const key = { x1: cursor, x2: cursor + 22, y1: 113, y2: 113, stroke: item.color, 'stroke-width': item.thin ? 2 : 3 };
+    const dashes = dashArray(item, 1);
+    if (dashes) key['stroke-dasharray'] = dashes;
+    svgElement('line', key, svg);
     const name = svgElement('text', { x: cursor + 30, y: 118, fill: theme.ink, 'font-family': FONT, 'font-size': 16 }, svg);
     name.textContent = item.name;
     cursor += 30 + ruler.measureText(item.name).width + 28;

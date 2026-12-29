@@ -34,7 +34,7 @@ jobs:
       - name: Check the method on made-up inputs
         run: |
           python -m unittest discover tests
-          node --test tests/stats.test.mjs
+          node --test tests/*.mjs
 
       - name: Download sources and rebuild the data files
         run: python main.py

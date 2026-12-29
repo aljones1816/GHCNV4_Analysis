@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from scripts.ghcn_grid import BASELINE, cell_centres
+from scripts.ghcn_grid import BASELINE, N_LAT, N_LON, cell_centres
 from scripts.periods import FIRST_YEAR
 
 
@@ -73,7 +73,8 @@ class RegionalSeries:
     grid: np.ndarray = None               # month x box anomaly, up to the newest published month
     monthly: dict = field(default_factory=dict)       # region id -> monthly mean anomaly
     coverage: dict = field(default_factory=dict)      # region id -> annual mean % of the area covered
-    stations: dict = field(default_factory=dict)      # region id -> stations (at sea, 2-degree boxes) by year
+    stations: dict = field(default_factory=dict)      # region id -> what was counted, by year: stations on land;
+    #                                                   at sea, observations (HadSST4) or 2-degree boxes (ICOADS)
     uncertainty: dict = field(default_factory=dict)   # region id -> one-sigma coverage error, by year
     summary: dict = field(default_factory=dict)
 
@@ -156,6 +157,29 @@ def stations_reporting(grid, parts):
     whole = sum(cell_weights for cell_weights, _ in parts)
     in_region = (grid.station_cell >= 0) & (whole[np.clip(grid.station_cell, 0, None)] > 0)
     return grid.station_years[:, in_region].sum(axis=1)
+
+
+def observations_per_year(counts, parts):
+    """Observations made in the region's boxes, year by year. `counts` is months x boxes."""
+    whole = sum(cell_weights for cell_weights, _ in parts)
+    n_years = counts.shape[0] // 12
+    return (counts[:n_years * 12] @ (whole > 0)).reshape(n_years, 12).sum(axis=1)
+
+
+def coverage_by_latitude(anomalies, weights):
+    """Share of each 5-degree band of latitude that reported, year by year, in percent.
+
+    Returns years x bands, south to north, with NaN for a band that has none
+    of the surface in question (no land at the South Pole's edge of the sea,
+    no sea in the middle of Antarctica).
+    """
+    n_years = anomalies.shape[0] // 12
+    by_band = weights.reshape(N_LAT, N_LON)
+    covered = (np.isfinite(anomalies[:n_years * 12]) * weights).reshape(n_years * 12, *by_band.shape).sum(axis=2)
+    total = by_band.sum(axis=1)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        share = np.where(total > 0, covered / total, np.nan)
+    return 100 * share.reshape(n_years, 12, -1).mean(axis=1)
 
 
 def coverage_uncertainty(anomalies, parts):

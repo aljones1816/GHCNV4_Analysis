@@ -1,4 +1,4 @@
-// Checks of the page's arithmetic. Run with: node --test tests/stats.test.mjs
+// Checks of the page's arithmetic. Run with: node --test tests/*.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 

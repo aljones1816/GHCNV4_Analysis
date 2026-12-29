@@ -28,12 +28,20 @@ HADCRUT_URL = 'https://crudata.uea.ac.uk/cru/data/temperature/HadCRUT5.2Analysis
 # Sea surface temperature. ICOADS is NOAA's archive of ship and buoy reports,
 # here as the plain monthly average of the readings in each 2x2 degree box,
 # with no adjustments: "enh" from every kind of instrument, "std" from ships
-# alone. HadSST4 is the Met Office's adjusted record on a 5x5 degree grid; its
-# file name carries a version number, so the name is read off the download page.
+# alone. HadSST4 is the Met Office's record on a 5x5 degree grid, published
+# with its bias adjustments (the "median" file), without them ("unadjusted")
+# and with the number of observations behind each box. The file names carry a
+# version number, so the version is read off the download page.
 ICOADS_URL = 'https://downloads.psl.noaa.gov/Datasets/icoads/2degree/{kind}/sst.mean.nc'
 ICOADS_KINDS = ('enh', 'std')
 HADSST_PAGE = 'https://www.metoffice.gov.uk/hadobs/hadsst4/data/download.html'
 HADSST_FILE = re.compile(r'href="([^"]*/)?(HadSST\.[\d.]+)_median\.nc"')
+# What each file is saved as. All three are of the same version.
+HADSST_FILES = {
+    'median': 'hadsst_adjusted.nc',
+    'unadjusted': 'hadsst_unadjusted.nc',
+    'number_of_observations': 'hadsst_observations.nc',
+}
 
 USER_AGENT = 'ghcnv4-analysis-pipeline'
 
@@ -94,7 +102,8 @@ def download_hadsst_data():
     if not match:
         raise RuntimeError(f'No adjusted HadSST file is linked from {HADSST_PAGE}')
     folder, version = match.group(1) or '', match.group(2)
-    fetch(f'{HADSST_PAGE.rsplit("/", 1)[0]}/{folder}{version}_median.nc', RAW_DIR / 'hadsst_adjusted.nc')
+    for suffix, name in HADSST_FILES.items():
+        fetch(f'{HADSST_PAGE.rsplit("/", 1)[0]}/{folder}{version}_{suffix}.nc', RAW_DIR / name)
     (RAW_DIR / 'hadsst_version.txt').write_text(version + '\n')
     page.unlink()
 

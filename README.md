@@ -1,27 +1,37 @@
-# GHCNV4_Analysis
+# simpleTemp
 
-## About
+simpleTemp rebuilds a record of global temperature change from public archives of land and sea-surface observations, with a method short enough to read in one sitting. It does this twice, from the data before and after corrections for known measurement biases, so that you can see what the observations show and what the corrections change. Then it gives you the tools to test how much the result depends on each analytical choice.
 
-simpleTemp asks one question: what does global warming look like if you average the thermometer readings with no adjustments at all?
+The site is at https://simpletemp.alanjones.dev. This repository holds everything behind it: the pipeline that builds the data, the website, and the tests.
 
-The site opens on land and ocean together, and each can be viewed on its own.
+The site has four views:
 
-- **Land.** It downloads the latest GHCN-Monthly v4 station data from NOAA and builds a land temperature series from the unadjusted readings. It then runs NOAA's adjusted readings for the same stations through exactly the same steps, so the gap between the two lines is the adjustments and nothing else.
-- **Ocean.** The raw line is built with the same steps from NOAA's ICOADS archive of ship and buoy readings, and is set beside the UK Met Office's adjusted record, HadSST4. See [The sea surface](#the-sea-surface) for how the two differ from the land pair.
-- **Land and ocean.** The raw land and ocean results are put together box by box, and so are the adjusted ones. See [Land and ocean together](#land-and-ocean-together).
+- **Data.** Five questions in order: what the observations show, how the adjusted and unadjusted records differ, where the anomalies are, how complete the coverage is, and how the results are calculated. Land and ocean together, land only or ocean only; by region and period; with the published records from NASA and from the Met Office and the Climatic Research Unit to compare.
+- **Lab.** Six experiments on the real data. Each changes one choice (how many places are measured, which regions are missing, how stations are weighted, the reference period, the years a trend is fitted to, the adjustments) and works the record out again.
+- **Walkthrough.** A lesson in four parts, from one thermometer to a global record, with a figure to step through for each idea. Invented examples are labelled as invented.
+- **About.** Where the project came from, the data it uses, and the literature behind it.
 
-The published records from NASA GISS and from the Met Office and the Climatic Research Unit are shown alongside for reference.
+Every setting is kept in the address, so a copied link reopens the same view.
 
-The site is at https://simpletemp.alanjones.dev. Every view (land and ocean, land only or ocean only; region, years, baseline, map settings) is kept in the address, so a copied link reopens the same view.
+## Acknowledgments
 
-There are two parts:
+The original simpleTemp analysis, developed in 2021, was inspired by an analysis shared by climate scientist Zeke Hausfather demonstrating how a temperature record could be reconstructed from unadjusted observations using R. I implemented my own version in Python, adapting and extending the methodology. That reconstruction now serves as the foundation for simpleTemp's broader interactive exploration of temperature records and the science behind them.
 
-- **The pipeline** (`main.py` and `scripts/`), written in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region), and `public/data/grid-combined.json`, `public/data/grid.json` and `public/data/grid-ocean.json` (annual values per grid box, for the three maps). The monthly series are also saved as CSV files in `data/clean/` for further analysis.
-- **The website** (`public/`), a static page with no server behind it. It reads those files, puts every series on a common baseline, and draws them. It has two tabs. **The data** is the charts. **How it works** (`public/explain.js`) is a lesson in four parts on how thousands of thermometers become one line: anomalies, why a few stations can give the change but not the temperature, grid boxes, baselines, trends and adjustments. Each idea has one figure that starts on the "before"; a button named for what it does moves it one step, and the caption for each step is written in `public/index.html`. The figures in Parts 1, 2 and 4 use invented stations and say so (one is a region of squares where the true answer is known, and ends with the reader placing the stations); from Part 3 the baseline, trend and closing figures use the site's real global series, land and ocean combined. `#how-it-works` in the address opens that tab, and `#part-3`, `#idea-trend` and the like open it at one part or idea.
+## History
+
+The project began in April 2021 as a Python script that rebuilt a global land record from the GHCN station file; the commit history of this repository records it from there. The method was written up later in 2021, a first dashboard followed in 2024, and in 2026 the sea surface, the combined land and ocean record, the matched comparison of adjusted and unadjusted data, the Lab and the walkthrough were added.
+
+## What "unadjusted" means
+
+The unadjusted record is not untouched instrument output. Before this code sees them, the observations have been collected, digitised, merged from many national archives, averaged into monthly values and quality-controlled by NOAA and the Met Office, and values that fail those checks are left out here too.
+
+What "unadjusted" leaves out is one later step: the corrections for identified measurement biases. On land those are NOAA's homogenization, which corrects for station moves, changes of instrument and changes in the time of observation. At sea they are the Met Office's corrections for the change from buckets to engine intakes to buoys. "Adjusted" is the same data with those corrections applied.
+
+Throughout the site, the downloads and this repository, a difference is the **other record minus the unadjusted one**. A positive number means the other record is warmer, or warms more.
 
 ## Replicate it yourself
 
-You need Python 3.11 or later and about 700 MB of free disk space (500 MB for the land, 200 MB for the ocean). The whole thing takes a few minutes, nearly all of it downloading.
+You need Python 3.11 or later and about 600 MB of free disk space. The whole thing takes a few minutes, nearly all of it downloading.
 
 **1. Get the code**
 
@@ -58,90 +68,186 @@ python3 replicate.py
 This downloads the land and the ocean files, runs the method on each, puts the two together, and prints something like:
 
 ```
-Global warming, 1900-2025
-  Raw readings:              +1.46 C
-  Adjusted readings:         +1.29 C
-  Added by the adjustments:  -0.17 C
+Global temperature change along the fitted trend, 1900-2025
+  Unadjusted:                 +1.46 C
+  Adjusted:                   +1.29 C
+  Adjusted minus unadjusted:  -0.16 C
+Independent check on the unadjusted line, from NOAA's ICOADS box averages at sea
+  Unadjusted, ICOADS at sea:  +1.46 C
+  Typical gap between the two unadjusted lines in a year: 0.02 C
 Yearly values are in data/clean/replication_combined_annual.csv
 ```
 
-Those are the three numbers at the top of the site. They shift slightly from month to month as the files are updated. The last one is negative because, over the whole record, the adjustments at sea take away more warming than the adjustments on land add. Since 1950 the adjustments add to the warming, as the site shows when you choose those years.
+The first three are the numbers beside the first chart on the site. They shift slightly from month to month as the source files are updated. The third is worked out before rounding, so it can differ by one in the last digit from the difference of the two numbers above it. The site computes the same numbers in the browser from monthly values rounded to four decimals, so its last digit can also differ by one.
 
-For the land on its own:
+The difference is negative because, over the whole record, the corrections at sea remove more warming than the corrections on land add. From 1950 or 1980 the corrections add warming, as the site shows when you choose those years.
 
-```bash
-python3 replicate.py land
-```
-
-This needs only NOAA's raw and adjusted station files, and prints the three numbers at the top of the site's land-only view:
+For the land on its own (`python3 replicate.py land`):
 
 ```
-Global land warming, 1900-2025
-  Raw readings:              +1.53 C
-  Adjusted readings:         +1.78 C
-  Added by the adjustments:  +0.25 C
-Yearly values are in data/clean/replication_global_annual.csv
+Global land temperature change along the fitted trend, 1900-2025
+  Unadjusted:                 +1.54 C
+  Adjusted:                   +1.78 C
+  Adjusted minus unadjusted:  +0.24 C
 ```
 
-For the sea surface on its own:
-
-```bash
-python3 replicate.py ocean
-```
-
-This needs only NOAA's raw box averages and the Met Office's adjusted record, and prints the three numbers at the top of the site's ocean-only view:
+For the sea surface on its own (`python3 replicate.py ocean`):
 
 ```
-Global ocean warming, 1900-2025
-  Raw readings:              +1.40 C
-  Adjusted readings:         +1.11 C
-  Added by the adjustments:  -0.29 C
-Yearly values are in data/clean/replication_ocean_annual.csv
+Global sea surface temperature change along the fitted trend, 1900-2025
+  Unadjusted:                 +1.38 C
+  Adjusted:                   +1.11 C
+  Adjusted minus unadjusted:  -0.28 C
+Independent check on the unadjusted line, from NOAA's ICOADS box averages at sea
+  Unadjusted, ICOADS at sea:  +1.40 C
+  Typical gap between the two unadjusted lines in a year: 0.03 C
 ```
+
+These numbers are the rise of a straight line fitted to the yearly values from 1900. They are not warming since 1850–1900, the reference used for the 1.5 °C and 2 °C targets, which needs data from before this record begins and is a different quantity.
 
 **4. Read what it did**
 
-`replicate.py` runs four steps for the land and four for the ocean, top to bottom. Each step is one function. For the land:
+`replicate.py` runs the steps top to bottom. Each step is one function.
+
+For the land:
 
 | Step | What it does | Function | File |
 |---|---|---|---|
-| 1 | Read the stations, leaving out readings NOAA marks as faulty | `read_release` | `scripts/ghcn_grid.py` |
-| 2 | Turn each reading into its difference from that station's own 1961-1990 average | `station_anomalies` | `scripts/ghcn_grid.py` |
-| 3 | Average the stations in each 5x5 degree grid box | `grid_release` | `scripts/ghcn_grid.py` |
+| 1 | Read the stations from the unadjusted and the adjusted file, leaving out values NOAA marks as failing quality control, and keep the station-months both files have | `read_release`, `match_releases` | `scripts/ghcn_grid.py` |
+| 2 | Turn each value into its difference from that station's own 1961–1990 average for the month | `station_anomalies` | `scripts/ghcn_grid.py` |
+| 3 | Average the stations in each 5° grid box | `grid_release` | `scripts/ghcn_grid.py` |
 | 4 | Average the boxes, weighted by land area, one hemisphere at a time | `regional_mean` | `scripts/regions.py` |
 
-The raw and the adjusted result come from the same four functions. The only difference is which NOAA file goes in: `qcu` (unadjusted) or `qcf` (adjusted).
-
-For the ocean, steps 2 to 4 are the same functions. Only the reading differs, because there are no stations at sea:
+For the ocean, the Met Office publishes HadSST4 as anomalies on the same 5° grid, with and without its bias corrections:
 
 | Step | What it does | Function | File |
 |---|---|---|---|
-| 1 | Read NOAA's monthly average of the raw readings in each 2x2 degree box of ocean, and treat each box as a station | `read_icoads` | `scripts/ocean_grid.py` |
-| 2 | Turn each value into its difference from that box's own 1961-1990 average | `station_anomalies` | `scripts/ghcn_grid.py` |
-| 3 | Average the 2-degree boxes in each 5x5 degree grid box | `grid_release` | `scripts/ghcn_grid.py` |
-| 4 | Average the boxes, weighted by ocean area, one hemisphere at a time | `regional_mean` | `scripts/regions.py` |
+| 1 | Read the unadjusted and the adjusted grid and keep the box-months both have | `read_hadsst_pair` | `scripts/ocean_grid.py` |
+| 2 | Average the boxes, weighted by ocean area, one hemisphere at a time | `regional_mean` | `scripts/regions.py` |
 
-The Met Office publishes its adjusted record already as anomalies in 5x5 degree boxes, so it is read by `read_hadsst` and goes through step 4 only.
-
-For land and ocean together, steps 1 to 3 are run for each as above. One more function then joins the two sets of boxes before the last step:
+For the independent check, the unadjusted sea surface is rebuilt from a different archive with the land code:
 
 | Step | What it does | Function | File |
 |---|---|---|---|
-| 1 to 3 | Make the land boxes and the ocean boxes, as in the two tables above | | |
-| 4 | Put them together: a box with both a land and a sea value weighs each by how much of the box it covers | `blend_land_and_ocean` | `scripts/combined_grid.py` |
-| 5 | Average the boxes, weighted by their whole area, one hemisphere at a time | `regional_mean` | `scripts/regions.py` |
+| 1 | Read NOAA's monthly average of the observations in each 2° box of ocean (ICOADS), and treat each box as a station | `read_icoads` | `scripts/ocean_grid.py` |
+| 2 to 4 | The land steps 2 to 4, weighted by ocean area | as above | |
+
+For land and ocean together, the land boxes and the ocean boxes are joined before the last step:
+
+| Step | What it does | Function | File |
+|---|---|---|---|
+| 1 | Make the land boxes and the ocean boxes, as above | | |
+| 2 | Put them together: a box with both a land and a sea value weighs each by how much of the box it covers | `blend_land_and_ocean` | `scripts/combined_grid.py` |
+| 3 | Average the boxes, weighted by their whole area, one hemisphere at a time | `regional_mean` | `scripts/regions.py` |
 
 **5. Check the method itself**
 
-The tests run the same functions on small made-up inputs where the right answer is known in advance: station offsets cancel, a crowded grid box counts once, a known trend comes back exactly, faulty readings are dropped. The ocean tests write small files in NOAA's and the Met Office's layout and check that the values land in the right box and month. The tests of the combined result check that a coastal box weighs land and sea by their share of it, and that the global mean weighs them by area.
+The Python tests run the same functions on small made-up inputs where the right answer is known in advance: station offsets cancel, a crowded grid box counts once, a known trend comes back exactly, values that fail quality control are dropped, the two files of a pair are matched value for value, a coastal box weighs land and sea by their share of it.
 
 ```bash
 python3 -m unittest discover tests
 ```
 
+The page's own arithmetic has tests too: baselines, averages and trends; the Lab's grid averages, which are also checked against the published land series; and the invented examples in the walkthrough.
+
+```bash
+node --test tests/*.mjs
+```
+
+## How the record is built
+
+The method is deliberately simple, which is where the name comes from. Simple here means easy to inspect. It does not mean more accurate: the institutional records do considerably more, for reasons the site tries to show.
+
+### Land
+
+1. **Read the stations** (`read_release`). Every monthly mean temperature in NOAA's GHCN-Monthly v4 unadjusted file (QCU) is used, except values NOAA's quality control has flagged as failing a check (about 2% of them).
+2. **Match the two files** (`match_releases`). The adjusted file (QCF) has no value for about one station-month in twenty of the unadjusted file's, mostly where NOAA's homogenization could not adjust a segment. Those station-months are set aside, so that both lines are made from exactly the same stations in the same months. Without this, part of the gap between the lines would be a difference in which data went in.
+3. **Turn values into anomalies** (`station_anomalies`). Each value becomes its difference from that station's own 1961–1990 average for the same calendar month. A station needs at least 15 of those 30 years, month by month, to be used. Stations open, close and sit at different heights and latitudes; comparing each with itself keeps those differences out of the average.
+4. **Average stations into grid boxes** (`grid_release`). Stations are averaged into 5° boxes, so that a region dense with stations counts once.
+5. **Average the boxes** (`regional_mean`). Boxes are weighted by their area (boxes shrink towards the poles) and by how much of each is land. For the global series the two hemispheres are averaged separately and combined by land area, so that the better-observed north does not stand in for gaps in the south.
+
+The adjusted line goes through the same steps from NOAA's adjusted file. Regional series use the same steps over fewer boxes. The contiguous US series uses only stations in the lower 48 states.
+
+### The sea surface
+
+There are no fixed stations at sea, and this project does not process individual ship and buoy reports. It uses two published products.
+
+**The comparison pair is HadSST4, with and without bias corrections.** The Met Office publishes HadSST.4 as monthly anomalies from 1961–1990 on a 5° grid, in two versions built from the same reports with the same quality control and gridding: one with its bias corrections, and one "unadjusted" that the user guide provides for quantifying those corrections. `read_hadsst_pair` reads both and keeps the box-months both have (the adjusted grid is a subset of the unadjusted one; about 9,900 box-months are set aside). Both then go through the same area-weighted average. The gap between the two ocean lines is therefore the Met Office's bias corrections and nothing else that this project can identify: same reports, same gridding, same boxes, same averaging.
+
+**The check is an independent reconstruction from ICOADS.** NOAA's ICOADS archive publishes the plain monthly average of the observations in each 2° box of ocean. `read_icoads` hands each box to the land code as if it were a station: its anomalies are taken from its own 1961–1990 average, and the 2° boxes are averaged into the 5° grid. NOAA builds the box averages from every kind of instrument and from ships alone; the all-instruments file is used, and where it has no value for a box and month (five months in it are nearly empty through a fault in the file) the ships-only value is used. `main.py` prints how many values were filled.
+
+The two unadjusted versions of the global ocean differ in archive, quality control, gridding and coverage, and not in adjustments. Over 1900–2025 they differ by 0.03 °C in a typical year (root mean square), correlate at 0.997, and give changes along the trend of +1.38 °C (HadSST4 unadjusted) and +1.40 °C (ICOADS), against an effect of the adjustments of −0.28 °C. Restricting both to the box-months they share does not bring them closer (0.04 °C), so the remaining difference is mostly processing, not coverage. That difference is real and is shown on the site: the ICOADS line can be switched on in the first chart, and the Lab's last experiment sets it beside the adjustments. The pipeline stops, without publishing, if the two drift further apart than 0.08 °C or their correlation falls below 0.98.
+
+The Arctic Ocean is not offered as a region, because too few ships went there in too few months of the year to give an unbroken series.
+
+### Land and ocean together
+
+The combined record starts from the 5° boxes the land and the ocean steps have already made (`transform_combined_data`).
+
+**Joining the boxes** (`blend_land_and_ocean`). Most boxes have only a land value or only a sea value, and that value stands for the whole box. A box on a coast or with an island can have both. There the land value counts by the box's land area and the sea value by its ocean area. A box with neither stays empty.
+
+**Averaging them** (`regional_mean`). Boxes are weighted by their whole area, one hemisphere at a time. Because a box with only a land station stands for all of its area, sea included, the combined result is not simply the land result and the ocean result weighted 29 to 71.
+
+A month is shown once both the land and the ocean have published it. NASA's GISTEMP is shown for the globe, and HadCRUT5 for the globe and each hemisphere. Both estimate values for some boxes that have no observations, which this site does not.
+
+### What a simple method leaves out
+
+- **Boxes without observations are left out of the average, not estimated.** Institutional analyses estimate them from surrounding data, using the fact that anomalies are correlated over long distances. That matters most in the Arctic, which is thinly observed and has warmed faster than the global average in recent decades, so leaving it out lowers the recent trend. Estimating unobserved regions is a statistical method with its own tested assumptions; it is a different choice, not a guess.
+- **The adjusted line relies on NOAA's and the Met Office's corrections.** This project applies none of its own. Homogenization and marine bias correction are documented, tested methods (see the references on the site's About page); showing the record with and without them is a way to see their size, not a judgement that either version is the true one.
+- **The record starts in 1900**, so it cannot give warming relative to 1850–1900.
+- **Measurement and bias-correction uncertainty are not estimated.** HadSST4 and HadCRUT5 publish ensembles that do this.
+
+### Uncertainty
+
+Several different things are called uncertainty, and the site shows two of them.
+
+- **The trend fit.** Each trend comes with a two-sigma interval from the least-squares fit, widened for the fact that one year resembles the next (an AR(1) correction using the lag-one autocorrelation of the residuals). It says how well a straight line is pinned down by scattered values. It says nothing about whether the values are right.
+- **Coverage** (`coverage_uncertainty` in `scripts/regions.py`). For each year, that year's pattern of boxes with data is laid over every year of 1961–1990, the best-observed period, and the average of what is left is compared with the average of the whole field. The root mean square of those differences is the one-sigma error for a year with that coverage. It is a lower bound: the 1961–1990 fields have gaps of their own. The Lab's second experiment does the same thing interactively.
+- **Measurement**, random and systematic: not estimated here.
+- **Method and bias correction**: not estimated here. The published records in the first chart and the Lab's experiments give a sense of its size.
+
+None of these is the whole uncertainty, and they do not add up to one number.
+
+### Data made for the Lab
+
+`scripts/lab_data.py` precomputes what the Lab cannot work out in a browser, because it needs the stations themselves:
+
+- the global land average by four methods (a plain mean of stations, a mean of grid boxes, area-weighted boxes, and hemispheres averaged separately), with the share of stations and of land in each 30° band of latitude;
+- the land and the ICOADS ocean record with station anomalies recomputed from six reference periods, with the number of stations that qualify for each;
+- the share of area with data in each 5° band of latitude, for the heat map on the Data view.
+
+These are written to `public/data/lab.json`. The first two Lab experiments redo the final area-weighted average in the browser (`public/gridmath.js`) from the yearly box values the map uses. Because those are yearly and the site's series are monthly, Lab totals can differ from the Data view by a few hundredths of a degree; each experiment compares like with like.
+
+## What changed in the 2026 revision
+
+Before December 2026 the ocean comparison set this project's ICOADS reconstruction (unadjusted) against HadSST4 (adjusted), and the land comparison used every value in each of NOAA's files. Both comparisons mixed the effect of the adjustments with differences in which data went in and, at sea, how it was processed. The matched pairs described above replace them. The ICOADS reconstruction is kept as a check and as a line on the charts.
+
+The consequences for the numbers the site leads with (change along the fitted trend, in °C, old → new):
+
+| | Unadjusted | Adjusted minus unadjusted |
+|---|---|---|
+| Land and ocean, 1900–2025 | +1.46 → +1.46 | −0.17 → −0.16 |
+| Land and ocean, 1950–2025 | | +0.15 → +0.16 |
+| Land and ocean, 1980–2025 | +0.84 → +0.81 | +0.06 → +0.09 |
+| Land, 1900–2025 | +1.53 → +1.54 | +0.25 → +0.24 |
+| Land, 1980–2025 | | +0.03 → +0.04 |
+| Ocean, 1900–2025 | +1.40 → +1.38 | −0.29 → −0.28 |
+| Ocean, 1980–2025 | | +0.09 → +0.11 |
+
+The global results move by a few hundredths. The largest regional change is in the southern mid-latitudes of the combined record, where sparse coverage made the old comparison most sensitive to the difference between the two ocean products: the effect of the adjustments there went from −0.20 to −0.13 over 1900–2025 and from +0.01 to +0.11 over 1980–2025.
+
+Two other things changed at the same time. The sign convention for differences is now the same everywhere (other record minus unadjusted; one chart used to show the reverse). And the coverage count at sea is now the number of observations in HadSST4, not the number of 2° boxes in ICOADS.
+
+## The parts of the repository
+
+- **The pipeline** (`main.py` and `scripts/`), in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region, and the agreement between the two unadjusted ocean versions), `grid-combined.json`, `grid.json` and `grid-ocean.json` (yearly values per grid box, for the maps and the Lab), and `lab.json`. The monthly series are also saved as CSV files in `data/clean/`.
+- **The website** (`public/`), a static page with no server and no build step. `app.js` is the Data view and the routing between views, `lab.js` the Lab, `explain.js` and `explain-data.js` the walkthrough, `chart.js`, `map.js` and `heat.js` the drawing, `stats.js` and `gridmath.js` the arithmetic, and `nav.js` the chapter list beside the Lab and the walkthrough. All the words are in `index.html`.
+
+`#lab`, `#how-it-works` and `#about` in the address open those views; `#lab-baseline`, `#part-3`, `#idea-trend` and the like open them at one section.
+
 ## To rebuild the site's data
 
-`replicate.py` covers the three global results. `main.py` builds everything the site shows, for the land, the ocean and the two together: every region, the monthly series, the coverage figures, the maps, and the NASA and UK records for comparison. It downloads about 290 MB.
+`replicate.py` covers the three global results. `main.py` builds everything the site shows: every region, the monthly series, the coverage figures, the maps, the Lab's data and the published records for comparison.
 
 ```bash
 python3 main.py
@@ -153,15 +259,9 @@ To rebuild from files you have already downloaded:
 python3 main.py --skip-download
 ```
 
-The run stops without touching the published files if a download fails or a series looks wrong (gaps, a stale source, implausible values, or an end year earlier than the one already published).
+The run stops without touching the published files if a download fails or a series looks wrong (gaps, a stale source, implausible values, an end year earlier than the one already published, or the two unadjusted ocean versions disagreeing by more than the limits above).
 
-The newest month is published once its coverage reaches 80% of the average of the twelve months before it, because stations and ships report late. A calendar year is only shown as an annual value once it is over and has all twelve months, from February onwards.
-
-The page's own arithmetic (baselines, averages, trends, and the examples on the How it works tab) has tests too:
-
-```bash
-node --test tests/stats.test.mjs
-```
+The newest month is published once its coverage reaches 80% of the average of the twelve months before it, because stations and ships report late. A calendar year is only shown as an annual value once it is over and has all twelve months.
 
 ## To view the site locally
 
@@ -173,7 +273,7 @@ Then open http://localhost:8000 in your browser.
 
 ## Deployment
 
-The site is hosted on Cloudflare Workers as static assets, which is free: there is no Worker script, so every request is a static-asset request. `wrangler.jsonc` points Cloudflare at the `public/` folder.
+The site is hosted on Cloudflare Workers as static assets: there is no Worker script, so every request is a static-asset request. `wrangler.jsonc` points Cloudflare at the `public/` folder.
 
 One-time setup, in the Cloudflare dashboard:
 
@@ -181,7 +281,7 @@ One-time setup, in the Cloudflare dashboard:
 2. Name the project `ghcnv4-analysis`. The name has to match the one in `wrangler.jsonc` or the build fails. Leave the build command empty and the deploy command as `npx wrangler deploy`.
 3. Select **Save and Deploy**. Every push to `main` then redeploys the site.
 
-The site is served at https://simpletemp.alanjones.dev, set as a custom domain in `wrangler.jsonc`. Cloudflare creates the DNS record and certificate on deploy, provided `alanjones.dev` is a zone on the same Cloudflare account and `simpletemp` has no existing CNAME record. It is also reachable at `ghcnv4-analysis.<your-subdomain>.workers.dev`.
+The site is served at https://simpletemp.alanjones.dev, set as a custom domain in `wrangler.jsonc`. Cloudflare creates the DNS record and certificate on deploy, provided `alanjones.dev` is a zone on the same Cloudflare account and `simpletemp` has no existing CNAME record.
 
 To deploy by hand instead:
 
@@ -191,61 +291,15 @@ npx wrangler deploy
 
 ## Keeping the data current
 
-`.github/workflows/update-data.yml` runs the tests and then the pipeline (land and ocean) on the 20th of each month and commits the refreshed files in `public/data/` to `main`, which triggers a redeploy. It can also be run on demand from the repository's **Actions** tab. GitHub pauses scheduled workflows in repositories with no activity for 60 days; the monthly data commit counts as activity.
+`.github/workflows/update-data.yml` runs the tests and then the pipeline on the 20th of each month and commits the refreshed files in `public/data/` to `main`, which triggers a redeploy. It can also be run on demand from the repository's **Actions** tab. GitHub pauses scheduled workflows in repositories with no activity for 60 days; the monthly data commit counts as activity.
 
 The link-preview picture (`public/share.png`) and the map's land outline (`public/data/land.json`, from Natural Earth, public domain) are not rebuilt each month. `scripts/make_share_image.js` and `scripts/build_land_outline.py` recreate them if the look of the site changes.
 
-## How the series is built
+## Data sources
 
-The method is deliberately simple, which is where the name comes from. These are the four steps `replicate.py` runs for the land, in more detail; the site's land-only view describes the same four in the same order.
+- [GHCN-Monthly version 4](https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-monthly), NOAA National Centers for Environmental Information.
+- [HadSST.4](https://www.metoffice.gov.uk/hadobs/hadsst4/), Met Office Hadley Centre. © British Crown copyright, Met Office, provided under the Open Government Licence v3.0.
+- [ICOADS 2° monthly summaries](https://psl.noaa.gov/data/gridded/data.coads.2deg.html), provided by NOAA PSL.
+- [GISTEMP v4](https://data.giss.nasa.gov/gistemp/), NASA Goddard Institute for Space Studies; [HadCRUT5](https://www.metoffice.gov.uk/hadobs/hadcrut5/) and [CRUTEM5](https://crudata.uea.ac.uk/cru/data/temperature/), Met Office Hadley Centre and the Climatic Research Unit, University of East Anglia. Shown for comparison.
 
-1. **Read the stations** (`read_release`). Every monthly mean temperature in the unadjusted file (QCU) is used as reported. The only readings left out are the ones NOAA's own quality control has flagged as failing a check. The unadjusted file keeps those readings and marks them with a flag; about 2% of values carry one.
-2. **Turn readings into anomalies** (`station_anomalies`). Each reading becomes its difference from that station's own 1961-1990 average for the same calendar month. A station needs at least 15 of those 30 years, month by month, to be used. Stations move, open and close over time, and anomalies keep that from introducing false trends.
-3. **Average stations into grid boxes** (`grid_release`). Stations are averaged into 5x5 degree boxes, because some areas have far more stations than others and would otherwise dominate.
-4. **Average the boxes** (`regional_mean`). Boxes are weighted by their area (boxes shrink towards the poles) and by how much of each is land. For the global series the two hemispheres are averaged separately and combined by land area, so that the better-covered Northern Hemisphere does not stand in for the gaps in the Southern.
-
-The adjusted series goes through the same four steps, starting from NOAA's adjusted file (QCF) instead.
-
-Regional series use the same steps over fewer boxes. The contiguous US series uses only stations in the lower 48 states.
-
-### The sea surface
-
-The ocean series uses the same four steps and the same functions, with two differences in what goes in.
-
-**The raw readings are box averages, not stations.** Ships move, so a reading at sea has no station to be compared with. NOAA's ICOADS archive publishes the plain monthly average of the raw readings in each 2x2 degree box, and `read_icoads` hands each box to the land code as if it were a station: step 2 compares the box with its own 1961-1990 average (15 of the 30 years needed, as on land), and step 3 averages the 2-degree boxes into the 5x5 degree grid. A 2-degree box whose centre sits on the edge between two 5-degree boxes counts towards the northern or eastern one. In step 4 a box is weighted by its ocean area, which is its area less its land.
-
-NOAA builds the box averages twice: from every kind of instrument (ships and buoys), and from ships alone. The all-instruments file is the one used. Five months in it are nearly empty through a fault in the file (September 2015, May and June 2018, April 2019, April 2021), so where it has no value for a box and month, the ships-only value is used. In every other month the all-instruments file already has each box the ships-only file has, and nothing is filled. `main.py` prints how many values were filled.
-
-**The adjusted line is someone else's record.** On land the raw and adjusted lines are the same stations through the same code. At sea there is no adjusted version of the ICOADS box averages, so the adjusted line is the Met Office's HadSST4: built from much the same ship and buoy reports, with the Met Office's own quality checks and gridding, and published as anomalies from 1961-1990 on the same 5x5 degree grid with empty boxes left empty. It goes through step 4 only.
-
-That means a small part of the gap between the two ocean lines is the difference in handling and not the adjustments. It can be measured, because the Met Office also publishes its grid without adjustments. Put through step 4, that file gives global ocean warming within 0.02 deg C of the raw line here for each of 1900-2025, 1950-2025 and 1980-2025 (checked in December 2026), against a gap of 0.1 to 0.3 deg C between raw and adjusted.
-
-The Arctic Ocean is not offered as a region, because too few ships went there in too few months of the year to give an unbroken series. There is no count of stations at sea; the coverage figure counts 2-degree boxes with readings instead.
-
-### Land and ocean together
-
-The combined series, which the site opens on, reads no files of its own. It starts from the 5x5 degree boxes the land steps and the ocean steps have already made (`transform_combined_data`).
-
-**Joining the boxes** (`blend_land_and_ocean`). Most boxes have only a land value or only a sea value, and that value stands for the whole box. A box on a coast or with an island can have both. There the land value counts by the box's land area and the sea value by its ocean area. A box with neither stays empty. A station on land too small to appear on the land mask counts for nothing, as in the land series.
-
-**Averaging them** (`regional_mean`). Boxes are weighted by their whole area. The two hemispheres are averaged separately and then combined, as for the land and the ocean on their own. Because a box with only a land station now stands for all of its area, sea included, the combined result is not simply the land result and the ocean result weighted 29 to 71.
-
-The adjusted line is NOAA's adjusted stations and the Met Office's adjusted sea surface, joined the same way. A month is shown once both the land and the ocean have published it.
-
-The combined view has six regions: the globe, each hemisphere, and three bands of latitude. NASA's land and ocean record (GISTEMP) is shown for the globe, and the Met Office and Climatic Research Unit's (HadCRUT5) for the globe and each hemisphere. Both fill in some boxes that have no readings, which this site does not. Even so, the adjusted line here gives global warming within 0.02 deg C of both for 1900-2025 and 1950-2025, and 0.04 deg C below both for 1980-2025 (checked in December 2026).
-
-The coverage figure for the combined view gives the share of the world's area in boxes with a reading. It has no count beside it, because stations on land and 2-degree boxes at sea are not the same kind of thing.
-
-### What it leaves out
-
-- There is no correction for time of observation bias. This is small for the globe but large for the contiguous US, where it accounts for most of the gap between the raw and adjusted lines.
-- There is no homogenization, so station moves, instrument changes and urban growth are left in. This, again, is a slight effect on the global trend and can be significant regionally.
-- At sea there is no correction for the change from buckets to engine intakes to buoys. Early bucket readings ran cold, so the raw ocean line warms more over the century than the adjusted one.
-- There is no interpolation into grid boxes without stations: those boxes are simply absent. The polar regions are under-sampled, and because the Arctic is one of the fastest warming regions on Earth, this biases the global trend low. This is the approach HadCRUT took before version 5, so the result is closest to CRUTEM.
-
-### Uncertainty
-
-Two kinds are shown.
-
-- **Trend intervals.** Each trend comes with a two-sigma interval from the least-squares fit, widened for the fact that one year resembles the next (an AR(1) correction using the lag-one autocorrelation of the residuals).
-- **Coverage uncertainty** (`scripts/regions.py`, `coverage_uncertainty`). For each year, that year's pattern of occupied boxes is laid over every year of 1961-1990, the best-observed period, and the average of what is left is compared with the average of the whole field. The root mean square of those differences is the one-sigma error for a year with that coverage. It is a lower bound: the 1961-1990 fields have gaps of their own, and measurement error is not included.
+The papers that describe these datasets and the methods the site explains are listed, with links, under "Sources and further reading" on the site's [About page](https://simpletemp.alanjones.dev/#further-reading).

@@ -4,7 +4,9 @@
 //
 // update() takes a "model":
 //   lat, lon   centre of every land box
-//   values     one number per box, or null where there is nothing to show
+//   values     one number per box, or null where there is nothing to show;
+//              a box with nothing is hatched, so that "no data" is never
+//              mistaken for the plain grey of "close to zero"
 //   edges      five rising thresholds: the half-width of the neutral middle
 //              bin, then the upper edge of the first four steps on each side
 //   land       SVG path of the land outline
@@ -53,6 +55,12 @@ export function boxName(lat, lon) {
 
 export function createMap(container) {
   const svg = svgElement('svg', { viewBox: '-180 -90 360 180', tabindex: 0, role: 'group' });
+  // Thin diagonal lines for a box with no data. Ids are per map, since a page can hold several.
+  const hatchId = `hatch-${Math.random().toString(36).slice(2, 8)}`;
+  const hatch = svgElement('pattern', {
+    id: hatchId, width: 1.25, height: 1.25, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)',
+  }, svgElement('defs', {}, svg));
+  const hatchLine = svgElement('line', { x1: 0.625, x2: 0.625, y1: 0, y2: 1.25, 'stroke-width': 0.32 }, hatch);
   const landShape = svgElement('path', {}, svg);
   const boxLayer = svgElement('g', {}, svg);
   const coast = svgElement('path', { fill: 'none', 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }, svg);
@@ -202,17 +210,19 @@ export function createMap(container) {
         drawnLand = model.land;
       }
       landShape.setAttribute('fill', theme.map.land);
+      hatchLine.setAttribute('stroke', theme.map.missing);
+      // Keep the stripes about four pixels apart on screen, so they still read as stripes on a phone.
+      const period = Math.min(2.5, Math.max(1.25, (4 * 360) / Math.max(1, container.clientWidth)));
+      for (const name of ['width', 'height']) hatch.setAttribute(name, period);
+      for (const name of ['x1', 'x2']) hatchLine.setAttribute(name, period / 2);
+      hatchLine.setAttribute('y2', period);
+      hatchLine.setAttribute('stroke-width', period * 0.26);
       coast.setAttribute('stroke', theme.map.coast);
       marker.setAttribute('stroke', theme.ink);
       svg.setAttribute('aria-label', `${model.label} Use the arrow keys to move from box to box.`);
       boxes.forEach((box, i) => {
         const value = model.values[i];
-        if (isNumber(value)) {
-          box.setAttribute('fill', binColor(value, model.edges, theme.map));
-          box.removeAttribute('visibility');
-        } else {
-          box.setAttribute('visibility', 'hidden');
-        }
+        box.setAttribute('fill', isNumber(value) ? binColor(value, model.edges, theme.map) : `url(#${hatchId})`);
       });
       if (active !== null) showBox(active, false);
     },

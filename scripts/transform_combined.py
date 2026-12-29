@@ -16,7 +16,7 @@ from scripts.regions import COMBINED_REGIONS, RegionalSeries, add_regions, annua
 
 
 def transform_combined_data(kind, land, ocean):
-    """kind is 'raw' or 'adjusted'; land and ocean are the RegionalSeries of that kind."""
+    """kind is 'raw', 'adjusted' or 'recon'; land and ocean are the RegionalSeries to join."""
     gridded = blend_land_and_ocean(land.grid, ocean.grid)
     # A month is published once both the land and the ocean have published it.
     last_month = min(land.last_month, ocean.last_month)

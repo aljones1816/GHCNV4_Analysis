@@ -10,9 +10,11 @@ import unittest
 import numpy as np
 
 from scripts import ghcn_grid
-from scripts.ghcn_grid import N_CELLS, Release, cell_index, grid_release, read_release, station_anomalies
+from scripts.ghcn_grid import (N_CELLS, N_LON, Release, cell_index, grid_release, match_releases, read_release,
+                               station_anomalies)
+from scripts.lab_data import agreement, baseline_variants, shares_by_band, station_mean, weighting_methods
 from scripts.periods import FIRST_YEAR
-from scripts.regions import (REGIONS, Region, annual_grid, coverage_fraction, coverage_uncertainty,
+from scripts.regions import (REGIONS, Region, annual_grid, coverage_by_latitude, coverage_fraction, coverage_uncertainty,
                              newest_reported_month, region_parts, regional_mean)
 
 LAST_YEAR = 2000
@@ -208,6 +210,135 @@ class NewestMonth(unittest.TestCase):
         # A lasting drop in coverage is not held back for ever.
         coverage[34:] = 0.6
         self.assertEqual(newest_reported_month(coverage, 35), 35)
+
+
+class MatchingTheTwoFiles(unittest.TestCase):
+    """The adjusted file leaves out some of what the unadjusted file has; the pair is cut to what both have."""
+
+    def setUp(self):
+        # Station 0 is in both files. The adjusted file has dropped its years
+        # before 1950 and one month of 1975, and has no station 1 at all.
+        unadjusted = make_release({(10.0, 10.0): lambda y, m: 5.0, (40.0, 40.0): lambda y, m: 9.0})
+        adjusted = make_release({(10.0, 10.0): lambda y, m: None if y < 1950 or (y, m) == (1975, 6) else 5.5})
+        self.unadjusted, self.adjusted = match_releases(unadjusted, adjusted)
+
+    def test_both_keep_exactly_the_same_station_months(self):
+        shared = (LAST_YEAR - 1950 + 1) * 12 - 1
+        self.assertEqual(int(np.isfinite(self.unadjusted.values).sum()), shared)
+        self.assertEqual(int(np.isfinite(self.adjusted.values).sum()), shared)
+        first = self.unadjusted.station == 0
+        self.assertTrue(np.array_equal(np.isfinite(self.unadjusted.values[first]), np.isfinite(self.adjusted.values)))
+        self.assertTrue(np.isnan(self.unadjusted.values[~first]).all(), 'a station in one file only is left out')
+
+    def test_values_are_not_changed_and_what_was_set_aside_is_counted(self):
+        kept = np.isfinite(self.unadjusted.values)
+        self.assertTrue((self.unadjusted.values[kept] == 5.0).all())
+        self.assertTrue((self.adjusted.values[np.isfinite(self.adjusted.values)] == 5.5).all())
+        n_years = LAST_YEAR - FIRST_YEAR + 1
+        self.assertEqual(self.unadjusted.unmatched, 2 * n_years * 12 - int(kept.sum()))
+        self.assertEqual(self.adjusted.unmatched, 0)
+
+    def test_the_grids_then_cover_the_same_boxes(self):
+        grids = [grid_release(release, station_anomalies(release), LAST_YEAR).anomalies
+                 for release in (self.unadjusted, self.adjusted)]
+        self.assertTrue(np.array_equal(np.isfinite(grids[0]), np.isfinite(grids[1])))
+
+
+class OtherChoices(unittest.TestCase):
+    """What the Lab compares the site's method with."""
+
+    def test_another_baseline_moves_zero_and_lets_other_stations_in(self):
+        # One station reports throughout, one only from 1980: too late for 1961-1990, in time for 1971-2000.
+        release = make_release({
+            (10.0, 10.0): lambda y, m: 0.01 * (y - FIRST_YEAR),
+            (-10.0, 10.0): lambda y, m: 20 + 0.01 * (y - FIRST_YEAR) if y >= 1980 else None,
+        })
+        usual = station_anomalies(release)
+        later = station_anomalies(release, (1971, 2000))
+        late_station = release.station == 1
+        self.assertTrue(np.isnan(usual[late_station]).all(), '15 years of 1961-1990 are needed')
+        self.assertTrue(np.isfinite(later[late_station & (release.year >= 1980)]).all())
+        row = (release.station == 0) & (release.year == 1985)
+        self.assertAlmostEqual(usual[row][0, 0], 0.01 * (1985 - 1975.5))
+        self.assertAlmostEqual(later[row][0, 0], 0.01 * (1985 - 1985.5))
+
+        weights = np.zeros(N_CELLS)
+        weights[cell_index(np.array([10.0, -10.0]), np.array([10.0, 10.0]))] = 1.0
+        variants = baseline_variants(release, weights, LAST_YEAR, baselines=[(1961, 1990), (1971, 2000)])
+        self.assertEqual([each['stations'] for each in variants], [1, 2])
+        self.assertTrue(np.isnan(variants[0]['series']).all(), 'no station in the south, so no global mean')
+        # North: 1990 against the mean of 1971-2000. South: 1990 against the mean of 1980-2000, which is 1990.
+        self.assertAlmostEqual(variants[1]['series'][1990 - FIRST_YEAR], (0.01 * (1990 - 1985.5) + 0.0) / 2)
+        self.assertAlmostEqual(variants[1]['coverage'][1990 - FIRST_YEAR], 100.0)
+        self.assertAlmostEqual(variants[1]['coverage'][1960 - FIRST_YEAR], 50.0)
+
+    def test_four_ways_of_averaging_the_same_stations(self):
+        # Three stations crowd one northern box that warms 1.0; a second northern
+        # box, half the weight, warms 4.0; one southern box does not warm.
+        def warming(amount):
+            return lambda y, m: amount if y > 1990 else 0.0
+        release = make_release({
+            (12.0, 12.0): warming(1.0), (11.0, 13.0): warming(1.0), (13.0, 11.0): warming(1.0),
+            (62.0, 12.0): warming(4.0),
+            (-12.0, 12.0): warming(0.0),
+        })
+        anomalies = station_anomalies(release)
+        grid = grid_release(release, anomalies, LAST_YEAR)
+        weights = np.zeros(N_CELLS)
+        crowded, far_north, south = cell_index(np.array([12.0, 62.0, -12.0]), np.array([12.0, 12.0, 12.0]))
+        weights[[crowded, far_north, south]] = [1.0, 0.5, 1.5]
+        result = weighting_methods(release, anomalies, grid.anomalies, weights, LAST_YEAR)
+        year = 1995 - FIRST_YEAR
+        self.assertAlmostEqual(result['stations'][year], (3 * 1.0 + 4.0 + 0.0) / 5)
+        self.assertAlmostEqual(result['boxes'][year], (1.0 + 4.0 + 0.0) / 3)
+        self.assertAlmostEqual(result['area'][year], (1.0 * 1.0 + 0.5 * 4.0) / 3.0)
+        # North: (1.0 + 0.5 * 4.0) / 1.5 = 2.0; south: 0.0; each hemisphere holds half the weight.
+        self.assertAlmostEqual(result['hemispheres'][year], 1.0)
+        self.assertAlmostEqual(station_mean(release, anomalies, LAST_YEAR)[year * 12], 1.4)
+
+    def test_station_shares_and_land_shares_by_band(self):
+        release = make_release({
+            (45.0, 10.0): lambda y, m: 1.0, (50.0, 20.0): lambda y, m: 1.0, (40.0, 30.0): lambda y, m: 1.0,
+            (-10.0, 10.0): lambda y, m: 1.0 if y >= 1950 else None,
+        })
+        weights = np.zeros(N_CELLS)
+        weights[cell_index(np.array([45.0, -10.0]), np.array([10.0, 10.0]))] = [1.0, 3.0]
+        area, stations = shares_by_band(release, station_anomalies(release), weights, LAST_YEAR)
+        self.assertEqual(list(area), [0, 0, 75, 0, 25, 0])
+        self.assertEqual(list(stations[1940 - FIRST_YEAR]), [0, 0, 0, 0, 100, 0])
+        self.assertEqual(list(stations[1960 - FIRST_YEAR]), [0, 0, 25, 0, 75, 0])
+
+    def test_coverage_by_band_of_latitude(self):
+        anomalies = np.full((24, N_CELLS), np.nan)
+        weights = np.zeros(N_CELLS)
+        row = cell_index(np.array([12.0]), np.array([-177.5]))[0]
+        weights[row:row + 4] = [1.0, 1.0, 2.0, 0.0]
+        anomalies[:12, row] = 0.0                # a quarter of the band's area, all of the first year
+        anomalies[12:18, row + 2] = 0.0          # half of it, for half of the second
+        coverage = coverage_by_latitude(anomalies, weights)
+        band = row // N_LON
+        self.assertEqual(coverage.shape, (2, N_CELLS // N_LON))
+        self.assertAlmostEqual(coverage[0, band], 25.0)
+        self.assertAlmostEqual(coverage[1, band], 25.0)
+        self.assertTrue(np.isnan(coverage[0, band + 1]), 'a band with none of this surface has no coverage figure')
+
+    def test_agreement_of_two_records_of_the_same_thing(self):
+        n_months = (LAST_YEAR - FIRST_YEAR + 1) * 12
+        weights = np.zeros(N_CELLS)
+        north, south, extra = cell_index(np.array([12.0, -12.0, 42.0]), np.array([12.0, 12.0, 12.0]))
+        weights[[north, south, extra]] = 1.0
+        truth = 0.01 * (np.arange(n_months) // 12)
+        first = np.full((n_months, N_CELLS), np.nan)
+        second = np.full((n_months, N_CELLS), np.nan)
+        for box in (north, south):
+            first[:, box] = truth
+            second[:, box] = truth + 0.3          # a constant offset is not a disagreement
+        second[:, extra] = truth + 5.0 * (np.arange(n_months) >= n_months // 2)
+        found = agreement(first, second, weights, LAST_YEAR)
+        self.assertAlmostEqual(found['shared_boxes']['rms'], 0.0)
+        self.assertAlmostEqual(found['shared_boxes']['correlation'], 1.0)
+        self.assertGreater(found['all_boxes']['rms'], 0.5, 'a box only one of them has pulls them apart')
+        self.assertEqual(found['box_months'], {'first': 2 * n_months, 'second': 3 * n_months, 'shared': 2 * n_months})
 
 
 if __name__ == '__main__':

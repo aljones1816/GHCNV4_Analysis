@@ -7,13 +7,16 @@ from pathlib import Path
 
 import numpy as np
 
-from scripts.ghcn_grid import BASELINE, GRID_SIZE, MIN_BASELINE_YEARS, cell_centres
+from scripts.ghcn_grid import BASELINE, GRID_SIZE, MIN_BASELINE_YEARS, cell_centres, station_anomalies
+from scripts.lab_data import (BAND_NAMES, agreement, annual, baseline_variants, shares_by_band,
+                              weighting_methods)
+from scripts.ocean_grid import read_icoads
 from scripts.periods import FIRST_YEAR, latest_complete_year
-from scripts.regions import COMBINED_REGIONS, OCEAN_REGIONS, REGIONS
+from scripts.regions import COMBINED_REGIONS, OCEAN_REGIONS, REGIONS, coverage_by_latitude
 from scripts.transform_combined import transform_combined_data
 from scripts.transform_crutem_adjusted import FILES as UK_RECORD_REGIONS
 from scripts.transform_crutem_adjusted import transform_crutem_data
-from scripts.transform_ghcn import transform_ghcn_data
+from scripts.transform_ghcn import read_matched_releases, transform_ghcn_data
 from scripts.transform_gistemp_adjusted import transform_giss_data
 from scripts.transform_ocean import transform_ocean_data
 
@@ -21,50 +24,71 @@ OUTPUT_PATH = Path('public') / 'data' / 'temperature.json'
 GRID_PATH = Path('public') / 'data' / 'grid.json'
 OCEAN_GRID_PATH = Path('public') / 'data' / 'grid-ocean.json'
 COMBINED_GRID_PATH = Path('public') / 'data' / 'grid-combined.json'
-SCHEMA = 4
+LAB_PATH = Path('public') / 'data' / 'lab.json'
+SCHEMA = 5
 
 # Order is the order the site lists them in. "baseline" is the reference
 # period each source's anomalies are relative to as published; the site
 # re-centres every series on one common period before comparing them.
 # "surface" says whether a series is of the land, the ocean or the two
-# combined. An id names the part a line plays (raw, adjusted, NASA's record,
-# the UK record), so it is the same on each surface and the site treats the
-# three alike.
+# combined. An id names the part a line plays, so it is the same on each
+# surface and the site treats the three alike:
+#   raw       the unadjusted half of the matched pair (the id is kept from
+#             before the site said "unadjusted", so that old links still open)
+#   adjusted  the adjusted half of the matched pair
+#   recon     the site's own unadjusted record with ICOADS at sea, an
+#             independent check on "raw"
+#   giss, crutem   records published by NASA and by the Met Office and CRU
 # "regions" lists where a series exists; left out, it covers its whole surface.
 # "derived" marks a line made here from sources that are listed on their own.
 # "credit" is the short form of the source for the foot of a downloaded chart.
-# "name" is what the legend calls a line; "short" completes "raw minus ...".
+# "name" is what the legend calls a line; "short" completes "... minus unadjusted".
 GHCN_URL = 'https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-monthly'
+HADSST_URL = 'https://www.metoffice.gov.uk/hadobs/hadsst4/'
+ICOADS_URL = 'https://psl.noaa.gov/data/gridded/data.coads.2deg.html'
+MET_OFFICE_TERMS = '\u00a9 British Crown copyright, Met Office, provided under the Open Government Licence v3.0'
 SERIES = [
     {
         'id': 'raw',
         'surface': 'combined',
-        'name': 'Raw readings',
-        'short': 'raw',
-        'kind': 'raw',
+        'name': 'Unadjusted',
+        'short': 'unadjusted',
+        'kind': 'unadjusted',
         'baseline': list(BASELINE),
-        'source': 'NOAA GHCN-Monthly v4 unadjusted and NOAA ICOADS, combined here',
-        'credit': 'NOAA GHCN-Monthly v4 unadjusted and NOAA ICOADS',
+        'source': 'NOAA GHCN-Monthly v4 unadjusted and Met Office HadSST4 unadjusted, combined here',
+        'credit': 'NOAA GHCN-Monthly v4 unadjusted and Met Office HadSST4 unadjusted',
         'derived': True,
         'url': GHCN_URL,
     },
     {
         'id': 'adjusted',
         'surface': 'combined',
-        'name': 'Adjusted readings',
+        'name': 'Adjusted',
         'short': 'adjusted',
         'kind': 'adjusted',
         'baseline': list(BASELINE),
         'source': 'NOAA GHCN-Monthly v4 adjusted and Met Office HadSST4, combined here',
         'credit': 'NOAA GHCN-Monthly v4 adjusted and Met Office HadSST4',
         'derived': True,
-        'url': 'https://www.metoffice.gov.uk/hadobs/hadsst4/',
+        'url': HADSST_URL,
+    },
+    {
+        'id': 'recon',
+        'surface': 'combined',
+        'name': 'Unadjusted, ICOADS at sea',
+        'short': 'the ICOADS reconstruction',
+        'kind': 'reconstruction',
+        'baseline': list(BASELINE),
+        'source': 'NOAA GHCN-Monthly v4 unadjusted and NOAA ICOADS, combined here',
+        'credit': 'NOAA GHCN-Monthly v4 unadjusted and NOAA ICOADS',
+        'derived': True,
+        'url': ICOADS_URL,
     },
     {
         'id': 'giss',
         'surface': 'combined',
-        'name': 'NASA\u2019s record',
-        'short': 'NASA',
+        'name': 'NASA GISTEMP',
+        'short': 'NASA GISTEMP',
         'kind': 'published',
         'baseline': [1951, 1980],
         'source': 'NASA GISS Surface Temperature Analysis v4, land and ocean',
@@ -75,8 +99,8 @@ SERIES = [
     {
         'id': 'crutem',
         'surface': 'combined',
-        'name': 'UK record (HadCRUT5)',
-        'short': 'the UK record',
+        'name': 'HadCRUT5',
+        'short': 'HadCRUT5',
         'kind': 'published',
         'baseline': [1961, 1990],
         'source': 'HadCRUT5, Met Office Hadley Centre and Climatic Research Unit (UEA)',
@@ -87,9 +111,9 @@ SERIES = [
     {
         'id': 'raw',
         'surface': 'land',
-        'name': 'Raw readings',
-        'short': 'raw',
-        'kind': 'raw',
+        'name': 'Unadjusted',
+        'short': 'unadjusted',
+        'kind': 'unadjusted',
         'baseline': list(BASELINE),
         'source': 'NOAA GHCN-Monthly v4, unadjusted (QCU)',
         'credit': 'NOAA GHCN-Monthly v4 unadjusted',
@@ -98,19 +122,19 @@ SERIES = [
     {
         'id': 'adjusted',
         'surface': 'land',
-        'name': 'Adjusted readings',
+        'name': 'Adjusted',
         'short': 'adjusted',
         'kind': 'adjusted',
         'baseline': list(BASELINE),
-        'source': 'NOAA GHCN-Monthly v4, adjusted (QCF), averaged the same way as the raw series',
+        'source': 'NOAA GHCN-Monthly v4, adjusted (QCF), averaged the same way as the unadjusted series',
         'credit': 'NOAA GHCN-Monthly v4 adjusted',
         'url': GHCN_URL,
     },
     {
         'id': 'giss',
         'surface': 'land',
-        'name': 'NASA\u2019s record',
-        'short': 'NASA',
+        'name': 'NASA GISTEMP',
+        'short': 'NASA GISTEMP',
         'kind': 'published',
         'baseline': [1951, 1980],
         'source': 'NASA GISS Surface Temperature Analysis v4, land only',
@@ -121,8 +145,8 @@ SERIES = [
     {
         'id': 'crutem',
         'surface': 'land',
-        'name': 'UK record (CRUTEM5)',
-        'short': 'the UK record',
+        'name': 'CRUTEM5',
+        'short': 'CRUTEM5',
         'kind': 'published',
         'baseline': [1961, 1990],
         'source': 'CRUTEM5, Climatic Research Unit (UEA) and Met Office',
@@ -133,27 +157,42 @@ SERIES = [
     {
         'id': 'raw',
         'surface': 'ocean',
-        'name': 'Raw readings',
-        'short': 'raw',
-        'kind': 'raw',
+        'name': 'Unadjusted',
+        'short': 'unadjusted',
+        'kind': 'unadjusted',
         'baseline': list(BASELINE),
-        'source': 'NOAA ICOADS release 3, monthly 2\u00b0 box averages of ship and buoy readings, provided by NOAA PSL',
-        'credit': 'NOAA ICOADS',
-        'url': 'https://psl.noaa.gov/data/gridded/data.coads.2deg.html',
+        'source': f'Met Office HadSST4, the gridded observations before bias adjustment ({MET_OFFICE_TERMS})',
+        'credit': 'Met Office HadSST4 unadjusted',
+        'url': HADSST_URL,
     },
     {
         'id': 'adjusted',
         'surface': 'ocean',
-        'name': 'Adjusted readings',
+        'name': 'Adjusted',
         'short': 'adjusted',
         'kind': 'adjusted',
         'baseline': list(BASELINE),
-        'source': ('Met Office HadSST4, adjusted sea surface temperature, averaged the same way as the raw series '
-                   '(\u00a9 British Crown copyright, Met Office, provided under the Open Government Licence v3.0)'),
+        'source': f'Met Office HadSST4, bias-adjusted sea surface temperature ({MET_OFFICE_TERMS})',
         'credit': 'Met Office HadSST4',
-        'url': 'https://www.metoffice.gov.uk/hadobs/hadsst4/',
+        'url': HADSST_URL,
+    },
+    {
+        'id': 'recon',
+        'surface': 'ocean',
+        'name': 'Unadjusted, from ICOADS',
+        'short': 'the ICOADS reconstruction',
+        'kind': 'reconstruction',
+        'baseline': list(BASELINE),
+        'source': 'NOAA ICOADS release 3, monthly 2\u00b0 box averages of ship and buoy reports, provided by NOAA PSL',
+        'credit': 'NOAA ICOADS',
+        'url': ICOADS_URL,
     },
 ]
+
+# The site's own ocean record and the Met Office's unadjusted grid start from
+# much the same reports. If their global annual means drift further apart
+# than this, something has gone wrong with one of them and nothing is published.
+MOST_DISAGREEMENT = {'rms': 0.08, 'correlation': 0.98}
 
 # Annual anomalies beyond these are treated as a broken source, not weather.
 PLAUSIBLE_LIMIT = {'default': 5, 'arctic': 9, 'conus': 6}
@@ -210,12 +249,12 @@ def rounded(values, decimals):
 
 
 def grid_file(raw, adjusted, n_years):
-    """Annual anomalies per grid box for the map, as compact comma-separated rows."""
+    """Annual anomalies per grid box for the map and the Lab, as compact comma-separated rows."""
     lat, lon = cell_centres()
     boxes = np.flatnonzero(raw.weights > 0)
 
-    def rows(annual):
-        hundredths = np.round(annual[:n_years][:, boxes] * 100)
+    def rows(annual_values):
+        hundredths = np.round(annual_values[:n_years][:, boxes] * 100)
         return [','.join('' if not np.isfinite(value) else str(int(value)) for value in year) for year in hundredths]
 
     return {
@@ -227,20 +266,84 @@ def grid_file(raw, adjusted, n_years):
         'unit': 'hundredths of a degree C; an empty field is a box with no data that year',
         'lat': [float(value) for value in lat[boxes]],
         'lon': [float(value) for value in lon[boxes]],
+        # How much each box counts for in an average: its area of this surface, the largest box being 1.
+        'weight': [round(float(value), 4) for value in raw.weights[boxes] / raw.weights.max()],
         'raw': rows(raw.annual_grid),
         'adjusted': rows(adjusted.annual_grid),
+    }
+
+
+def lab_file(releases, ghcn, ocean, combined, icoads, n_years):
+    """What the Lab needs that the browser cannot work out from the other files."""
+    last_year = FIRST_YEAR + n_years - 1
+    land = releases['raw']
+    land_weights = ghcn['raw'].weights
+    ocean_weights = ocean['raw'].weights
+    area_share, station_share = shares_by_band(land, station_anomalies(land), land_weights, last_year)
+
+    def variants(release, weights):
+        return [{
+            'baseline': each['baseline'],
+            'stations': each['stations'],
+            'series': rounded(each['series'], 3),
+            'coverage': rounded(each['coverage'], 1),
+        } for each in baseline_variants(release, weights, last_year)]
+
+    return {
+        'schema': SCHEMA,
+        'first_year': FIRST_YEAR,
+        'years': n_years,
+        # Global land, unadjusted, averaged four ways.
+        'weighting': {name: rounded(values, 3) for name, values in weighting_methods(
+            land, station_anomalies(land), ghcn['raw'].grid, land_weights, last_year).items()},
+        # Where the stations are and where the land is, by band of latitude, in percent.
+        'bands': {
+            'names': BAND_NAMES,
+            'land_area': rounded(area_share, 1),
+            'stations': [rounded(row, 1) for row in station_share],
+        },
+        # The global series with the station anomalies recomputed against other reference periods.
+        'baselines': {
+            'land': variants(land, land_weights),
+            'ocean': variants(icoads, ocean_weights),
+        },
+        # Share of each 5-degree band of latitude with a reading, south to north, by year, in percent.
+        'coverage_by_latitude': {
+            surface: [rounded(row, 0) for row in coverage_by_latitude(results['raw'].grid, results['raw'].weights)[:n_years]]
+            for surface, results in (('combined', combined), ('land', ghcn), ('ocean', ocean))
+        },
     }
 
 
 def build_site_data():
     os.makedirs(os.path.join('data', 'clean'), exist_ok=True)
     previous = previous_last_years()
+    last_complete_year = latest_complete_year()
+    n_years = last_complete_year - FIRST_YEAR + 1
 
-    ghcn = {'raw': transform_ghcn_data('qcu'), 'adjusted': transform_ghcn_data('qcf')}
-    ocean = {'raw': transform_ocean_data('raw'), 'adjusted': transform_ocean_data('adjusted')}
-    combined = {kind: transform_combined_data(kind, ghcn[kind], ocean[kind]) for kind in ('raw', 'adjusted')}
-    # Each surface: its regions, and the raw and adjusted results that cover
-    # them. The combined one is first because the site opens on it.
+    releases = read_matched_releases()
+    ghcn = {kind: transform_ghcn_data(kind, release) for kind, release in releases.items()}
+    icoads = read_icoads(datetime.date.today().year)
+    ocean = transform_ocean_data(icoads)
+    # The combined record of each kind joins the land and the ocean of that
+    # kind. The site's own reconstruction has unadjusted stations on land.
+    combined = {kind: transform_combined_data(kind, ghcn['raw' if kind == 'recon' else kind], ocean[kind])
+                for kind in ocean}
+
+    # The two routes to an unadjusted ocean record have to agree before anything is published.
+    validation = {
+        'ocean': agreement(ocean['recon'].grid, ocean['raw'].grid, ocean['raw'].weights, last_complete_year),
+        'combined': agreement(combined['recon'].grid, combined['raw'].grid, combined['raw'].weights,
+                              last_complete_year),
+    }
+    for surface, result in validation.items():
+        found = result['all_boxes']
+        if found['rms'] > MOST_DISAGREEMENT['rms'] or found['correlation'] < MOST_DISAGREEMENT['correlation']:
+            raise ValueError(f'{surface}: the ICOADS reconstruction and the HadSST4 unadjusted grid disagree '
+                             f"(rms {found['rms']:.3f} deg C, correlation {found['correlation']:.3f})")
+
+    # Each surface: its regions, and the results that cover them. The combined
+    # one is first because the site opens on it.
     surfaces = {'combined': (COMBINED_REGIONS, combined), 'land': (REGIONS, ghcn), 'ocean': (OCEAN_REGIONS, ocean)}
     published = {('global', 'giss'): transform_giss_data(),
                  ('combined', 'giss'): transform_giss_data('Land+Ocean')}
@@ -259,8 +362,6 @@ def build_site_data():
         for series_id, values in by_series.items():
             check_series(f'{series_id} ({region_id})', values, previous.get((region_id, series_id)), limit)
 
-    last_complete_year = latest_complete_year()
-    n_years = last_complete_year - FIRST_YEAR + 1
     n_months = 1 + max(int(np.flatnonzero(np.isfinite(values))[-1])
                        for by_series in monthly.values() for values in by_series.values())
     raw = ghcn['raw']
@@ -283,18 +384,24 @@ def build_site_data():
         'series': SERIES,
         'summary': {surface: {series_id: result.summary for series_id, result in results.items()}
                     for surface, (_, results) in surfaces.items()},
+        # How closely the site's own unadjusted record (ICOADS at sea) follows
+        # the Met Office's unadjusted grid, as annual global means in deg C.
+        'validation': {surface: {
+            scope: {key: (value if key == 'years' else round(value, 3)) for key, value in found.items()}
+            for scope, found in result.items()
+        } for surface, result in validation.items()},
         'monthly': {
-            region_id: {series_id: rounded(values[:n_months], 3) for series_id, values in by_series.items()}
+            region_id: {series_id: rounded(values[:n_months], 4) for series_id, values in by_series.items()}
             for region_id, by_series in monthly.items()
         },
-        # Annual, for the raw series: share of the region's area in boxes
-        # with a reading, and the number of stations (at sea, of 2-degree
-        # boxes) reporting. The combined series has no single count.
+        # Annual, for the unadjusted series: share of the region's area in
+        # boxes with a reading, and a count of what was read: stations on
+        # land, single observations at sea. The combined series has no one count.
         'coverage': {
             region.id: {
                 'percent': rounded(results['raw'].coverage[region.id][:n_years], 1),
-                'stations': ([int(count) for count in results['raw'].stations[region.id][:n_years]]
-                             if region.id in results['raw'].stations else None),
+                'count': ([int(count) for count in results['raw'].stations[region.id][:n_years]]
+                          if region.id in results['raw'].stations else None),
             }
             for regions, results in surfaces.values() for region in regions
         },
@@ -306,13 +413,15 @@ def build_site_data():
         },
     }
 
+    def write(path, content):
+        path.write_text(json.dumps(content, separators=(',', ':')) + '\n')
+
     OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PATH.write_text(json.dumps(output, separators=(',', ':')) + '\n')
-    GRID_PATH.write_text(json.dumps(grid_file(raw, ghcn['adjusted'], n_years), separators=(',', ':')) + '\n')
-    OCEAN_GRID_PATH.write_text(
-        json.dumps(grid_file(ocean['raw'], ocean['adjusted'], n_years), separators=(',', ':')) + '\n')
-    COMBINED_GRID_PATH.write_text(
-        json.dumps(grid_file(combined['raw'], combined['adjusted'], n_years), separators=(',', ':')) + '\n')
+    write(OUTPUT_PATH, output)
+    write(GRID_PATH, grid_file(raw, ghcn['adjusted'], n_years))
+    write(OCEAN_GRID_PATH, grid_file(ocean['raw'], ocean['adjusted'], n_years))
+    write(COMBINED_GRID_PATH, grid_file(combined['raw'], combined['adjusted'], n_years))
+    write(LAB_PATH, lab_file(releases, ghcn, ocean, combined, icoads, n_years))
     return output
 
 
