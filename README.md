@@ -80,6 +80,8 @@ Independent check on the unadjusted line, from NOAA's ICOADS box averages at sea
 Yearly values are in data/clean/replication_combined_annual.csv
 ```
 
+The difference is taken before rounding, which is why it prints as −0.16 and not as the −0.17 that the two rounded figures above it would give. The site says so wherever a difference sits beside the two numbers it comes from and the last digits disagree.
+
 The first three are the numbers beside the first chart on the site. They shift slightly from month to month as the source files are updated. The third is worked out before rounding, so it can differ by one in the last digit from the difference of the two numbers above it. The site computes the same numbers in the browser from monthly values rounded to four decimals, so its last digit can also differ by one.
 
 The difference is negative because, over the whole record, the corrections at sea remove more warming than the corrections on land add. From 1950 or 1980 the corrections add warming, as the site shows when you choose those years.

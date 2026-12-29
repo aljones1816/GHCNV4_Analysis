@@ -187,6 +187,33 @@ export function openExpanded({ title, subtitle = '', legend = [], scale = null, 
 }
 
 /**
+ * Let a bar fixed to the bottom edge of a phone step aside while the reader
+ * scrolls on down the page, and come back the moment they scroll up, reach
+ * either end of the page, or move focus into it. The bar stays in the
+ * document throughout; only where it is drawn changes.
+ */
+export function tuckOnScroll(bar) {
+  let last = Math.max(0, window.scrollY);
+  let run = 0;   // how far the page has moved without changing direction
+  const set = (away) => bar.classList.toggle('is-away', away);
+  window.addEventListener('scroll', () => {
+    const y = Math.max(0, window.scrollY);
+    const delta = y - last;
+    last = y;
+    if (!phone.matches) {
+      set(false);
+      return;
+    }
+    if (Math.sign(delta) !== Math.sign(run)) run = 0;
+    run += delta;
+    const nearEnd = y + window.innerHeight > document.documentElement.scrollHeight - 72;
+    if (y < 96 || nearEnd || run < -8) set(false);
+    else if (run > 56) set(true);
+  }, { passive: true });
+  phone.addEventListener('change', () => set(false));
+}
+
+/**
  * Sections written as <details class="fold"> are plain open sections where
  * there is room, and fold under their headings on a phone, where a long page
  * of them would bury whichever one the reader came for.

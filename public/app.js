@@ -2,9 +2,10 @@ import { LINE_STYLES, chartToPng, createChart, formatNumber, readTheme } from '.
 import { bandName, createHeat } from './heat.js';
 import { boxName, createMap } from './map.js';
 import { createChapters } from './nav.js';
-import { createSheet, nudgeRanges, openExpanded, phone, reveal, setUpFolds } from './ui.js';
+import { createSheet, nudgeRanges, openExpanded, phone, reveal, setUpFolds, tuckOnScroll } from './ui.js';
 import {
-  changeAlong, correlation, describe, difference, isNumber, linearTrend, movingAverage, periodMeans, rebaselineMonthly, yearToDate,
+  changeAlong, correlation, describe, difference, isNumber, linearTrend, movingAverage, periodMeans, rebaselineMonthly, roundsApart,
+  yearToDate,
 } from './stats.js';
 
 // The series ids are fixed by the data files and by links people have already
@@ -527,6 +528,8 @@ function renderHeadline(points, theme) {
     result('Adjusted', theme.series[ADJUSTED_ID], adjusted, Math.min(0, adjusted)),
     result('Adjusted minus unadjusted', null, gap, Math.min(raw, adjusted), true),
   );
+  // Three numbers, each rounded on its own, can disagree in the last digit; say why when they do.
+  byId('headline-rounding').hidden = !roundsApart(raw, adjusted);
 
   const size = `${formatNumber(Math.abs(gap), 2)}${DEGREES}`;
   let sentence;
@@ -816,6 +819,7 @@ function renderSurfaces(points, theme) {
   figure.table.replaceChildren(simpleTable(
     ['Change along the trend', 'Unadjusted', 'Adjusted', 'Adjusted minus unadjusted'], rows,
   ));
+  byId('figure-surfaces').querySelector('[data-role="rounding"]').hidden = !shown.some(({ changes }) => changes && roundsApart(changes.raw, changes.adjusted));
   figure.caption.textContent = shown.length > 1
     ? 'A difference that rises over time means the adjustments increase the warming; one that falls means they reduce it. On land the corrections are mostly for station moves and changes of instrument and observing time. At sea they are for changes in how ships and buoys measure, and early readings from buckets, which ran cold, are corrected upwards. The two do not have to agree in direction, and over long periods they often do not.'
     : 'This region exists on one surface only, so there is nothing to set beside it.';
@@ -1325,7 +1329,11 @@ function render() {
   renderHeadline(points, theme);
 
   const series = figures.series;
-  series.subtitle.textContent = `${where}, ${rangeLabel()}. Difference from the ${baselineLabel()} average, in °C. ${period.sub}`;
+  // The bar above the chart on a phone already says where and when.
+  series.subtitle.replaceChildren(
+    element('span', { className: 'label-long', textContent: `${where}, ${rangeLabel()}. ` }),
+    `Difference from the ${baselineLabel()} average, in °C. ${period.sub}`,
+  );
   renderSeriesLegend(series, theme);
   renderFigure(series, seriesModel, theme, seriesLines.length ? '' : 'Turn on a line in the legend to draw it.');
   series.caption.textContent = seriesLines.length ? seriesCaption(seriesModel) : '';
@@ -1911,6 +1919,7 @@ async function start() {
   setUpTheme();
   setUpFolds();
   nudgeRanges();
+  tuckOnScroll(document.querySelector('.views'));
   setUpViews();
   try {
     const response = await fetch('data/temperature.json');

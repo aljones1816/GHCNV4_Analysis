@@ -65,6 +65,10 @@
             Land and sea observations averaged with a short, public method, before and after
             corrections for known measurement biases.
           </p>
+          <p class="see-also">
+            New <span class="label-long">to temperature records</span><span class="label-short">here</span>?
+            <a href="#how-it-works">Start with the walkthrough</a><span class="label-long">, which builds one up from a single thermometer</span>.
+          </p>
         </header>
 
         <!-- On a phone the settings fold into this bar, which stays at the top and says what is on show. -->
@@ -184,6 +188,10 @@
               <p class="rail-span" id="headline-span"></p>
               <dl class="results" id="headline-results"></dl>
               <p class="rail-sentence" id="headline-sentence"></p>
+              <p class="rail-note" id="headline-rounding" hidden>
+                The difference is taken before rounding, so it can be 0.01 away from the gap
+                between the two rounded figures above.
+              </p>
               <p class="rail-note">
                 This is the rise of a straight line fitted to the values in the chart. It is
                 not warming since 1850–1900, the reference behind the 1.5 °C and 2 °C
@@ -221,6 +229,12 @@
             <em>minus</em> the unadjusted one, so a positive number means warmer than the
             unadjusted record.
           </p>
+          <p class="see-also">
+            Why observations are adjusted at all:
+            <a href="#idea-adjustments">part 4 of the walkthrough</a>.
+            How the effect depends on the years chosen:
+            <a href="#lab-adjustments">experiment 6 in the Lab</a>.
+          </p>
 
           <figure class="figure" id="figure-difference">
             <div class="figure-head">
@@ -255,6 +269,10 @@
               <div class="panel-links" data-role="links"></div>
             </div>
             <div class="table-scroll" data-role="table" tabindex="0" role="region" aria-label="Table of the change on each surface"></div>
+            <p class="table-note" data-role="rounding" hidden>
+              Differences are taken before rounding, so a row’s last column can be 0.01 away
+              from the gap between the other two.
+            </p>
             <figcaption data-role="caption"></figcaption>
           </figure>
         </section>
@@ -262,6 +280,12 @@
         <!-- 3 -->
         <section class="question" id="q-map" aria-labelledby="q3-title">
           <h2 id="q3-title"><span class="q-number" aria-hidden="true">3</span>Where are the anomalies?</h2>
+          <p class="q-lead">
+            An anomaly is how much warmer or cooler a place was than is usual for it: here,
+            than its own 1961–1990 average. The map shows one for each grid box, a square 5°
+            of latitude by 5° of longitude.
+            <a href="#idea-anomaly">Why anomalies, and not temperatures</a>
+          </p>
           <figure class="figure" id="figure-map">
             <div class="figure-head">
               <div>
@@ -311,6 +335,10 @@
             ways, and they are not the same thing: the <em>share of the area</em> that lies in
             grid boxes with data, which weights each box by its size, and the
             <em>number</em> of stations or observations behind it.
+          </p>
+          <p class="see-also">
+            What gaps like these cost the average:
+            <a href="#lab-coverage">experiment 2 in the Lab</a>.
           </p>
           <figure class="figure" id="figure-coverage">
             <div class="figure-head">
@@ -560,9 +588,11 @@
               </div>
             </fieldset>
             <p class="toolbar-note">
-              The experiments use the unadjusted record unless they say otherwise, and work
-              from yearly averages for each 5° grid box. Their totals can differ from the
-              Data page, which works month by month, by a few hundredths of a degree.
+              The experiments use the unadjusted record unless they say otherwise. Each
+              reports the change along a trend: the rise of a straight line fitted to the
+              years named. They work from yearly averages for each 5° grid box, so their
+              totals can differ by a few hundredths of a degree from the Data page, which
+              works month by month.
             </p>
           </form>
 
@@ -574,8 +604,12 @@
               in every year, like a thinner network of stations, and the average is worked out
               again from those alone. Then leave out a whole region and compare.
             </p>
+            <p class="see-also">
+              Background: <a href="#idea-sample">A sample of places</a>, lesson 2 of the walkthrough.
+            </p>
             <div class="predict" data-predict="sampling" hidden></div>
-            <div class="bench">
+            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
+            <div class="bench" hidden>
               <div class="bench-main">
                 <figure class="figure" id="lab-fig-sampling">
                   <div class="legend" data-role="legend"></div>
@@ -614,6 +648,11 @@
               amount of data elsewhere puts it back. A sparse network works only as far as it
               is spread across the regions that behave differently.
             </p>
+            <p class="limit">
+              <strong>Limits.</strong> This thins the grid, not the stations: a box that is
+              kept still averages every station it really had. And the boxes are dropped at
+              random, which real gaps are not. The next experiment uses a real pattern.
+            </p>
             <div class="bench-foot">
               <p class="bench-caption" id="lab-caption-sampling"></p>
               <button type="button" class="text-button" data-reset="sampling">Reset this experiment</button>
@@ -622,14 +661,18 @@
 
           <section class="experiment" id="lab-coverage" data-nav="Missing observations" aria-labelledby="lab-coverage-title">
             <p class="kicker">Experiment 2</p>
-            <h2 id="lab-coverage-title">What would gaps like those of an earlier year cost?</h2>
+            <h2 id="lab-coverage-title">What do the gaps in early coverage cost?</h2>
             <p class="q-lead">
               Pick a year. Its pattern of boxes with and without data is laid over every other
               year, as if the world had only ever been observed that well, and the record is
               worked out again.
             </p>
+            <p class="see-also">
+              Background: <a href="#q-coverage">How complete is the coverage?</a>, on the Data page.
+            </p>
             <div class="predict" data-predict="coverage" hidden></div>
-            <div class="bench">
+            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
+            <div class="bench" hidden>
               <div class="bench-main">
                 <figure class="figure" id="lab-fig-coverage">
                   <div class="legend" data-role="legend"></div>
@@ -657,9 +700,12 @@
             <p class="result" data-role="result" id="lab-result-coverage" aria-live="polite"></p>
             <p class="notice">
               This is how the coverage band on the Data page is estimated: lay a sparse year’s
-              coverage over well-observed years and see how far the average moves. It measures
-              what the gaps cost if the unobserved places behave like the places that later
-              were observed. It cannot say anything about a place that was never observed.
+              coverage over well-observed years and see how far the average moves.
+            </p>
+            <p class="limit">
+              <strong>Limits.</strong> It measures what the gaps cost if the unobserved places
+              behaved like the places that were observed later. It cannot say anything about a
+              place that was never observed.
             </p>
             <div class="bench-foot">
               <p class="bench-caption" id="lab-caption-coverage"></p>
@@ -675,32 +721,21 @@
               plain mean of every station to the method this site uses. This experiment is for
               land only, where there are stations to count.
             </p>
+            <p class="see-also">
+              Background: <a href="#idea-boxes">Grid boxes</a>, lesson 4 of the walkthrough.
+            </p>
             <div class="predict" data-predict="weighting" hidden></div>
-            <div class="bench">
+            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
+            <div class="bench" hidden>
               <div class="bench-main">
                 <figure class="figure" id="lab-fig-weighting">
                   <p class="figure-sub">Switch each way of averaging on or off.</p>
                   <div class="legend" data-role="legend"></div>
                   <div class="plot" data-role="plot"></div>
-                  <div class="table-scroll" data-role="table" tabindex="0" role="region" aria-label="Table of the four methods"></div>
                 </figure>
+                <dl class="readout" id="lab-readout-weighting"></dl>
               </div>
             </div>
-            <figure class="figure" id="lab-fig-shares">
-              <div class="figure-head">
-                <div>
-                  <h3>Where the stations are, and where the land is</h3>
-                  <p class="figure-sub" data-role="subtitle"></p>
-                </div>
-              </div>
-              <div class="bars" data-role="bars"></div>
-              <div class="bench-controls">
-                <div class="control">
-                  <label for="lab-share-year">Year <output id="lab-share-year-value" for="lab-share-year"></output></label>
-                  <input type="range" id="lab-share-year" step="1" data-nudge="year" />
-                </div>
-              </div>
-            </figure>
             <p class="result" data-role="result" id="lab-result-weighting" aria-live="polite"></p>
             <p class="notice">
               A plain mean of stations is mostly a mean of the places with the most stations.
@@ -708,6 +743,29 @@
               counting as much as a wide tropical one. Averaging the hemispheres separately
               keeps the thinly observed south from being outvoted by the north.
             </p>
+            <p class="limit">
+              <strong>Limits.</strong> None of the four is the true answer. Each weights the
+              same station readings differently, and all of them leave out land that has no
+              stations.
+            </p>
+            <details class="fold evidence" open>
+              <summary><h3>The four methods, in numbers</h3></summary>
+              <div class="table-scroll" id="lab-table-weighting" tabindex="0" role="region" aria-label="Table of the four methods"></div>
+            </details>
+            <details class="fold evidence" id="lab-fig-shares" open>
+              <summary><h3>Where the stations are, and where the land is</h3></summary>
+              <figure class="figure">
+                <p class="figure-sub" data-role="subtitle"></p>
+                <div class="bars" data-role="bars"></div>
+                <div class="bench-controls">
+                  <div class="control">
+                    <label for="lab-share-year">Year <output id="lab-share-year-value" for="lab-share-year"></output></label>
+                    <input type="range" id="lab-share-year" step="1" data-nudge="year" />
+                  </div>
+                </div>
+                <figcaption data-role="note" aria-live="polite"></figcaption>
+              </figure>
+            </details>
             <div class="bench-foot">
               <p class="bench-caption">Unadjusted land stations, yearly, in °C from each station’s 1961–1990 average.</p>
               <button type="button" class="text-button" data-reset="weighting">Reset this experiment</button>
@@ -723,8 +781,12 @@
               stations and measuring each one’s anomalies from a different thirty years, which
               changes which stations can be used. Both are shown here.
             </p>
+            <p class="see-also">
+              Background: <a href="#idea-baseline">The baseline</a>, lesson 5 of the walkthrough.
+            </p>
             <div class="predict" data-predict="baseline" hidden></div>
-            <div class="bench">
+            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
+            <div class="bench" hidden>
               <div class="bench-main">
                 <figure class="figure" id="lab-fig-baseline">
                   <div class="legend" data-role="legend"></div>
@@ -738,7 +800,6 @@
                   </div>
                   <p class="bench-note" id="lab-baseline-surface"></p>
                 </div>
-                <div class="table-scroll" id="lab-table-baseline" tabindex="0" role="region" aria-label="Table of the reference periods"></div>
               </div>
             </div>
             <p class="result" data-role="result" id="lab-result-baseline" aria-live="polite"></p>
@@ -749,6 +810,15 @@
               period admits fewer stations; a recent one admits stations that opened late and
               drops some that closed.
             </p>
+            <p class="limit">
+              <strong>Limits.</strong> How many stations qualify depends on this site’s rule
+              that a station needs readings in at least 15 of the 30 years. Another rule
+              would admit a different set.
+            </p>
+            <details class="fold evidence" open>
+              <summary><h3>The records compared, in numbers</h3></summary>
+              <div class="table-scroll" id="lab-table-baseline" tabindex="0" role="region" aria-label="Table of the reference periods"></div>
+            </details>
             <div class="bench-foot">
               <p class="bench-caption"></p>
               <button type="button" class="text-button" data-reset="baseline">Reset this experiment</button>
@@ -759,12 +829,16 @@
             <p class="kicker">Experiment 5</p>
             <h2 id="lab-interval-title">How much does the choice of years matter?</h2>
             <p class="q-lead">
-              Choose a first and a last year. The upper chart fits a trend to that stretch. The
-              lower chart shows the trend for every stretch of the same length in the record,
-              so you can see how typical yours is.
+              Choose a first and a last year, and a trend is fitted to that stretch. It is then
+              set against every stretch of the same length in the record, so you can see how
+              typical yours is.
+            </p>
+            <p class="see-also">
+              Background: <a href="#idea-trend">The trend</a>, lesson 6 of the walkthrough.
             </p>
             <div class="predict" data-predict="interval" hidden></div>
-            <div class="bench">
+            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
+            <div class="bench" hidden>
               <div class="bench-main">
                 <figure class="figure" id="lab-fig-interval">
                   <div class="legend" data-role="legend"></div>
@@ -787,15 +861,6 @@
                 </div>
               </div>
             </div>
-            <figure class="figure" id="lab-fig-windows">
-              <div class="figure-head">
-                <div>
-                  <h3 data-role="title">Trend of every stretch of this length</h3>
-                  <p class="figure-sub" data-role="subtitle"></p>
-                </div>
-              </div>
-              <div class="plot" data-role="plot"></div>
-            </figure>
             <p class="result" data-role="result" id="lab-result-interval" aria-live="polite"></p>
             <p class="notice">
               Short stretches are dominated by year-to-year variability, such as El Niño, La
@@ -803,6 +868,18 @@
               fixed number of years is “enough”. What matters is how large the trend is next to
               the variability, and that differs between regions and periods.
             </p>
+            <p class="limit">
+              <strong>Limits.</strong> The ± is two standard errors of the fitted line, widened
+              because one year resembles the next. It leaves out coverage, measurement and
+              method uncertainty.
+            </p>
+            <details class="fold evidence" id="lab-fig-windows" open>
+              <summary><h3 data-role="title">Trend of every stretch of this length</h3></summary>
+              <figure class="figure">
+                <p class="figure-sub" data-role="subtitle"></p>
+                <div class="plot" data-role="plot"></div>
+              </figure>
+            </details>
             <div class="bench-foot">
               <p class="bench-caption" id="lab-caption-interval"></p>
               <button type="button" class="text-button" data-reset="interval">Reset this experiment</button>
@@ -814,12 +891,17 @@
             <h2 id="lab-adjustments-title">What do the adjustments do, and since when?</h2>
             <p class="q-lead">
               The effect of the adjustments on the trend depends on the surface and on the year
-              the trend starts from. The charts show adjusted minus unadjusted, for the change
+              the trend starts from. Shown here is adjusted minus unadjusted, for the change
               along a trend from each start year to the present. Choose a start year to read
               it off.
             </p>
+            <p class="see-also">
+              Background: <a href="#idea-adjustments">A station that moved</a> and
+              <a href="#idea-ocean">Buckets, intakes and buoys</a>, lessons 7 and 8 of the walkthrough.
+            </p>
             <div class="predict" data-predict="adjustments" hidden></div>
-            <div class="bench">
+            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
+            <div class="bench" hidden>
               <div class="bench-main">
                 <figure class="figure" id="lab-fig-effect">
                   <p class="figure-sub" data-role="subtitle"></p>
@@ -840,26 +922,39 @@
                     <div class="control-row" id="lab-start-presets" role="group" aria-labelledby="lab-start-presets-label"></div>
                   </div>
                 </div>
-                <div class="table-scroll" id="lab-table-effect" tabindex="0" role="region" aria-label="Table of the effect by start year"></div>
               </div>
             </div>
-            <figure class="figure" id="lab-fig-processing">
-              <div class="figure-head">
-                <div>
-                  <h3>At sea: the adjustments, and everything that is not an adjustment</h3>
-                  <p class="figure-sub" data-role="subtitle"></p>
-                </div>
-              </div>
-              <div class="panels" data-role="panels"></div>
-            </figure>
             <p class="result" data-role="result" id="lab-result-adjustments" aria-live="polite"></p>
-            <p class="notice" id="lab-notice-adjustments">
-              The second ocean panel compares two unadjusted versions of the sea surface, the
-              Met Office’s and this site’s own from ICOADS, which differ in processing and
-              coverage but not in adjustments. A comparison of raw and adjusted data from
-              different sources would fold that difference into its answer. Matching the data,
-              as the first panel does, keeps it out.
+            <p class="notice">
+              On land the corrections mostly add warming. At sea they take it away over the
+              whole record, where early readings from buckets ran cold and are corrected
+              upwards, and add some over recent decades. So which way the adjustments move the
+              global trend depends on the year it starts from.
             </p>
+            <p class="limit">
+              <strong>Limits.</strong> This measures what the adjustments do, not whether they
+              are right. They are NOAA’s and the Met Office’s, and the tests of them are in the
+              papers listed under <a href="#further-reading">further reading</a>.
+            </p>
+            <details class="fold evidence" open>
+              <summary><h3>The effect from a range of start years</h3></summary>
+              <div class="table-scroll" id="lab-table-effect" tabindex="0" role="region" aria-label="Table of the effect by start year"></div>
+            </details>
+            <details class="fold evidence" id="lab-fig-processing" open>
+              <summary><h3>At sea: the adjustments, and everything that is not an adjustment</h3></summary>
+              <figure class="figure">
+                <p class="figure-sub" data-role="subtitle"></p>
+                <div class="panels" data-role="panels"></div>
+                <figcaption data-role="note"></figcaption>
+              </figure>
+              <p class="notice" id="lab-notice-adjustments">
+                The second panel compares two unadjusted versions of the sea surface, the Met
+                Office’s and this site’s own from ICOADS, which differ in processing and
+                coverage but not in adjustments. A comparison of raw and adjusted data from
+                different sources would fold that difference into its answer. Matching the
+                data, as the first panel does, keeps it out.
+              </p>
+            </details>
             <div class="bench-foot">
               <p class="bench-caption"></p>
               <button type="button" class="text-button" data-reset="adjustments">Reset this experiment</button>
@@ -1189,7 +1284,8 @@
                   <span data-value="whole-slope">0.12 ± 0.02 °C</span> a decade. Over
                   <span data-value="span">1900–2025</span> that comes to
                   <span data-value="whole-rise">+1.46 °C</span>, the unadjusted number beside the
-                  first chart on the Data page. The thin shaded wedge is the ±.
+                  first chart on the Data page. The thin shaded wedge is the ±: the range of
+                  slopes that the wobble from year to year leaves room for.
                 </li>
                 <li data-do="Only 1998–2012">
                   The <span data-value="short-years">15</span> years from 1998 to 2012 give
@@ -1387,6 +1483,10 @@
               <p class="plot-message">Loading temperature data…</p>
               <div class="stage"></div>
               <div class="table-scroll" data-role="result-table" tabindex="0" role="region" aria-label="Table of the change on land, at sea and for both"></div>
+              <p class="table-note" data-role="result-rounding" hidden>
+                Differences are taken before rounding, so a row’s third column can be 0.01
+                away from the gap between the first two.
+              </p>
               <p class="lesson-caption" data-role="result" aria-live="polite"></p>
             </figure>
             <div class="idea-end">
@@ -1554,6 +1654,19 @@
     </div>
 
     <noscript><p class="noscript">This page draws its charts with JavaScript. Turn it on to see them.</p></noscript>
+    <script>
+      // Open on the part of the site the address names, before the rest of the code arrives.
+      (function () {
+        var target = document.getElementById(location.hash.slice(1));
+        var main = target && target.closest('main');
+        if (!main || !main.hidden) return;
+        document.querySelectorAll('main').forEach(function (each) { each.hidden = each !== main; });
+        document.querySelectorAll('.views a').forEach(function (link) {
+          if (link.getAttribute('href') === '#' + main.id) link.setAttribute('aria-current', 'page');
+          else link.removeAttribute('aria-current');
+        });
+      })();
+    </script>
     <script type="module" src="app.js"></script>
   </body>
 </html>

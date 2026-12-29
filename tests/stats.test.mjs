@@ -6,7 +6,9 @@ import {
   BASELINE, anomaliesFrom, averageAcross, boxAverages, boxShape, jumpAt, knownRegion, monthlyReadings, movedStation,
   regionEstimates, removeJump, STATIONS, yearlyRecords,
 } from '../public/explain-data.js';
-import { difference, linearTrend, movingAverage, periodMeans, rebaselineMonthly, yearToDate } from '../public/stats.js';
+import {
+  difference, linearTrend, movingAverage, periodMeans, rebaselineMonthly, roundsApart, yearToDate,
+} from '../public/stats.js';
 
 const close = (actual, expected, tolerance = 1e-9) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} is not ${expected}`);
 
@@ -194,4 +196,18 @@ test('a jump is measured against the neighbours and taken out', () => {
   const trend = (values) => linearTrend(years, values).perDecade;
   assert.ok(trend(neighbours) - trend(station) > 0.1);
   close(trend(removeJump(station, index, measured)), trend(neighbours), 0.03);
+});
+
+test('a difference is flagged when rounding it disagrees with its rounded parts', () => {
+  // 1.292 - 1.455 = -0.163: printed as 1.46, 1.29 and -0.16, where 1.29 - 1.46 would be -0.17.
+  assert.equal(roundsApart(1.455, 1.292), true);
+  // 1.200 - 1.044 = 0.156: printed as 1.04, 1.20 and 0.16, which agree.
+  assert.equal(roundsApart(1.0445, 1.2004), false);
+  assert.equal(roundsApart(1.5, 1.75), false);
+  // Signs do not matter, and nor does the order of the two.
+  assert.equal(roundsApart(-1.455, -1.292), true);
+  assert.equal(roundsApart(1.292, 1.455), true);
+  // At one decimal the same pair agrees: 1.5, 1.3 and -0.2.
+  assert.equal(roundsApart(1.455, 1.292, 1), false);
+  assert.equal(roundsApart(null, 1.2), false);
 });

@@ -202,6 +202,18 @@ export function difference(a, b) {
   return a.map((value, i) => (isNumber(value) && isNumber(b[i]) ? value - b[i] : null));
 }
 
+/**
+ * Whether a difference printed beside its two parts will look wrong: true
+ * when rounding the difference gives another last digit than subtracting the
+ * two rounded parts. The difference is the one that is right, because each
+ * number is rounded on its own.
+ */
+export function roundsApart(from, to, decimals = 2) {
+  if (!isNumber(from) || !isNumber(to)) return false;
+  const shown = (value) => Number(Math.abs(value).toFixed(decimals)) * Math.sign(value);
+  return Math.abs(shown(to - from) - (shown(to) - shown(from))) > 0.5 / 10 ** decimals;
+}
+
 /** Round-number axis ticks covering [low, high]. */
 export function niceTicks(low, high, target = 6) {
   const span = high - low || 1;
