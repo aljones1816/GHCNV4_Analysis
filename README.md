@@ -15,7 +15,9 @@ Every setting is kept in the address, so a copied link reopens the same view.
 
 ## Acknowledgments
 
-The original simpleTemp analysis, developed in 2021, was inspired by an analysis shared by climate scientist Zeke Hausfather demonstrating how a temperature record could be reconstructed from unadjusted observations using R. I implemented my own version in Python, adapting and extending the methodology. That reconstruction now serves as the foundation for simpleTemp's broader interactive exploration of temperature records and the science behind them.
+The original simpleTemp analysis, from 2021, was adapted from an earlier analysis by the climate scientist Zeke Hausfather, written in R, which rebuilt a temperature record from unadjusted observations. I no longer have access to that original code, so I cannot say precisely how much of the 2021 analysis was adapted from it and how much was changed in the move to Python.
+
+That reconstruction is the starting point for everything else here. The Lab, the walkthrough and the rest of the site were built around it later.
 
 ## History
 
@@ -241,7 +243,7 @@ Two other things changed at the same time. The sign convention for differences i
 ## The parts of the repository
 
 - **The pipeline** (`main.py` and `scripts/`), in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region, and the agreement between the two unadjusted ocean versions), `grid-combined.json`, `grid.json` and `grid-ocean.json` (yearly values per grid box, for the maps and the Lab), and `lab.json`. The monthly series are also saved as CSV files in `data/clean/`.
-- **The website** (`public/`), a static page with no server and no build step. `app.js` is the Data view and the routing between views, `lab.js` the Lab, `explain.js` and `explain-data.js` the walkthrough, `chart.js`, `map.js` and `heat.js` the drawing, `stats.js` and `gridmath.js` the arithmetic, and `nav.js` the chapter list beside the Lab and the walkthrough. All the words are in `index.html`.
+- **The website** (`public/`), a static page with no server and no build step. `app.js` is the Data view and the routing between views, `lab.js` the Lab, `explain.js` and `explain-data.js` the walkthrough, `chart.js`, `map.js` and `heat.js` the drawing, `stats.js` and `gridmath.js` the arithmetic, `nav.js` the chapter list of the Lab and the walkthrough, and `ui.js` the pieces the phone layout shares (the settings sheet, the full-screen chart, the stepping buttons on sliders). All the words are in `index.html`.
 
 `#lab`, `#how-it-works` and `#about` in the address open those views; `#lab-baseline`, `#part-3`, `#idea-trend` and the like open them at one section.
 

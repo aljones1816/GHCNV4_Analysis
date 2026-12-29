@@ -93,7 +93,9 @@ const dashArray = (layer, scale) => {
 const degrees = (value) => `${formatNumber(value, 2, { sign: true })} °C`;
 
 function yearTicks(firstYear, lastYear, plotWidth) {
-  const maxLabels = Math.max(2, Math.floor(plotWidth / 58));
+  // A year label is about 28 units wide. 46 apart is as close as they sit comfortably,
+  // which gives a phone a label every 25 years instead of every 50.
+  const maxLabels = Math.max(2, Math.floor(plotWidth / 46));
   const step = [1, 2, 5, 10, 20, 25, 50].find((s) => (lastYear - firstYear) / s + 1 <= maxLabels) || 50;
   const ticks = [];
   for (let year = Math.ceil(firstYear / step) * step; year <= lastYear; year += step) ticks.push(year);
@@ -365,15 +367,81 @@ function drawEndLabels(parent, model, named, { x, y, plot, scale, text }, theme)
 }
 
 /**
+ * Where a pointer is inside `node`, as fractions of its width and height.
+ * The full-screen view turns its picture a quarter-turn clockwise on a phone
+ * held upright, so there the screen's vertical is the picture's horizontal.
+ */
+export function localPoint(node, event) {
+  const bounds = node.getBoundingClientRect();
+  const u = (event.clientX - bounds.left) / bounds.width;
+  const v = (event.clientY - bounds.top) / bounds.height;
+  return node.closest('[data-turned]') ? { fx: v, fy: 1 - u } : { fx: u, fy: v };
+}
+
+/**
+ * Wire a picture's readout to the pointer. A mouse reads wherever it is. A
+ * finger reads on a tap or a sideways drag, and never on the way past: a
+ * touch that turns out to be the page scrolling shows nothing. Touching
+ * anywhere outside `container` puts the readout away. `point(event)` shows
+ * the reading under the pointer and `leave()` hides it.
+ */
+export function readoutGestures(target, container, point, leave) {
+  let touch = null;
+  // In the full-screen view nothing scrolls, so any movement is a reading.
+  const still = () => Boolean(target.closest('.expanded'));
+  target.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse') {
+      point(event);
+      return;
+    }
+    touch = { id: event.pointerId, x: event.clientX, y: event.clientY, reading: still() };
+    if (touch.reading) point(event);
+  });
+  target.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'mouse') {
+      point(event);
+      return;
+    }
+    if (!touch || touch.id !== event.pointerId) return;
+    if (!touch.reading) {
+      const across = Math.abs(event.clientX - touch.x);
+      const down = Math.abs(event.clientY - touch.y);
+      if (across < 8 && down < 8) return;
+      if (across <= down) {
+        touch = null;
+        return;
+      }
+      touch.reading = true;
+    }
+    point(event);
+  });
+  target.addEventListener('pointerup', (event) => {
+    if (event.pointerType === 'mouse' || !touch || touch.id !== event.pointerId) return;
+    if (!touch.reading) point(event);
+    touch = null;
+  });
+  target.addEventListener('pointercancel', () => {
+    touch = null;
+  });
+  target.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'mouse') leave();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'mouse' && !container.contains(event.target)) leave();
+  }, { passive: true });
+}
+
+/**
  * Mount an interactive chart in `container`. Call update(model) whenever the
  * data, the settings or the theme change. `shape` sets the height as a share
- * of the width, between a least and a most, for charts that sit in a stack.
+ * of the width, between a least and a most, for charts that sit in a stack;
+ * `shape.fill` takes the height of the container instead.
  * `onReadout` hears which point the reader is on (null for none), and
  * readout(index) shows a point from outside, so that two charts of the same
  * years can be read together.
  */
 export function createChart(container, { label, shape = {}, onReadout = () => {} }) {
-  const { ratio = 0.5, least = 250, most = 400 } = shape;
+  const { ratio = 0.5, least = 250, most = 400, fill = false } = shape;
   const svg = svgElement('svg', { tabindex: 0, role: 'group' }, null);
   container.appendChild(svg);
 
@@ -395,8 +463,10 @@ export function createChart(container, { label, shape = {}, onReadout = () => {}
   let size = { width: 0, height: 0 };
 
   function measure() {
-    const width = Math.max(280, Math.round(container.clientWidth));
-    const height = Math.round(Math.min(most, Math.max(least, width * ratio)));
+    const width = Math.max(260, Math.round(container.clientWidth));
+    const height = fill
+      ? Math.max(160, Math.round(container.clientHeight))
+      : Math.round(Math.min(most, Math.max(least, width * ratio)));
     return { width, height };
   }
 
@@ -467,13 +537,24 @@ export function createChart(container, { label, shape = {}, onReadout = () => {}
     const boxWidth = tooltip.offsetWidth;
     const roomRight = anchor + 14 + boxWidth <= container.clientWidth;
     const roomLeft = anchor - 14 - boxWidth >= 0;
+    const clamped = Math.min(container.clientWidth - boxWidth, Math.max(0, anchor - boxWidth / 2));
     let left;
     let top = scales.plot.top * scale + 4;
-    if (roomRight) left = anchor + 14;
+    if (container.clientWidth < 480) {
+      // On a phone the readout keeps one place, above the plot and clear of the
+      // finger, following the crosshair sideways. If that would put it off the
+      // top of the screen it sits inside the plot, on the side away from the finger.
+      left = clamped;
+      top = -tooltip.offsetHeight - 6;
+      if (container.getBoundingClientRect().top + top < 56) {
+        top = scales.plot.top * scale + 4;
+        left = anchor < container.clientWidth / 2 ? container.clientWidth - boxWidth : 0;
+      }
+    } else if (roomRight) left = anchor + 14;
     else if (roomLeft) left = anchor - 14 - boxWidth;
     else {
       // Too narrow to sit beside the crosshair: float above the plot instead of over the lines.
-      left = Math.min(container.clientWidth - boxWidth, Math.max(0, anchor - boxWidth / 2));
+      left = clamped;
       top = -tooltip.offsetHeight - 4;
     }
     tooltip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
@@ -482,8 +563,7 @@ export function createChart(container, { label, shape = {}, onReadout = () => {}
   }
 
   function indexFromPointer(event) {
-    const bounds = svg.getBoundingClientRect();
-    const xInChart = ((event.clientX - bounds.left) / bounds.width) * size.width;
+    const xInChart = localPoint(svg, event).fx * size.width;
     const { plot } = scales;
     const [first, last] = model.domain;
     const xValue = first + ((xInChart - plot.left) / (plot.right - plot.left)) * (last - first);
@@ -501,14 +581,10 @@ export function createChart(container, { label, shape = {}, onReadout = () => {}
     onReadout(null);
   };
 
-  svg.addEventListener('pointermove', (event) => {
+  readoutGestures(svg, container, (event) => {
     if (model && model.rows.length) point(indexFromPointer(event), false);
-  });
-  svg.addEventListener('pointerdown', (event) => {
-    if (model && model.rows.length) point(indexFromPointer(event), false);
-  });
-  svg.addEventListener('pointerleave', (event) => {
-    if (event.pointerType === 'mouse') leave();
+  }, () => {
+    if (activeIndex !== null) leave();
   });
   svg.addEventListener('blur', leave);
   svg.addEventListener('keydown', (event) => {
@@ -526,7 +602,9 @@ export function createChart(container, { label, shape = {}, onReadout = () => {}
   });
 
   new ResizeObserver(() => {
-    if (model && measure().width !== size.width) render();
+    if (!model) return;
+    const next = measure();
+    if (next.width !== size.width || (fill && next.height !== size.height)) render();
   }).observe(container);
 
   return {
