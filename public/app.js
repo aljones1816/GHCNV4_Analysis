@@ -1,13 +1,19 @@
-import { chartToPng, createChart, formatNumber, readTheme } from './chart.js';
+import { LINE_STYLES, chartToPng, createChart, formatNumber, readTheme } from './chart.js';
+import { bandName, createHeat } from './heat.js';
 import { boxName, createMap } from './map.js';
+import { createChapters } from './nav.js';
 import {
-  correlation, describe, difference, isNumber, linearTrend, movingAverage, periodMeans, rebaselineMonthly, yearToDate,
+  changeAlong, correlation, describe, difference, isNumber, linearTrend, movingAverage, periodMeans, rebaselineMonthly, yearToDate,
 } from './stats.js';
 
+// The series ids are fixed by the data files and by links people have already
+// shared. "raw" is the unadjusted record: what the page calls it changed, the id did not.
 const RAW_ID = 'raw';
 const ADJUSTED_ID = 'adjusted';
 const EN_DASH = '\u2013';
+const MINUS = '\u2212';
 const PLUS_MINUS = '\u00b1';
+const DEGREES = '\u00a0°C';
 const SITE = 'simpletemp.alanjones.dev';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -16,79 +22,63 @@ const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const PERIODS = {
   year: { months: ALL_MONTHS, noun: 'year', valuesLabel: 'Yearly values', phrase: 'yearly averages', sub: 'One point per year.' },
   month: { noun: 'month', valuesLabel: 'Monthly values', phrase: 'monthly values', sub: 'One point per month.' },
-  djf: { months: [12, 1, 2], previous: [12], noun: 'year', valuesLabel: 'Seasonal values', phrase: `December${EN_DASH}February averages`, sub: `One point per year, December to February only.` },
+  djf: { months: [12, 1, 2], previous: [12], noun: 'year', valuesLabel: 'Seasonal values', phrase: `December${EN_DASH}February averages`, sub: 'One point per year, December to February only.' },
   mam: { months: [3, 4, 5], noun: 'year', valuesLabel: 'Seasonal values', phrase: `March${EN_DASH}May averages`, sub: 'One point per year, March to May only.' },
   jja: { months: [6, 7, 8], noun: 'year', valuesLabel: 'Seasonal values', phrase: `June${EN_DASH}August averages`, sub: 'One point per year, June to August only.' },
   son: { months: [9, 10, 11], noun: 'year', valuesLabel: 'Seasonal values', phrase: `September${EN_DASH}November averages`, sub: 'One point per year, September to November only.' },
 };
 
-// How a sentence refers to each line.
-const NOUNS = {
-  raw: 'the raw readings',
-  adjusted: 'the adjusted readings',
-  giss: 'NASA\u2019s record',
-  crutem: 'the UK record',
-};
+// How a sentence refers to each line, and the few words written at its end on the chart.
+const NOUNS = { raw: 'the unadjusted record', adjusted: 'the adjusted record', recon: 'the ICOADS-based record', giss: 'NASA GISTEMP' };
 const nounFor = (line) => NOUNS[line.id] || line.name;
+const END_LABELS = { raw: 'Unadjusted', adjusted: 'Adjusted', recon: 'ICOADS check', giss: 'NASA' };
+const endLabel = (series) => END_LABELS[series.id] || series.name;
+const styleOf = (id) => LINE_STYLES[id] || {};
 
-// The page has three views: land and ocean combined, which it opens on, the
-// land only and the ocean only. Each has its own places, lines and map data;
+// The page has three surfaces: land and ocean combined, which it opens on, the
+// land only and the ocean only. Each has its own regions, lines and map data;
 // these are the files and the wording that differ.
 const whole = (value) => Math.round(value).toLocaleString('en-US');
 const SURFACES = {
   combined: {
     gridFile: 'data/grid-combined.json',
-    area: 'land and ocean',
-    place: (name) => `${name}, land and ocean`,
-    adjustedNote: 'After NOAA’s corrections on land and the UK Met Office’s at sea.',
-    bandCaption: 'The shaded band shows how far off the raw line could be because parts of the world have no readings.',
-    bandTitle: 'Shade how far off the raw line could be because parts of the world have no readings',
-    coverageSubtitle: 'The world is divided into 5° boxes; a box counts as covered when a weather station, ship or buoy in it reports.',
-    coveredHeading: 'Area covered',
-    coveredName: 'Area covered',
-    coverageNow: (year, count, percent) => `In ${year}, readings covered ${percent}% of the world here.`,
-    coverageRule: () => 'The land-only and ocean-only views count the stations and the readings at sea.',
+    name: 'Land and ocean',
+    area: 'world',
+    place: (name) => (name === 'Global' ? 'Global land and ocean' : `${name}, land and ocean`),
+    bandCaption: 'The shaded band is the coverage uncertainty of the unadjusted line: how far the average could be off because parts of the world have no observations. It leaves out measurement error.',
+    countHeading: null,
+    coverageNow: (year, count, percent) => `In ${year}, boxes with data held ${percent}% of the world’s area here.`,
+    coverageRule: () => 'The land and ocean views count the stations and the observations at sea.',
     boxes: 'boxes',
-    mapKey: 'Land with no readings',
-    mapEmpty: 'Boxes with no readings stay empty rather than being estimated from their neighbours.',
+    landKey: null,
   },
   land: {
     gridFile: 'data/grid.json',
+    name: 'Land',
     area: 'land',
     place: (name) => name,
-    coveredHeading: 'Land area covered',
-    coveredName: 'Land covered',
-    boxes: 'land boxes',
-    adjustedNote: 'The same stations after NOAA’s corrections.',
-    bandCaption: 'The shaded band shows how far off the raw line could be because parts of the land have no weather stations.',
-    bandTitle: 'Shade how far off the raw line could be because parts of the land have no stations',
-    coverageSubtitle: 'The land is divided into 5° boxes; a box counts as covered when at least one station in it reports.',
+    bandCaption: 'The shaded band is the coverage uncertainty of the unadjusted line: how far the average could be off because parts of the land have no stations. It leaves out measurement error.',
     countHeading: 'Stations reporting',
     countName: 'Stations',
     countLabel: 'Line chart of the number of stations reporting, by year.',
-    coverageNow: (year, count, percent) => `In ${year}, ${whole(count)} stations covered ${percent}% of the land here.`,
-    coverageRule: (baseline) => `A station is only counted if it has enough readings in ${baseline} to be compared with itself.`,
-    mapKey: 'Land with no readings',
-    mapEmpty: 'Boxes with no stations stay empty rather than being estimated from their neighbours.',
+    coverageNow: (year, count, percent) => `In ${year}, ${whole(count)} stations reported, in boxes holding ${percent}% of the land area here.`,
+    coverageRule: (baseline) => `A station is counted only if it has enough values in ${baseline} to be compared with itself.`,
+    boxes: 'land boxes',
+    landKey: null,
   },
   ocean: {
     gridFile: 'data/grid-ocean.json',
+    name: 'Ocean',
     area: 'ocean',
     place: (name) => name,
-    coveredHeading: 'Ocean area covered',
-    coveredName: 'Ocean covered',
+    bandCaption: 'The shaded band is the coverage uncertainty of the unadjusted line: how far the average could be off because parts of the ocean have no observations. It leaves out measurement error.',
+    countHeading: 'Observations per year',
+    countName: 'Observations',
+    countLabel: 'Line chart of the number of sea surface temperature observations used, by year.',
+    coverageNow: (year, count, percent) => `In ${year}, ${whole(count)} observations went into boxes holding ${percent}% of the ocean area here.`,
+    coverageRule: () => 'Observations are counted from the Met Office’s HadSST4 files: ship reports for most of the record, joined from the 1980s by buoys, which report far more often.',
     boxes: 'ocean boxes',
-    adjustedNote: 'The UK Met Office’s record, after its corrections.',
-    bandCaption: 'The shaded band shows how far off the raw line could be because parts of the ocean have no readings.',
-    bandTitle: 'Shade how far off the raw line could be because parts of the ocean have no readings',
-    coverageSubtitle: 'The ocean is divided into 5° boxes; a box counts as covered when there is a reading anywhere in it.',
-    countHeading: '2° boxes with readings',
-    countName: '2° boxes',
-    countLabel: 'Line chart of the number of 2° boxes of ocean with readings, by year.',
-    coverageNow: (year, count, percent) => `In ${year}, readings in ${whole(count)} boxes 2° on a side covered ${percent}% of the ocean here.`,
-    coverageRule: (baseline) => `A 2° box is only counted if it has enough readings in ${baseline} to be compared with itself.`,
-    mapKey: 'Land',
-    mapEmpty: 'Boxes with no readings stay empty rather than being estimated from their neighbours.',
+    landKey: 'Land',
   },
 };
 
@@ -101,11 +91,14 @@ const MAP_EDGES = {
   trendDifference: [0.02, 0.05, 0.1, 0.2, 0.4],
 };
 
-// The raw and the adjusted line are the comparison the page is about, so they
-// start switched on; the published records are one click away in the legend.
+// The unadjusted and the adjusted line are the comparison the page is about,
+// so they start switched on; the others are one click away in the legend.
 const DEFAULT_VISIBLE = [RAW_ID, ADJUSTED_ID];
-
 const DEFAULT_REGION = 'combined';
+
+// Settings that belong to the Lab. They live in the same address as the rest,
+// so that a link to an experiment reopens it as it was left.
+const LAB_KEYS = ['lsurf', 'keep', 'omit', 'seed', 'cover', 'shares', 'ref', 'lfrom', 'lto'];
 
 const state = {
   region: DEFAULT_REGION,
@@ -122,11 +115,17 @@ const state = {
   mapShow: 'anomaly',
   mapYear: null,
 };
+const labParams = new Map();
+
+// The section a link asked for. The page grows as the charts above it are
+// drawn, so it is scrolled back into place until the reader moves the page.
+let anchor = null;
 
 let data = null;
 let dataFailed = false;
-let explainer = null; // the examples on the "How it works" tab, once it has been opened
-let grid = null;      // the map data of the view on show, once it has loaded
+let explainer = null; // the walkthrough's examples, once it has been opened
+let lab = null;       // the Lab's experiments, once it has been opened
+let grid = null;      // the map data of the surface on show, once it has loaded
 let land = null;
 const grids = {};     // surface -> its map data, or 'loading' or 'failed'
 const figures = {};
@@ -150,6 +149,40 @@ function ordinal(n) {
   return `${n}${['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 }
 
+const signed = (value, decimals = 2) => `${formatNumber(value, decimals, { sign: true })}${DEGREES}`;
+
+/* ---------- Files fetched once and shared ---------- */
+
+const gridFiles = {};
+function fetchGrid(which) {
+  gridFiles[which] ??= fetch(SURFACES[which].gridFile).then((response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }).then((loaded) => {
+    loaded.parsed = { raw: [], adjusted: [] };
+    return loaded;
+  });
+  return gridFiles[which];
+}
+
+let landFile = null;
+function fetchLand() {
+  landFile ??= fetch('data/land.json').then((response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  });
+  return landFile;
+}
+
+let labFile = null;
+function fetchLabData() {
+  labFile ??= fetch('data/lab.json').then((response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  });
+  return labFile;
+}
+
 /* ---------- What the data covers ---------- */
 
 const firstYear = () => data.first_year;
@@ -157,14 +190,16 @@ const firstYear = () => data.first_year;
 const newestYear = () => data.first_year + Math.floor((data.months - 1) / 12);
 /** Calendar-year averages stop at the last complete year; months and seasons run to the newest month. */
 const lastYearFor = (period) => (period === 'year' ? data.last_complete_year : newestYear());
-const currentRegion = () => data.regions.find((region) => region.id === state.region);
-/** 'combined', 'land' or 'ocean': which of the three views the chosen place belongs to. */
+const regionById = (id) => data.regions.find((region) => region.id === id);
+const currentRegion = () => regionById(state.region);
+/** 'combined', 'land' or 'ocean': which of the three surfaces the chosen region belongs to. */
 const surface = () => currentRegion().surface;
 const words = () => SURFACES[surface()];
-/** The place as a caption names it, which for the combined view says that it is land and ocean. */
+/** The region as a caption names it, which for the combined surface says that it is land and ocean. */
 const regionName = () => words().place(currentRegion().name);
-const seriesHere = () => data.series.filter((series) => series.surface === surface()
-  && (!series.regions || series.regions.includes(state.region)));
+const seriesFor = (regionId) => data.series.filter((series) => series.surface === regionById(regionId).surface
+  && (!series.regions || series.regions.includes(regionId)));
+const seriesHere = () => seriesFor(state.region);
 const shownHere = () => seriesHere().filter((series) => state.visible.has(series.id));
 
 /* ---------- Deriving what to draw ---------- */
@@ -187,11 +222,16 @@ function allPoints() {
 }
 
 /** One series in one region, on the chosen baseline and reduced to the chosen period. */
-function periodValues(seriesId, points) {
-  const monthly = rebaselineMonthly(data.monthly[state.region][seriesId], firstYear(), state.baseline);
+function periodValues(seriesId, points, regionId = state.region) {
+  const monthly = rebaselineMonthly(data.monthly[regionId][seriesId], firstYear(), state.baseline);
   if (state.period === 'month') return points.xs.map((_, i) => (isNumber(monthly[i]) ? monthly[i] : null));
   const period = PERIODS[state.period];
   return periodMeans(monthly, points.xs.length, period.months, period.previous);
+}
+
+/** Where the selected years start and stop in a full-length series. */
+function selection(points) {
+  return [(state.from - firstYear()) * points.perYear, (state.to - firstYear() + 1) * points.perYear];
 }
 
 /** The lines each figure is about, as full-length series on the chosen baseline. */
@@ -199,23 +239,23 @@ function figureLines(theme, points) {
   const based = {};
   for (const series of seriesHere()) based[series.id] = periodValues(series.id, points);
 
-  const seriesLines = shownHere().map((series) => ({
+  const line = (series, more) => ({
     id: series.id,
     name: series.name,
-    shortName: series.short,
+    endLabel: endLabel(series),
     color: theme.series[series.id],
-    values: based[series.id],
-  }));
+    ...styleOf(series.id),
+    ...more,
+  });
+  const seriesLines = shownHere().map((series) => line(series, { values: based[series.id] }));
 
-  const rawShown = state.visible.has(RAW_ID);
-  const differenceLines = shownHere()
-    .filter((series) => series.id !== RAW_ID && rawShown)
-    .map((series) => ({
-      id: series.id,
-      name: `Raw minus ${series.short}`,
-      shortName: series.short,
-      color: theme.series[series.id],
-      values: difference(based[RAW_ID], based[series.id]),
+  // Every difference is the other record minus the unadjusted one. The adjusted
+  // record is always there; the others join it when they are on in the first chart.
+  const differenceLines = seriesHere()
+    .filter((series) => series.id !== RAW_ID && (series.id === ADJUSTED_ID || state.visible.has(series.id)))
+    .map((series) => line(series, {
+      name: `${series.name} minus unadjusted`,
+      values: difference(based[series.id], based[RAW_ID]),
     }));
 
   return { based, seriesLines, differenceLines };
@@ -223,8 +263,7 @@ function figureLines(theme, points) {
 
 /** Cut the lines to the selected years and add the overlays that are switched on. */
 function buildModel(lines, points, options = {}) {
-  const start = (state.from - firstYear()) * points.perYear;
-  let end = (state.to - firstYear() + 1) * points.perYear;
+  let [start, end] = selection(points);
   // The newest year is usually part-finished; don't leave an empty stretch at the end of the axis.
   while (end > start + 2 && !lines.some((line) => isNumber(line.values[end - 1]))) end--;
 
@@ -239,6 +278,7 @@ function buildModel(lines, points, options = {}) {
 
   for (const line of lines) {
     const values = line.values.slice(start, end);
+    const style = { color: line.color, thin: line.thin, dash: line.dash };
     // Smooth over the full record, then cut, so the window can reach outside the selection.
     const smooth = window > 0 ? movingAverage(line.values, window).slice(start, end) : null;
     const fit = linearTrend(xs, values);
@@ -246,8 +286,8 @@ function buildModel(lines, points, options = {}) {
       ? xs.map((x) => (x >= fit.firstYear && x <= fit.lastYear ? fit.at(x) : null))
       : null;
 
-    if (state.annual) layers.push({ id: line.id, color: line.color, kind: 'annual', values, faded: overlayOn });
-    if (smooth) layers.push({ id: line.id, color: line.color, kind: 'smooth', values: smooth });
+    if (state.annual) layers.push({ id: line.id, ...style, kind: 'annual', values, faded: overlayOn });
+    if (smooth) layers.push({ id: line.id, ...style, kind: 'smooth', values: smooth });
     if (trend) layers.push({ id: line.id, color: line.color, kind: 'trend', values: trend });
 
     // The band goes round the line that carries the story: the smoothed one if there is one.
@@ -263,14 +303,14 @@ function buildModel(lines, points, options = {}) {
     }
 
     const readout = state.annual ? values : smooth || trend;
-    if (readout) rows.push({ id: line.id, name: line.name, color: line.color, values: readout });
+    if (readout) rows.push({ id: line.id, name: line.name, color: line.color, dash: line.dash, values: readout });
     table.push({ ...line, values, fit });
   }
 
   let readoutNote = '';
   if (!state.annual) readoutNote = state.smoothing > 0 ? `${state.smoothing}-year average` : 'trend line';
 
-  // Draw the first line (the raw series) last so it sits on top.
+  // Draw the first line (the unadjusted series) last so it sits on top.
   layers.reverse();
   const halfStep = points.perYear === 12 ? 0.5 / 12 : 0;
   return {
@@ -283,6 +323,7 @@ function buildModel(lines, points, options = {}) {
     rows,
     table,
     readoutNote,
+    endLabels: lines.map((line) => ({ id: line.id, text: line.endLabel })),
     pointNoun: PERIODS[state.period].noun,
     ...options,
   };
@@ -290,7 +331,7 @@ function buildModel(lines, points, options = {}) {
 
 /* ---------- Figures ---------- */
 
-function setUpFigure(key, { label, fileStem }) {
+function setUpFigure(key, { label, fileStem, title }) {
   const root = byId(`figure-${key}`);
   const part = (role) => root.querySelector(`[data-role="${role}"]`);
   const mount = element('div');
@@ -299,14 +340,14 @@ function setUpFigure(key, { label, fileStem }) {
 
   const figure = {
     root,
-    title: root.querySelector('h2').textContent,
+    title,
     subtitle: part('subtitle'),
     legend: part('legend'),
     caption: part('caption'),
     table: part('table'),
     mount,
     message,
-    chart: createChart(mount, { label }),
+    chart: createChart(mount, { label, shape: { ratio: 0.46, least: 250, most: 430 } }),
     model: null,
     showTable: false,
     fileStem,
@@ -342,36 +383,47 @@ function renderFigure(figure, model, theme, emptyMessage) {
   else figure.chart.update(model, theme);
 }
 
-function legendKey(color) {
-  const key = element('span', { className: 'legend-key' });
+function legendKey(color, style = {}) {
+  const key = element('span', { className: `legend-key ${style.dash || ''} ${style.thin && !style.dash ? 'thin' : ''}` });
   key.style.setProperty('--key', color);
   return key;
 }
 
+/** The first chart's legend is also its switches: this site's two records, then the ones to compare them with. */
 function renderSeriesLegend(figure, theme) {
-  const available = seriesHere();
-  const items = available.map((series, position) => {
+  const button = (series) => {
     const shown = state.visible.has(series.id);
-    const button = element('button', { type: 'button', className: 'legend-item' }, [
-      legendKey(theme.series[series.id]),
+    const node = element('button', { type: 'button', className: 'legend-item' }, [
+      legendKey(theme.series[series.id], styleOf(series.id)),
       series.name,
     ]);
-    button.setAttribute('aria-pressed', String(shown));
-    button.title = shown ? `Hide ${series.name}` : `Show ${series.name}`;
-    button.addEventListener('click', () => {
+    node.dataset.series = series.id;
+    node.setAttribute('aria-pressed', String(shown));
+    node.title = shown ? `Hide ${series.name}` : `Show ${series.name}`;
+    node.addEventListener('click', () => {
       if (shown) state.visible.delete(series.id);
       else state.visible.add(series.id);
       render();
-      figure.legend.querySelectorAll('button')[position].focus();
+      figure.legend.querySelector(`[data-series="${series.id}"]`).focus();
     });
-    return button;
-  });
-  figure.legend.replaceChildren(...items);
+    return node;
+  };
+  const available = seriesHere();
+  const own = available.filter((series) => series.id === RAW_ID || series.id === ADJUSTED_ID);
+  const others = available.filter((series) => !own.includes(series));
+  const groups = [element('span', { className: 'legend-group' }, own.map(button))];
+  if (others.length) {
+    groups.push(element('span', { className: 'legend-group' }, [
+      element('span', { className: 'legend-label', textContent: 'Compare with' }),
+      ...others.map(button),
+    ]));
+  }
+  figure.legend.replaceChildren(...groups);
 }
 
-function renderDifferenceLegend(figure, lines) {
+function renderPlainLegend(figure, lines) {
   figure.legend.replaceChildren(
-    ...lines.map((line) => element('span', { className: 'legend-item' }, [legendKey(line.color), line.name])),
+    ...lines.map((line) => element('span', { className: 'legend-item' }, [legendKey(line.color, line), line.name])),
   );
 }
 
@@ -406,74 +458,66 @@ function trendText(fit, decimals = 2) {
   return isNumber(fit.interval) ? `${slope} ${PLUS_MINUS} ${formatNumber(fit.interval, decimals)}` : slope;
 }
 
-/** The short answer: how much warming each line shows, and what the adjustments add. */
-function renderHeadline(based, points, theme) {
-  const holder = byId('headline');
-  const start = (state.from - firstYear()) * points.perYear;
-  const end = (state.to - firstYear() + 1) * points.perYear;
+/** The change along the fitted trend for the unadjusted and adjusted records of one region, over the selected years. */
+function trendChanges(regionId, points) {
+  const [start, end] = selection(points);
   const xs = points.xs.slice(start, end);
-  const fits = {};
-  for (const id of [RAW_ID, ADJUSTED_ID]) fits[id] = linearTrend(xs, based[id].slice(start, end));
-  if (!fits[RAW_ID] || !fits[ADJUSTED_ID]) {
-    holder.hidden = true;
-    return;
-  }
-  holder.hidden = false;
+  const fits = [RAW_ID, ADJUSTED_ID].map((id) => linearTrend(xs, periodValues(id, points, regionId).slice(start, end)));
+  if (!fits[0] || !fits[1]) return null;
+  const raw = changeAlong(fits[0]);
+  const adjusted = changeAlong(fits[1]);
+  // The difference is taken before anything is rounded, so the three numbers can disagree in the last digit.
+  return { raw, adjusted, gap: adjusted - raw };
+}
 
-  // Total change along the fitted line, from the first point with data to the last.
-  const change = (fit) => fit.perDecade * (fit.lastYear - fit.firstYear) / 10;
-  const raw = change(fits[RAW_ID]);
-  const adjusted = change(fits[ADJUSTED_ID]);
-  const gap = adjusted - raw;
-  const span = `${regionName()}, ${rangeLabel()}`;
+/** The short answer beside the first chart: the change each record shows, and the difference. */
+function renderHeadline(points, theme) {
+  const holder = byId('headline');
+  const changes = trendChanges(state.region, points);
+  holder.hidden = !changes;
+  if (!changes) return;
+  const { raw, adjusted, gap } = changes;
 
-  const tile = (label, color, value, note) => element('div', { className: 'tile' }, [
-    element('p', { className: 'tile-label' }, [...(color ? [legendKey(color)] : []), label]),
-    element('p', { className: 'tile-value', textContent: `${formatNumber(value, 2, { sign: true })} °C` }),
-    element('p', { className: 'tile-note', textContent: note }),
+  const result = (label, color, value) => element('div', {}, [
+    element('dt', {}, [...(color ? [legendKey(color)] : []), label]),
+    element('dd', { textContent: signed(value) }),
   ]);
-  byId('headline-tiles').replaceChildren(
-    tile('Raw readings', theme.series[RAW_ID], raw, 'Warming with no adjustments at all.'),
-    tile('Adjusted readings', theme.series[ADJUSTED_ID], adjusted, words().adjustedNote),
-    tile('The difference', null, gap, gap < 0 ? 'What the adjustments take away.' : 'What the adjustments add.'),
+  byId('headline-span').textContent = `${regionName()}, ${rangeLabel()}, ${PERIODS[state.period].phrase}`;
+  byId('headline-results').replaceChildren(
+    result('Unadjusted', theme.series[RAW_ID], raw),
+    result('Adjusted', theme.series[ADJUSTED_ID], adjusted),
+    result('Adjusted minus unadjusted', null, gap),
   );
 
-  const size = formatNumber(Math.abs(gap), 2);
+  const size = `${formatNumber(Math.abs(gap), 2)}${DEGREES}`;
   let sentence;
-  if (Number(size) === 0) {
-    sentence = 'The adjustments make no difference here: the raw readings show the same warming on their own.';
+  if (Number(formatNumber(Math.abs(gap), 2)) === 0) {
+    sentence = 'Over these years the adjustments make no difference to the trend.';
   } else if (raw > 0 && adjusted > 0 && gap > 0) {
-    const share = Math.round((raw / adjusted) * 100);
-    sentence = `About ${share}% of the warming is already there in the raw readings. The adjustments add the remaining ${size} °C.`;
+    sentence = `Over these years the adjustments add ${size} to the trend. About ${Math.round((raw / adjusted) * 100)}% of the adjusted change is in the unadjusted record already.`;
   } else if (raw > 0 && adjusted > 0) {
-    sentence = `Here the raw readings warm more than the adjusted ones: the adjustments take ${size} °C off the warming.`;
+    sentence = `Over these years the adjusted record warms ${size} less than the unadjusted one.`;
   } else {
-    sentence = `Here the adjustments change the result by ${formatNumber(gap, 2, { sign: true })} °C.`;
+    sentence = `Over these years the adjustments change the trend by ${signed(gap)}.`;
   }
-  byId('headline-sentence').replaceChildren(
-    sentence.replace(/ °C/g, '\u00a0°C'),
-    element('span', {
-      className: 'fine-print',
-      textContent: `${span}. Warming is the rise along a straight line drawn through the ${PERIODS[state.period].phrase}.`,
-    }),
-  );
+  byId('headline-sentence').textContent = sentence;
 }
 
 function seriesCaption(model) {
   const sentences = [];
   const trends = model.table.filter((line) => line.fit);
   if (trends.length) {
-    const each = trends.map((line) => `${nounFor(line).replace(/^the /, '')} ${formatNumber(line.fit.perDecade, 2, { sign: true })} °C`);
-    sentences.push(`Change per decade over ${rangeLabel()}: ${listWithAnd(each)}.`);
+    const each = trends.map((line) => `${line.name} ${trendText(line.fit)}${DEGREES}`);
+    sentences.push(`Trend per decade over ${rangeLabel()}: ${listWithAnd(each)}. The ${PLUS_MINUS} covers how well a straight line fits, not errors in the data.`);
   }
-  if (model.bands.length) {
-    sentences.push(words().bandCaption);
+  if (model.bands.length) sentences.push(words().bandCaption);
+  if (model.table.some((line) => line.id === 'recon')) {
+    sentences.push('The dashed blue line is a check: the unadjusted record rebuilt with the sea surface taken from a separate archive, ICOADS, and processed by this site.');
   }
   const missing = data.series.filter((series) => series.surface === surface() && state.visible.has(series.id)
     && series.regions && !series.regions.includes(state.region));
   if (missing.length) {
-    const names = listWithAnd(missing.map(nounFor));
-    sentences.push(`${names[0].toUpperCase()}${names.slice(1)} ${missing.length > 1 ? 'are' : 'is'} not published for this region.`);
+    sentences.push(`${listWithAnd(missing.map((series) => series.name))} ${missing.length > 1 ? 'are' : 'is'} not published for this region.`);
   }
   return sentences.join(' ');
 }
@@ -488,22 +532,24 @@ function drift(values) {
 }
 
 function differenceCaption(model) {
-  const sentences = model.table.map((line) => {
-    const summary = describe(model.labels, line.values);
-    if (!summary) return '';
-    const size = formatNumber(Math.abs(summary.mean), 2);
-    const average = Number(size) === 0
-      ? 'the raw readings come out the same on average'
-      : `the raw readings average ${size} °C ${summary.mean < 0 ? 'cooler' : 'warmer'}`;
-    return `Compared with ${nounFor(line)}, ${average} over ${rangeLabel()}.`;
-  });
+  const sentences = [];
   const adjusted = model.table.find((line) => line.id === ADJUSTED_ID);
   const change = adjusted ? drift(adjusted.values) : null;
   if (change !== null) {
-    const theLine = model.table.length > 1 ? 'The raw-minus-adjusted line' : 'The line';
-    if (change < -0.03) sentences.push(`${theLine} slopes down: the adjustments cool the early years compared with recent ones, which makes the warming larger.`);
-    else if (change > 0.03) sentences.push(`${theLine} slopes up: the adjustments warm the early years compared with recent ones, which makes the warming smaller.`);
-    else sentences.push(`${theLine} stays close to flat: the adjustments barely change the warming here.`);
+    if (change > 0.03) sentences.push('The adjusted-minus-unadjusted line rises: the adjustments cool the early years relative to recent ones, which increases the warming over these years.');
+    else if (change < -0.03) sentences.push('The adjusted-minus-unadjusted line falls: the adjustments warm the early years relative to recent ones, which reduces the warming over these years.');
+    else sentences.push('The adjusted-minus-unadjusted line stays close to flat: the adjustments barely change the warming over these years.');
+  }
+  for (const line of model.table.filter((each) => each.id !== ADJUSTED_ID)) {
+    const summary = describe(model.labels, line.values);
+    if (!summary) continue;
+    const size = formatNumber(Math.abs(summary.mean), 2);
+    sentences.push(Number(size) === 0
+      ? `${line.endLabel} averages the same as the unadjusted record over ${rangeLabel()}.`
+      : `${line.endLabel} averages ${size}${DEGREES} ${summary.mean < 0 ? 'cooler' : 'warmer'} than the unadjusted record over ${rangeLabel()}.`);
+  }
+  if (model.table.some((line) => line.id === 'giss' || line.id === 'crutem')) {
+    sentences.push('A published record differs from the unadjusted one by more than its adjustments: it also fills or weights unobserved regions in its own way.');
   }
   return sentences.join(' ');
 }
@@ -519,7 +565,7 @@ function simpleTable(columns, rows) {
 }
 
 function seriesName(line) {
-  return element('span', { className: 'series-name' }, [legendKey(line.color), line.name]);
+  return element('span', { className: 'series-name' }, [legendKey(line.color, line), line.name]);
 }
 
 function renderNumbers(model) {
@@ -533,7 +579,7 @@ function renderNumbers(model) {
   }
 
   const noun = PERIODS[state.period].noun;
-  const columns = ['Line', 'Change per decade, °C', 'Average, °C', 'Standard deviation, °C', `Coolest ${noun}`, `Warmest ${noun}`, 'Correlation with raw'];
+  const columns = ['Line', 'Trend per decade, °C', 'Change along the trend, °C', 'Average, °C', 'Standard deviation, °C', `Coolest ${noun}`, `Warmest ${noun}`, 'Correlation with unadjusted'];
   const raw = model.table.find((line) => line.id === RAW_ID);
   const extreme = (point) => `${formatNumber(point.value, 2, { sign: true })} (${point.year})`;
 
@@ -543,6 +589,7 @@ function renderNumbers(model) {
     const cells = summary
       ? [
         line.fit ? trendText(line.fit, 3) : EN_DASH,
+        line.fit ? formatNumber(changeAlong(line.fit), 2, { sign: true }) : EN_DASH,
         formatNumber(summary.mean, 3, { sign: true }),
         formatNumber(summary.stdDev, 3),
         extreme(summary.min),
@@ -554,7 +601,7 @@ function renderNumbers(model) {
   });
 
   holder.replaceChildren(simpleTable(columns, rows));
-  note.textContent = `${regionName()}, ${PERIODS[state.period].phrase}, compared with the ${baselineLabel()} average. The ${PLUS_MINUS} is the likely range of each trend (two standard errors, widened because one ${noun} resembles the next).`;
+  note.textContent = `${regionName()}, ${PERIODS[state.period].phrase}, measured from the ${baselineLabel()} average. The ${PLUS_MINUS} is two standard errors of the fitted trend, widened because one ${noun} resembles the next. It does not include coverage, measurement or method uncertainty.`;
 }
 
 /** The part-finished year, against the same months of every earlier year. */
@@ -568,7 +615,7 @@ function renderSoFar(theme) {
     if (!soFar) continue;
     const months = soFar.months === 1 ? 'Jan' : `Jan${EN_DASH}${MONTHS[soFar.months - 1]}`;
     rows.push([
-      seriesName({ color: theme.series[series.id], name: series.name }),
+      seriesName({ color: theme.series[series.id], name: series.name, ...styleOf(series.id) }),
       months,
       formatNumber(soFar.mean, 2, { sign: true }),
       formatNumber(soFar.previous, 2, { sign: true }) || EN_DASH,
@@ -580,10 +627,99 @@ function renderSoFar(theme) {
   if (rows.length === 0) return;
   byId('so-far-title').textContent = `${year} so far`;
   byId('so-far-table').replaceChildren(simpleTable(
-    ['Line', 'Months so far', `${year}, °C`, `Same months of ${year - 1}, °C`, 'Rank since 1900', 'Warmest before this year'],
+    ['Line', 'Months so far', `${year}, °C`, `Same months of ${year - 1}, °C`, `Rank since ${firstYear()}`, 'Warmest before this year'],
     rows,
   ));
-  byId('so-far-note').textContent = `${regionName()}, compared with the ${baselineLabel()} average. Each line is compared over the months it has for ${year}, so the rows can cover different months.`;
+  byId('so-far-note').textContent = `${regionName()}, measured from the ${baselineLabel()} average. Each line is compared over the months it has for ${year}, so the rows can cover different months.`;
+}
+
+/* ---------- Land, ocean and both, side by side ---------- */
+
+function setUpSurfaces() {
+  const root = byId('figure-surfaces');
+  const part = (role) => root.querySelector(`[data-role="${role}"]`);
+  const panels = ['land', 'ocean', 'combined'].map((which) => {
+    const heading = element('h4');
+    const number = element('p', { className: 'panel-number' });
+    const mount = element('div', { className: 'plot' });
+    const open = element('button', { type: 'button', className: 'text-button panel-link' });
+    const panel = element('div', { className: 'panel' }, [heading, number, mount, open]);
+    const entry = {
+      which, panel, heading, number, open, region: null,
+      chart: createChart(mount, { label: '', shape: { ratio: 0.6, least: 150, most: 200 } }),
+    };
+    open.addEventListener('click', () => {
+      if (!entry.region) return;
+      state.region = entry.region.id;
+      render();
+      byId('q-observations').scrollIntoView();
+    });
+    return entry;
+  });
+  part('panels').replaceChildren(...panels.map(({ panel }) => panel));
+  figures.surfaces = { root, subtitle: part('subtitle'), caption: part('caption'), table: part('table'), panels };
+}
+
+function renderSurfaces(points, theme) {
+  const figure = figures.surfaces;
+  const [start, end] = selection(points);
+  const xs = points.xs.slice(start, end);
+  const labels = points.labels.slice(start, end);
+  const band = currentRegion().band;
+
+  // The same stretch of latitude on each surface, where there is one.
+  const shown = [];
+  for (const entry of figure.panels) {
+    entry.region = data.regions.find((region) => region.surface === entry.which && region.band === band
+      && (region.id === state.region || !/conus/.test(state.region))) || null;
+    if (entry.which === surface()) entry.region = currentRegion();
+    entry.panel.hidden = !entry.region;
+    if (!entry.region) continue;
+    const values = difference(
+      periodValues(ADJUSTED_ID, points, entry.region.id).slice(start, end),
+      periodValues(RAW_ID, points, entry.region.id).slice(start, end),
+    );
+    shown.push({ entry, values, changes: trendChanges(entry.region.id, points) });
+  }
+
+  // One value axis for every panel, so the sizes can be compared by eye.
+  const everything = shown.flatMap(({ values }) => values.filter(isNumber));
+  const reach = Math.max(0.2, ...everything.map(Math.abs)) * 1.08;
+  const rows = [];
+  for (const { entry, values, changes } of shown) {
+    const name = SURFACES[entry.which].name;
+    const fit = linearTrend(xs, values);
+    const line = fit ? xs.map((x) => (x >= fit.firstYear && x <= fit.lastYear ? fit.at(x) : null)) : null;
+    entry.heading.textContent = name;
+    entry.number.replaceChildren(
+      'Effect on the change along the trend: ',
+      element('strong', { textContent: changes ? signed(changes.gap) : EN_DASH }),
+    );
+    entry.open.hidden = entry.which === surface();
+    entry.open.textContent = `Show ${name.toLowerCase()} in every chart`;
+    entry.chart.update({
+      label: `Line chart of the adjusted record minus the unadjusted record for ${SURFACES[entry.which].place(entry.region.name)}.`,
+      xs,
+      labels,
+      domain: [xs[0], xs[xs.length - 1]],
+      range: [-reach, reach],
+      layers: [
+        ...(line ? [{ id: 'fit', color: theme.secondary, kind: 'trend', values: line }] : []),
+        { id: 'difference', color: theme.ink, kind: 'annual', values },
+      ],
+      rows: [{ name: 'Adjusted minus unadjusted', color: theme.ink, values }],
+      pointNoun: PERIODS[state.period].noun,
+    }, theme);
+    if (changes) rows.push([name, signed(changes.raw), signed(changes.adjusted), signed(changes.gap)]);
+  }
+
+  figure.subtitle.textContent = `Adjusted minus unadjusted for the same latitudes on each surface, ${rangeLabel()}, in °C. All panels share one scale; the dashed line is the fitted trend of the difference.`;
+  figure.table.replaceChildren(simpleTable(
+    ['Change along the trend', 'Unadjusted', 'Adjusted', 'Adjusted minus unadjusted'], rows,
+  ));
+  figure.caption.textContent = shown.length > 1
+    ? 'A difference that rises over time means the adjustments increase the warming; one that falls means they reduce it. On land the corrections are mostly for station moves and changes of instrument and observing time. At sea they are for changes in how ships and buoys measure, and early readings from buckets, which ran cold, are corrected upwards. The two do not have to agree in direction, and over long periods they often do not.'
+    : 'This region exists on one surface only, so there is nothing to set beside it.';
 }
 
 /* ---------- Coverage ---------- */
@@ -591,15 +727,18 @@ function renderSoFar(theme) {
 function setUpCoverage() {
   const root = byId('figure-coverage');
   const part = (role) => root.querySelector(`[data-role="${role}"]`);
+  const shape = { ratio: 0.5, least: 200, most: 300 };
   const figure = {
     root,
     subtitle: part('subtitle'),
     caption: part('caption'),
     panels: part('panels'),
     countPanel: part('count-panel'),
+    percentTitle: part('percent-title'),
+    countTitle: part('count-title'),
     table: part('table'),
-    percent: createChart(part('plot-percent'), { label: 'Line chart of the share of the area in grid boxes with a reading, by year.' }),
-    stations: createChart(part('plot-stations'), { label: 'Line chart of the number of stations reporting, by year.' }),
+    percent: createChart(part('plot-percent'), { label: '', shape }),
+    stations: createChart(part('plot-stations'), { label: '', shape }),
     showTable: false,
     years: [],
     values: null,
@@ -612,9 +751,9 @@ function setUpCoverage() {
     render();
   });
   part('download-csv').addEventListener('click', () => {
-    const { percent, stations } = figure.values;
-    const lines = [`Year,${words().coveredHeading} (%)${stations ? `,${words().countHeading}` : ''}`];
-    figure.years.forEach((year, i) => lines.push(`${year},${percent[i]}${stations ? `,${stations[i]}` : ''}`));
+    const { percent, count } = figure.values;
+    const lines = [`Year,Share of the ${words().area} area in boxes with data (%)${count ? `,${words().countHeading}` : ''}`];
+    figure.years.forEach((year, i) => lines.push(`${year},${percent[i]}${count ? `,${count[i]}` : ''}`));
     saveFile(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' }), `simpletemp_coverage_${state.region}_${figure.years[0]}-${figure.years[figure.years.length - 1]}.csv`);
   });
   figures.coverage = figure;
@@ -627,45 +766,141 @@ function renderCoverage(theme) {
   const end = Math.min(state.to, data.last_complete_year) - firstYear() + 1;
   const years = Array.from({ length: end - start }, (_, i) => state.from + i);
   const percent = coverage.percent.slice(start, end);
-  // The combined view has no single count: stations on land, readings at sea.
-  const stations = coverage.stations && coverage.stations.slice(start, end);
+  // The combined surface has no single count: stations on land, observations at sea.
+  const count = coverage.count && coverage.count.slice(start, end);
   figure.years = years;
-  figure.values = { percent, stations };
+  figure.values = { percent, count };
 
-  const { area, coveredHeading, coveredName, countHeading, countName, countLabel } = words();
-  figure.countPanel.hidden = !stations;
-  figure.subtitle.textContent = `${regionName()}. ${words().coverageSubtitle}`;
+  const { area, countHeading, countName, countLabel } = words();
+  figure.countPanel.hidden = !count;
+  figure.subtitle.textContent = `${regionName()}, ${years[0]}${EN_DASH}${years[years.length - 1]}. A 5° box counts as covered in a month when it has at least one value; a year is the average of its months.`;
+  figure.percentTitle.textContent = `Share of the ${area} area in boxes with data`;
+  figure.countTitle.textContent = countHeading || '';
   figure.panels.hidden = figure.showTable;
   figure.table.hidden = !figure.showTable;
 
-  const model = (name, label, values, format, tickFormat) => ({
+  const model = (name, label, values, format, tickFormat, range) => ({
     label,
     xs: years,
     labels: years.map(String),
     domain: [years[0], years[years.length - 1]],
-    layers: [{ id: RAW_ID, color: theme.series[RAW_ID], kind: 'annual', values }],
-    rows: [{ id: RAW_ID, name, color: theme.series[RAW_ID], values }],
+    layers: [{ id: 'coverage', color: theme.ink, kind: 'annual', values }],
+    rows: [{ name, color: theme.ink, values }],
     zeroBased: true,
+    range,
     format,
     tickFormat,
   });
+  const percentHeading = `Area covered, %`;
   if (figure.showTable) {
     figure.table.replaceChildren(simpleTable(
-      ['Year', coveredHeading, ...(stations ? [countHeading] : [])],
-      years.map((year, i) => [String(year), `${formatNumber(percent[i], 1)}%`, ...(stations ? [whole(stations[i])] : [])]),
+      ['Year', percentHeading, ...(count ? [countHeading] : [])],
+      years.map((year, i) => [String(year), formatNumber(percent[i], 1), ...(count ? [whole(count[i])] : [])]),
     ));
   } else {
     figure.percent.update(model(
-      coveredName, `Line chart of the share of the ${area} in grid boxes with a reading, by year.`,
-      percent, (value) => `${formatNumber(value, 1)}%`, (tick) => `${tick}%`,
+      'Area covered', `Line chart of the share of the ${area} area in grid boxes with data, by year.`,
+      percent, (value) => `${formatNumber(value, 1)}%`, (tick) => `${tick}%`, [0, 100],
     ), theme);
-    if (stations) figure.stations.update(model(countName, countLabel, stations, whole, whole), theme);
+    const compact = (value) => (value >= 1e6 ? `${formatNumber(value / 1e6, value >= 1e7 ? 0 : 1)}M` : value >= 1e4 ? `${Math.round(value / 1e3)}k` : whole(value));
+    if (count) figure.stations.update(model(countName, countLabel, count, whole, compact), theme);
   }
 
   const last = years.length - 1;
   const peak = describe(years, percent).max;
-  figure.caption.textContent = `${words().coverageNow(years[last], stations && stations[last], formatNumber(percent[last], 0))} `
-    + `The most was ${formatNumber(peak.value, 0)}%, in ${peak.year}. ${words().coverageRule(data.station_baseline.join(EN_DASH))}`;
+  figure.caption.textContent = `${words().coverageNow(years[last], count && count[last], formatNumber(percent[last], 0))} `
+    + `The most was ${formatNumber(peak.value, 0)}%, in ${peak.year}. ${words().coverageRule(data.station_baseline.join(EN_DASH))} `
+    + 'Both records use the same boxes, so this is the coverage of each.';
+}
+
+/* ---------- Coverage by latitude ---------- */
+
+function setUpLatitude() {
+  const root = byId('figure-latitude');
+  const part = (role) => root.querySelector(`[data-role="${role}"]`);
+  const figure = {
+    root, title: part('title'), subtitle: part('subtitle'), legend: part('legend'), caption: part('caption'), plot: part('plot'),
+    heat: null, file: null, failed: false, shown: null,
+  };
+  part('download-csv').addEventListener('click', () => {
+    if (!figure.shown) return;
+    const { years, bands, values } = figure.shown;
+    const lines = [`Year,${bands.map((band) => `"${bandName(band)}"`).join(',')}`];
+    years.forEach((year, i) => lines.push(`${year},${values[i].map((value) => (value === null ? '' : value)).join(',')}`));
+    saveFile(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' }), `simpletemp_coverage-by-latitude_${surface()}_${years[0]}-${years[years.length - 1]}.csv`);
+  });
+  figures.latitude = figure;
+
+  const load = () => {
+    fetchLabData().then((file) => {
+      figure.file = file;
+      const mount = element('div');
+      figure.plot.replaceChildren(mount);
+      figure.heat = createHeat(mount);
+      part('download-csv').disabled = false;
+    }).catch((error) => {
+      console.error(error);
+      figure.failed = true;
+    }).finally(render);
+  };
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        load();
+      }
+    }, { rootMargin: '800px' });
+    observer.observe(root);
+  } else {
+    load();
+  }
+}
+
+function renderLatitude(theme) {
+  const figure = figures.latitude;
+  const { area } = words();
+  figure.title.textContent = `Share of the ${area} area with data, by latitude and year`;
+  if (!figure.heat) {
+    figure.plot.querySelector('.plot-message').textContent = figure.failed
+      ? 'The coverage data didn’t load. Reload the page to try again.' : 'Loading the coverage data…';
+    return;
+  }
+  const all = figure.file.coverage_by_latitude[surface()];
+  const start = state.from - figure.file.first_year;
+  const end = Math.min(state.to, data.last_complete_year) - figure.file.first_year + 1;
+  const years = Array.from({ length: end - start }, (_, i) => state.from + i);
+  const values = all.slice(start, end);
+  const bands = Array.from({ length: values[0].length }, (_, i) => ({ south: -90 + i * 5, north: -85 + i * 5 }));
+  figure.shown = { years, bands, values };
+
+  figure.subtitle.textContent = `${SURFACES[surface()].name}, every 5° band of latitude, ${years[0]}${EN_DASH}${years[years.length - 1]}. This is the whole globe whichever region is chosen above.`;
+  const swatch = (color, label, extra = '') => {
+    const mark = element('span', { className: `scale-swatch ${extra}` });
+    if (color) mark.style.setProperty('--swatch', color);
+    return element('span', { className: 'scale-key' }, [mark, label]);
+  };
+  figure.legend.replaceChildren(element('div', { className: 'scale-keys' }, [
+    swatch(theme.page, 'No data'),
+    ...theme.sequence.map((color, i) => swatch(color, `${i === 0 ? 'up to 20' : `${i * 20}${EN_DASH}${(i + 1) * 20}`}%`)),
+    // A band that holds none of this surface, such as land at the latitude of the Southern Ocean.
+    ...(values.some((year) => year.includes(null)) ? [swatch(null, `No ${area} at this latitude`, 'is-missing')] : []),
+  ]));
+  figure.heat.update({
+    years,
+    bands,
+    values,
+    label: `Chart of the share of the ${area} area with data in each 5 degree band of latitude, by year.`,
+    describe(year, band) {
+      const value = values[year][band];
+      return {
+        title: `${bandName(bands[band])}, ${years[year]}`,
+        lines: [value === null ? `No ${area} at this latitude` : `${formatNumber(value, 0)}% of the ${area} area has data`],
+      };
+    },
+  }, theme);
+  figure.caption.textContent = surface() === 'ocean'
+    ? 'The gaps are not spread evenly. The southern ocean and the polar seas were barely sampled before the middle of the twentieth century, and both world wars leave a visible dent. Gaps like these matter more than their area suggests when the missing region behaves differently from the rest.'
+    : 'The gaps are not spread evenly. The far north and the far south fill in late, and the tropics and the southern mid-latitudes are thin in the early decades. Gaps like these matter more than their area suggests when the missing region behaves differently from the rest.';
 }
 
 /* ---------- Map ---------- */
@@ -685,12 +920,12 @@ function mapYears() {
   return Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 }
 
-/** Per-box value for the current map settings, plus what the readout needs. */
+/** Per-box value for the current map settings. */
 function mapValues() {
   const boxCount = grid.lat.length;
   const pick = (yearIndex) => {
     if (state.mapData !== 'difference') return gridYear(state.mapData, yearIndex);
-    return difference(gridYear('raw', yearIndex), gridYear('adjusted', yearIndex));
+    return difference(gridYear('adjusted', yearIndex), gridYear('raw', yearIndex));
   };
   if (state.mapShow === 'anomaly') return pick(state.mapYear - grid.first_year);
 
@@ -706,7 +941,7 @@ function mapValues() {
   });
 }
 
-function scaleLegend(edges, theme, unit) {
+function scaleLegend(edges, theme, unit, ends, missing) {
   const steps = [
     ...theme.map.cool.map((color, i) => ({ color, edge: -edges[i] })).reverse(),
     { color: theme.map.middle, edge: edges[0] },
@@ -719,29 +954,31 @@ function scaleLegend(edges, theme, unit) {
     const edge = element('span', { className: 'scale-edge', textContent: isLast ? '' : formatNumber(step.edge, 2, { sign: true }).replace(/\.?0+$/, '') });
     return element('div', { className: 'scale-step' }, [swatch, edge]);
   }));
-  const noData = element('span', { className: 'scale-key' }, [element('span', { className: 'scale-swatch' }), words().mapKey]);
-  noData.firstChild.style.setProperty('--swatch', theme.map.land);
-  const ends = element('div', { className: 'scale-end' }, [
-    element('span', { textContent: state.mapData === 'difference' ? 'Raw cooler' : 'Cooler' }),
+  const key = (label, color, extra = '') => {
+    const swatch = element('span', { className: `scale-swatch ${extra}` });
+    if (color) swatch.style.setProperty('--swatch', color);
+    return element('span', { className: 'scale-key' }, [swatch, label]);
+  };
+  const keys = [
+    key(`Within ${PLUS_MINUS}${formatNumber(edges[0], 2).replace(/0+$/, '')} of zero`, theme.map.middle),
+    key(missing, null, 'is-missing'),
+  ];
+  if (words().landKey) keys.push(key(words().landKey, theme.map.land));
+  const top = element('div', { className: 'scale-end' }, [
+    element('span', { textContent: ends[0] }),
     element('span', { textContent: unit }),
-    element('span', { textContent: state.mapData === 'difference' ? 'Raw warmer' : 'Warmer' }),
+    element('span', { textContent: ends[1] }),
   ]);
-  return [element('div', {}, [ends, scale]), noData];
+  return [element('div', {}, [top, scale]), element('div', { className: 'scale-keys' }, keys)];
 }
 
-/** Fetch the map data for one view, and the land outline with the first of them. */
+/** Fetch the map data for one surface, and the land outline with the first of them. */
 async function loadGrid(which) {
   if (grids[which]) return;
   grids[which] = 'loading';
   try {
-    const [gridResponse, landResponse] = await Promise.all([
-      fetch(SURFACES[which].gridFile),
-      land ? null : fetch('data/land.json'),
-    ]);
-    if (!gridResponse.ok || (landResponse && !landResponse.ok)) throw new Error('map data unavailable');
-    const loaded = await gridResponse.json();
-    if (landResponse) land = await landResponse.json();
-    loaded.parsed = { raw: [], adjusted: [] };
+    const [loaded, outline] = await Promise.all([fetchGrid(which), fetchLand()]);
+    land = outline;
     grids[which] = loaded;
   } catch (error) {
     console.error(error);
@@ -777,21 +1014,30 @@ function renderMap(theme) {
   const values = mapValues();
   const edges = MAP_EDGES[`${state.mapShow}${isDifference ? 'Difference' : ''}`];
   const unit = isTrend ? '°C per decade' : '°C';
-  const dataName = { raw: 'Raw readings', adjusted: 'Adjusted readings', difference: 'Raw minus adjusted' }[state.mapData];
+  const dataName = { raw: 'Unadjusted', adjusted: 'Adjusted', difference: 'Adjusted minus unadjusted' }[state.mapData];
   const when = isTrend ? `${years[0]}${EN_DASH}${years[years.length - 1]}` : String(state.mapYear);
+  const reference = grid.baseline.join(EN_DASH);
 
   figure.values = values;
   figure.fileName = `simpletemp_map_${surface()}_${state.mapData}_${state.mapShow}_${when.replace(EN_DASH, '-')}.csv`;
+  let ends;
+  let missing;
   if (isTrend) {
+    figure.title.textContent = isDifference ? `Difference in trend, ${when}` : `Trend, ${when}`;
     figure.subtitle.textContent = isDifference
-      ? `How much faster or slower each 5° box warms in the raw readings than in the adjusted ones, ${when}, in °C per decade.`
-      : `${dataName}: how fast each 5° box has warmed or cooled over ${when}, in °C per decade.`;
+      ? `How much faster or slower each 5° box warms in the adjusted record than in the unadjusted one over ${when}, in °C per decade.`
+      : `${dataName} record: the fitted trend in each 5° box over ${when}, in °C per decade.`;
+    ends = isDifference ? ['Adjusted warms less', 'Adjusted warms more'] : ['Cooling', 'Warming'];
+    missing = 'Too few years of data';
   } else {
+    figure.title.textContent = isDifference ? `Difference in the annual anomaly, ${when}` : `Annual anomaly, ${when}`;
     figure.subtitle.textContent = isDifference
-      ? `Where the raw readings were warmer or cooler than the adjusted ones in ${when}, in °C.`
-      : `${dataName} for ${when}: how much warmer or cooler each 5° box was than its own ${grid.baseline.join(EN_DASH)} average, in °C.`;
+      ? `Adjusted minus unadjusted in each 5° box for ${when}, in °C.`
+      : `${dataName} record: the average of ${when} in each 5° box, as a difference from that box’s own ${reference} average, in °C.`;
+    ends = isDifference ? ['Adjusted cooler', 'Adjusted warmer'] : [`Cooler than ${reference}`, `Warmer than ${reference}`];
+    missing = 'No data';
   }
-  figure.legend.replaceChildren(...scaleLegend(edges, theme, unit));
+  figure.legend.replaceChildren(...scaleLegend(edges, theme, unit, ends, missing));
 
   byId('map-year-holder').hidden = isTrend;
   byId('map-year').value = state.mapYear;
@@ -804,26 +1050,40 @@ function renderMap(theme) {
     values,
     edges,
     land: land.path,
-    label: `Map of ${dataName.toLowerCase()} by grid box, ${when}.`,
+    label: `Map of ${isTrend ? 'the trend' : 'the annual anomaly'} in each grid box, ${dataName.toLowerCase()}, ${when}.`,
     describe(box) {
       const lines = [];
       if (isTrend) {
-        lines.push(isNumber(values[box]) ? `${dataName}: ${number(values[box])}` : 'Too few years of readings');
+        lines.push(isNumber(values[box]) ? `${dataName}: ${number(values[box])}` : 'Too few years of data for a trend');
       } else {
         const yearIndex = state.mapYear - grid.first_year;
         const raw = gridYear('raw', yearIndex)[box];
         const adjusted = gridYear('adjusted', yearIndex)[box];
-        lines.push(isNumber(raw) ? `Raw: ${number(raw)}` : 'Raw: no readings');
-        lines.push(isNumber(adjusted) ? `Adjusted: ${number(adjusted)}` : 'Adjusted: no readings');
+        if (!isNumber(raw) && !isNumber(adjusted)) lines.push('No data this year');
+        else {
+          lines.push(`Unadjusted: ${isNumber(raw) ? number(raw) : 'no data'}`);
+          lines.push(`Adjusted: ${isNumber(adjusted) ? number(adjusted) : 'no data'}`);
+        }
       }
       return { title: `${boxName(grid.lat[box], grid.lon[box])}, ${when}`, lines };
     },
   }, theme);
 
-  const filled = values.filter(isNumber).length;
+  // Two different measures of how full the map is: a count of boxes, and their share of the area.
+  let filled = 0;
+  let areaFilled = 0;
+  let areaAll = 0;
+  values.forEach((value, box) => {
+    areaAll += grid.weight[box];
+    if (isNumber(value)) {
+      filled += 1;
+      areaFilled += grid.weight[box];
+    }
+  });
   const counts = `${filled.toLocaleString('en-US')} of ${values.length.toLocaleString('en-US')} ${words().boxes}`;
-  figure.caption.textContent = `${isTrend ? `${counts} have enough years of readings for ${when}` : `${counts} have readings for ${when}`}. `
-    + words().mapEmpty;
+  figure.caption.textContent = `${counts} ${isTrend ? `have enough years of data for a trend over ${when}` : `have data for ${when}`}. `
+    + `They hold ${formatNumber((100 * areaFilled) / areaAll, 0)}% of the ${words().area} area: the map draws every box the same size, but boxes near the poles are smaller and count for less. `
+    + 'Hatched boxes have no data and are left out of the averages.';
   figure.root.querySelector('[data-role="download-csv"]').disabled = false;
 }
 
@@ -881,13 +1141,14 @@ function setUpMap() {
     saveFile(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' }), figure.fileName);
   });
 
-  // From here on every render draws the map, fetching the data of the view on show if it has to.
+  // From here on every render draws the map, fetching the data of the surface on show if it has to.
   const loadMap = () => {
     const mount = element('div', { hidden: true });
     const message = element('p', { className: 'plot-message', textContent: 'Loading the map…' });
     part('plot').replaceChildren(mount, message);
     figures.map = {
       root,
+      title: part('title'),
       subtitle: part('subtitle'),
       legend: part('legend'),
       caption: part('caption'),
@@ -920,7 +1181,7 @@ function render() {
   if (!data) return;
   const theme = readTheme();
   const points = allPoints();
-  const { based, seriesLines, differenceLines } = figureLines(theme, points);
+  const { seriesLines, differenceLines } = figureLines(theme, points);
   const period = PERIODS[state.period];
   const where = regionName();
 
@@ -929,38 +1190,38 @@ function render() {
     : null;
   const seriesModel = buildModel(seriesLines, points, {
     sigma,
-    label: `Line chart of ${words().area} temperature anomaly for ${where}, one line per series.`,
+    label: `Line chart of temperature anomaly for ${where}, one line per record.`,
   });
   const differenceModel = buildModel(differenceLines, points, {
     symmetric: true,
     minHalfRange: 0.25,
-    label: `Line chart of the raw series minus each adjusted record for ${where}.`,
+    label: `Line chart of each record minus the unadjusted record for ${where}.`,
   });
 
-  for (const node of document.querySelectorAll('[data-surface]')) node.hidden = node.dataset.surface !== surface();
-  renderHeadline(based, points, theme);
+  for (const node of document.querySelectorAll('#the-data [data-surface]')) node.hidden = node.dataset.surface !== surface();
+  renderHeadline(points, theme);
 
   const series = figures.series;
-  series.subtitle.textContent = `${where}. How much warmer or cooler than the ${baselineLabel()} average, in °C. ${period.sub}`;
+  series.subtitle.textContent = `${where}, ${rangeLabel()}. Difference from the ${baselineLabel()} average, in °C. ${period.sub}`;
   renderSeriesLegend(series, theme);
   renderFigure(series, seriesModel, theme, seriesLines.length ? '' : 'Turn on a line in the legend to draw it.');
   series.caption.textContent = seriesLines.length ? seriesCaption(seriesModel) : '';
 
   const diff = figures.difference;
-  diff.subtitle.textContent = `${where}. Raw minus adjusted, in °C. Above the zero line the raw readings are warmer; below it, cooler.`;
-  renderDifferenceLegend(diff, differenceLines);
-  let missing = '';
-  if (!state.visible.has(RAW_ID)) missing = 'Turn the raw readings back on in the first chart’s legend to see this comparison.';
-  else if (differenceLines.length === 0) missing = 'Turn on the adjusted readings in the first chart’s legend to see this comparison.';
-  renderFigure(diff, differenceModel, theme, missing);
-  diff.caption.textContent = missing ? '' : differenceCaption(differenceModel);
+  diff.subtitle.textContent = `${where}, ${rangeLabel()}, in °C. Above zero the record is warmer than the unadjusted one at that time; below zero, cooler.`;
+  renderPlainLegend(diff, differenceLines);
+  renderFigure(diff, differenceModel, theme, '');
+  diff.caption.textContent = differenceCaption(differenceModel);
 
+  renderSurfaces(points, theme);
   renderNumbers(seriesModel);
   renderSoFar(theme);
   renderCoverage(theme);
+  renderLatitude(theme);
   renderMap(theme);
   syncControls();
   writeUrl();
+  if (anchor) anchor.scrollIntoView();
 }
 
 /* ---------- Controls ---------- */
@@ -970,7 +1231,7 @@ function syncControls() {
   for (const button of document.querySelectorAll('[data-choose-surface]')) {
     button.setAttribute('aria-pressed', String(button.dataset.chooseSurface === surface()));
   }
-  // The list of places is the list for the view on show.
+  // The list of regions is the list for the surface on show.
   const places = byId('region');
   if (places.dataset.listFor !== surface()) {
     places.dataset.listFor = surface();
@@ -997,7 +1258,7 @@ function syncControls() {
   band.disabled = !bandAvailable;
   band.checked = state.band && bandAvailable;
   byId('show-band-holder').title = bandAvailable
-    ? words().bandTitle
+    ? 'Shade how far off the unadjusted line could be because of places with no observations'
     : 'Only worked out for yearly averages';
 
   for (const button of document.querySelectorAll('.presets button')) {
@@ -1015,8 +1276,8 @@ function setUpControls() {
 
   for (const button of document.querySelectorAll('[data-choose-surface]')) {
     button.addEventListener('click', () => {
-      // Switching view keeps the place if the new view has the same stretch
-      // of latitude; otherwise it opens on its first place, the global one.
+      // Switching surface keeps the region if the new surface has the same
+      // stretch of latitude; otherwise it opens on its first region, the global one.
       if (button.dataset.chooseSurface !== surface()) {
         const there = data.regions.filter((region) => region.surface === button.dataset.chooseSurface);
         state.region = (there.find((region) => region.band === currentRegion().band) || there[0]).id;
@@ -1113,6 +1374,12 @@ function setUpTheme() {
   const label = () => {
     button.textContent = isDark() ? 'Light mode' : 'Dark mode';
   };
+  const redraw = () => {
+    label();
+    render();
+    if (explainer) explainer.render();
+    if (lab) lab.render();
+  };
   button.addEventListener('click', () => {
     const next = isDark() ? 'light' : 'dark';
     document.documentElement.dataset.theme = next;
@@ -1121,56 +1388,100 @@ function setUpTheme() {
     } catch (error) {
       // Private browsing can refuse storage; the choice still holds for this visit.
     }
-    label();
-    render();
-    if (explainer) explainer.render();
+    redraw();
   });
-  media.addEventListener('change', () => {
-    label();
-    render();
-    if (explainer) explainer.render();
-  });
+  media.addEventListener('change', redraw);
   label();
 }
 
-/* ---------- The two tabs: the data, and how it works ---------- */
+/* ---------- The four views: the data, the Lab, the walkthrough and About ---------- */
 
-// Which tab is on show is held in the address, after the #. "#how-it-works"
-// opens the explanations and "#idea-trend" opens them at one idea; anything
-// else is the data.
-function setUpTabs() {
-  const explain = byId('how-it-works');
+// Which view is on show is held in the address, after the #. "#lab" opens the
+// Lab and "#lab-baseline" opens it at one experiment; "#how-it-works" opens the
+// walkthrough and "#idea-trend" opens it at one idea; "#about" opens About.
+// Anything else is the data, whose own sections ("#q-method") scroll into view.
+const VIEWS = {
+  data: { id: 'the-data', title: null },
+  lab: { id: 'lab', title: 'The Lab: experiments on the temperature record | simpleTemp' },
+  explain: { id: 'how-it-works', title: 'From local weather to a global temperature record | simpleTemp' },
+  about: { id: 'about', title: 'About simpleTemp' },
+};
+
+/** What the Lab and the walkthrough need from the page that hosts them. */
+const pageHost = {
+  data: () => data,
+  failed: () => dataFailed,
+  grid: fetchGrid,
+  land: fetchLand,
+  labData: fetchLabData,
+  surfaces: SURFACES,
+  params: {
+    get: (key) => (labParams.has(key) ? labParams.get(key) : null),
+    /** Remember a Lab setting in the address; a value equal to `fallback` is left out. */
+    set(key, value, fallback) {
+      if (String(value) === String(fallback)) labParams.delete(key);
+      else labParams.set(key, String(value));
+      if (data) writeUrl();
+    },
+  },
+};
+
+function setUpViews() {
   const links = [...document.querySelectorAll('.views a')];
-  const toData = document.querySelectorAll('a[data-view="data"]');
-  const titles = { data: document.title, explain: 'How it works: anomalies, baselines, grid boxes and adjustments | simpleTemp' };
-  let building = null;
+  VIEWS.data.title = document.title;
+  const roots = Object.fromEntries(Object.entries(VIEWS).map(([name, view]) => [name, byId(view.id)]));
+  let building = { lab: null, explain: null };
+  let chapters = {};
+  let showing = null;
 
-  const show = () => {
+  const show = (scroll = true) => {
     // getElementById takes any text, so a mistyped address simply finds nothing.
     const target = byId(window.location.hash.slice(1));
-    const explaining = Boolean(target) && explain.contains(target);
-    explain.hidden = !explaining;
-    byId('the-data').hidden = explaining;
-    document.title = titles[explaining ? 'explain' : 'data'];
+    const name = Object.keys(roots).find((key) => target && roots[key].contains(target)) || 'data';
+    const changed = name !== showing;
+    showing = name;
+    for (const [key, root] of Object.entries(roots)) root.hidden = key !== name;
+    document.title = VIEWS[name].title;
     for (const link of links) {
-      if ((link.dataset.view === 'explain') === explaining) link.setAttribute('aria-current', 'page');
+      if (link.dataset.view === name) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    if (!explaining) return;
 
-    // The examples are only fetched and drawn when someone opens the tab.
-    building ??= import('./explain.js').then((module) => {
-      explainer = module.createExplainer(explain, { data: () => data, failed: () => dataFailed });
-    });
-    // The examples change the height of the page, so find the place once they are drawn.
-    building.then(() => {
-      if (target === explain) window.scrollTo(0, 0);
-      else target.scrollIntoView();
-    }).catch((error) => console.error(error));
+    const settle = () => {
+      if (!scroll) return;
+      if (!target || target === roots[name]) {
+        if (changed) window.scrollTo(0, 0);
+      } else {
+        target.scrollIntoView();
+      }
+      chapters[name]?.refresh();
+    };
+
+    // The Lab and the walkthrough are only fetched and drawn when someone opens them.
+    if (name === 'explain') {
+      building.explain ??= import('./explain.js').then((module) => {
+        explainer = module.createExplainer(roots.explain, pageHost);
+        chapters.explain = createChapters(byId('explain-nav'), roots.explain, { label: 'Chapter', home: 'how-it-works' });
+      });
+      // The examples change the height of the page, so find the place once they are drawn.
+      building.explain.then(settle).catch((error) => console.error(error));
+    } else if (name === 'lab') {
+      building.lab ??= import('./lab.js').then((module) => {
+        lab = module.createLab(roots.lab, pageHost);
+        chapters.lab = createChapters(byId('lab-nav'), roots.lab, { label: 'Experiment', home: 'lab' });
+      });
+      building.lab.then(() => {
+        lab.render();
+        settle();
+      }).catch((error) => console.error(error));
+    } else {
+      if (name === 'data' && changed) render();
+      settle();
+    }
   };
 
   // Going back to the data keeps its settings, which are in the address before the #.
-  for (const link of toData) {
+  for (const link of document.querySelectorAll('a[data-view="data"]')) {
     link.addEventListener('click', (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
@@ -1179,12 +1490,27 @@ function setUpTabs() {
       window.scrollTo(0, 0);
     });
   }
-  window.addEventListener('hashchange', show);
-  window.addEventListener('popstate', show);
+  // A link that carries settings for the data or the Lab, such as "./?region=ocean"
+  // or "./?lsurf=ocean#lab-adjustments", applies them without loading the page again.
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[href^="./?"]');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || !data) return;
+    event.preventDefault();
+    const url = new URL(link.href);
+    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    resetState();
+    readUrl();
+    render();
+    if (lab) lab.readSettings();
+    show();
+    if (!url.hash) window.scrollTo(0, 0);
+  });
+  window.addEventListener('hashchange', () => show());
+  window.addEventListener('popstate', () => show());
   show();
 }
 
-/* ---------- The address holds the view, so a copied link reopens it ---------- */
+/* ---------- The address holds the settings, so a copied link reopens them ---------- */
 
 function writeUrl() {
   const params = new URLSearchParams();
@@ -1206,11 +1532,22 @@ function writeUrl() {
   set('map', state.mapData, 'raw');
   set('mapshow', state.mapShow, 'anomaly');
   if (state.mapYear !== null) set('mapyear', state.mapYear, data.last_complete_year);
-  const query = params.toString();
+  for (const key of LAB_KEYS) {
+    if (labParams.has(key)) params.set(key, labParams.get(key));
+  }
+  const query = params.toString().replace(/%2C/g, ',');
   const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
   if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
     window.history.replaceState(null, '', next);
   }
+}
+
+function resetState() {
+  Object.assign(state, {
+    region: DEFAULT_REGION, period: 'year', baseline: [1961, 1990], smoothing: 0, annual: true, trend: false, band: false,
+    visible: new Set(DEFAULT_VISIBLE), mapData: 'raw', mapShow: 'anomaly', mapYear: null,
+  });
+  labParams.clear();
 }
 
 /** Apply the settings in the address, ignoring anything that isn't a valid choice. */
@@ -1247,6 +1584,9 @@ function readUrl() {
   }
   const mapYear = year('mapyear');
   if (mapYear !== null && mapYear >= firstYear() && mapYear <= data.last_complete_year) state.mapYear = mapYear;
+  for (const key of LAB_KEYS) {
+    if (params.has(key)) labParams.set(key, params.get(key));
+  }
 }
 
 /* ---------- Downloads ---------- */
@@ -1277,47 +1617,64 @@ function downloadCsv(figure) {
 
 async function downloadPng(figure) {
   const model = figure.model;
-  const shown = shownHere();
+  const credits = [...new Set(seriesHere()
+    .filter((series) => model.table.some((line) => line.id === series.id) || series.id === RAW_ID)
+    .map((series) => series.credit))];
   const blob = await chartToPng({
     title: figure.title,
     subtitle: `${figure.subtitle.textContent}${model.readoutNote ? ` Showing the ${model.readoutNote}.` : ''}`,
     legend: model.table,
-    model,
-    footnotes: [`Sources: ${shown.map((series) => series.credit).join('; ')}.`, SITE],
+    // The names are in the legend above the plot, so the picture does not repeat them at the line ends.
+    model: { ...model, endLabels: [] },
+    footnotes: [`Sources: ${credits.join('; ')}.`, SITE],
   }, readTheme());
   saveFile(blob, fileName(figure, 'png'));
 }
 
 /* ---------- Start ---------- */
 
-function renderColophon() {
+function renderSources() {
   const sources = byId('sources');
-  sources.append('Sources: ');
-  // The readings the site averages come first, then the published records.
-  const listed = data.series.filter((series) => !series.derived);
-  [...listed.filter((series) => series.kind !== 'published'), ...listed.filter((series) => series.kind === 'published')].forEach((series, i) => {
-    if (i > 0) sources.append('; ');
-    sources.append(element('a', { href: series.url, textContent: series.source }));
-  });
+  sources.append('Data: ');
+  // One link per archive, however many of the lines draw on it.
+  const archives = [
+    ['ncei.noaa.gov', 'NOAA GHCN-Monthly v4'],
+    ['metoffice.gov.uk', 'Met Office HadSST4'],
+    ['psl.noaa.gov', 'NOAA ICOADS'],
+    ['giss.nasa.gov', 'NASA GISTEMP v4'],
+    ['crudata.uea.ac.uk', 'HadCRUT5 and CRUTEM5'],
+  ];
+  let first = true;
+  for (const [host, name] of archives) {
+    const series = data.series.find((each) => each.url.includes(host));
+    if (!series) continue;
+    if (!first) sources.append('; ');
+    first = false;
+    sources.append(element('a', { href: series.url, textContent: name }));
+  }
   sources.append('. Land outline: Natural Earth.');
 
+  const count = (n) => n.toLocaleString('en-US');
   const updated = new Date(`${data.updated}T00:00:00Z`).toLocaleDateString('en-US', {
     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
   });
-  const release = data.ghcn_version ? ` GHCN release ${data.ghcn_version.replace(/^ghcnm\./, '')}.` : '';
-  const summary = data.summary.land.raw;
-  const sea = data.summary.ocean.raw;
-  const count = (n) => n.toLocaleString('en-US');
-  const baseline = data.station_baseline.join(EN_DASH);
-  byId('updated').textContent = `Data last updated ${updated}.${release} It refreshes monthly. `
-    + `On land, the raw series uses ${count(summary.stations_used)} of the ${count(summary.stations_in_file)} stations in the file `
-    + `(the rest have too few readings in ${baseline} to set a baseline) and leaves out the ${count(summary.values_failing_qc)} readings that failed NOAA’s quality checks. `
-    + `At sea, it uses ${count(sea.boxes_used)} of the ${count(sea.boxes_in_file)} 2° boxes that have ever had a reading (the rest, again, have too few in ${baseline}).`;
+  const release = data.ghcn_version ? ` GHCN release ${data.ghcn_version.replace(/^ghcnm\./, '')}; ${data.hadsst_version}.` : '';
+  byId('updated').textContent = `The data on this site was last updated on ${updated} and refreshes monthly.${release}`;
+
+  const landSummary = data.summary.land.raw;
+  byId('matched-note').textContent = `On land that leaves ${count(landSummary.values_used)} monthly values from ${count(landSummary.stations_used)} stations; `
+    + `${count(landSummary.values_unmatched)} unadjusted values with no adjusted counterpart are set aside, as are the ${count(landSummary.values_failing_qc)} that failed NOAA’s quality checks.`;
+  const check = data.validation.ocean.all_boxes;
+  const sea = data.summary.ocean.recon;
+  byId('validation-note').textContent = `As a check on the sea surface, the unadjusted record is also rebuilt from a separate archive, NOAA’s ICOADS, with this site’s own method: `
+    + `${count(sea.boxes_used)} boxes of ocean 2° on a side, each treated as a station. Over ${check.years} years the two versions of the global ocean average differ by `
+    + `${formatNumber(check.rms, 2)}${DEGREES} from year to year (root mean square) and correlate at ${formatNumber(check.correlation, 3)}. The data refresh stops if they drift apart. `
+    + 'That reconstruction is the dashed line offered under “Compare with” in the first chart.';
 }
 
 async function start() {
   setUpTheme();
-  setUpTabs();
+  setUpViews();
   try {
     const response = await fetch('data/temperature.json');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -1326,10 +1683,10 @@ async function start() {
     console.error(error);
     dataFailed = true;
     if (explainer) explainer.render();
+    if (lab) lab.render();
     document.querySelector('#figure-series .plot-message').textContent =
       'The temperature data didn’t load. Reload the page to try again.';
-    for (const id of ['figure-difference', 'figure-coverage', 'figure-map', 'controls', 'detail']) byId(id).hidden = true;
-    for (const section of document.querySelectorAll('.numbers')) section.hidden = true;
+    for (const id of ['controls', 'detail', 'q-adjustments', 'q-map', 'q-coverage']) byId(id).hidden = true;
     return;
   }
 
@@ -1339,19 +1696,36 @@ async function start() {
     || state.baseline.join('-') !== '1961-1990' || state.to !== lastYearFor(state.period)
     || ![firstYear(), 1950, 1980].includes(state.from);
   setUpFigure('series', {
-    label: 'Line chart of temperature anomaly for each series.',
+    label: 'Line chart of temperature anomaly for each record.',
+    title: 'Temperature change from unadjusted and adjusted observations',
     fileStem: 'simpletemp_anomaly',
   });
   setUpFigure('difference', {
-    label: 'Line chart of the raw series minus each adjusted record.',
-    fileStem: 'simpletemp_raw-minus-adjusted',
+    label: 'Line chart of each record minus the unadjusted record.',
+    title: 'Each record minus the unadjusted one',
+    fileStem: 'simpletemp_minus-unadjusted',
   });
+  setUpSurfaces();
   setUpCoverage();
+  setUpLatitude();
   setUpControls();
   setUpMap();
-  renderColophon();
+  renderSources();
+  const target = byId(window.location.hash.slice(1));
+  if (target && target.id !== 'the-data' && byId('the-data').contains(target)) {
+    anchor = target;
+    const release = () => {
+      anchor = null;
+    };
+    for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(type, release, { once: true, passive: true });
+    setTimeout(release, 5000);
+  }
   render();
   if (explainer) explainer.render();
+  if (lab) {
+    lab.readSettings();
+    lab.render();
+  }
 }
 
 start();

@@ -12,16 +12,21 @@ const { chromium } = require('playwright');
 const URL = process.argv[2] || 'http://localhost:8000/';
 const OUTPUT = path.join(__dirname, '..', 'public', 'share.png');
 
-// Keep the name, the headline and the main chart; hide the rest.
+// Keep the name, the headline, the main chart and the numbers beside it; hide the rest.
 const CARD_STYLE = `
-  .masthead button, .views, .deck, .headline, .controls, .figure-head, figcaption,
-  #figure-difference, .detail, #figure-coverage, #figure-map, .method, .colophon { display: none !important; }
-  .page { padding: 28px 44px 0; max-width: none; }
-  .intro { padding: 14px 0 18px; }
-  h1 { font-size: 50px; max-width: none; }
-  .figure { border: 0; padding: 0; background: transparent; margin: 0; }
-  .legend { margin-top: 0; font-size: 19px; }
-  button.legend-item[aria-pressed="false"], button.legend-item::after { display: none; }
+  .views, #theme-toggle, .deck, #controls, #q-observations > h2, .figure-head, figcaption, .detail,
+  .rail-sentence, .rail-note, #q-adjustments, #q-map, #q-coverage, #q-method, .colophon, .skip { display: none !important; }
+  .page { padding: 26px 44px 0; max-width: none; }
+  .masthead { border: 0; padding: 0; }
+  .wordmark { font-size: 24px; }
+  .lede { padding: 8px 0 14px; }
+  h1 { font-size: 46px; max-width: none; }
+  .question { margin: 0; padding: 0; border: 0; }
+  .with-rail { grid-template-columns: minmax(0, 1fr) 250px; gap: 0 36px; align-items: start; }
+  .figure { margin: 0; }
+  .legend { margin-top: 0; font-size: 18px; }
+  .legend-group + .legend-group { display: none; }
+  .rail { padding-top: 6px; }
 `;
 
 (async () => {
