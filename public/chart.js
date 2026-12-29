@@ -15,7 +15,9 @@
 //   range       [low, high] to hold the y axis still while the lines move
 //   spans       shaded stretches of years behind the lines: { from, to, label }
 //   events      a dashed line at one moment: { at, label }
-//   notes       a few words beside a line, in data coordinates: { x, y, text }
+//   notes       a few words beside a line, in data coordinates: { x, y, text },
+//               or above it at the value `over`, joined to the point by a thin line
+//   marks       a dot picking out one point, in data coordinates: { x, y, color }
 //   format      turns a value into readout text; defaults to signed degrees
 //   tickFormat  turns an axis tick into text; defaults to plain numbers
 //   pointNoun   "year" or "month", for the keyboard instructions
@@ -253,8 +255,27 @@ export function drawChart(parent, model, { width, height, scale = 1 }, theme) {
     label.textContent = event.label;
   }
 
+  for (const mark of model.marks || []) {
+    svgElement('circle', {
+      cx: x(mark.x), cy: y(mark.y), r: 4 * scale, fill: mark.color, stroke: theme.surface, 'stroke-width': 2 * scale,
+    }, parent);
+  }
+
   for (const note of model.notes || []) {
-    const label = svgElement('text', { ...text, x: x(note.x) + 4 * scale, y: y(note.y) - 7 * scale }, parent);
+    // A note sits just right of its point, or, given `over`, is centred above
+    // the point at that value with a thin line down to it.
+    const above = isNumber(note.over);
+    if (above) {
+      svgElement('line', {
+        x1: x(note.x), x2: x(note.x), y1: y(note.y) - 7 * scale, y2: y(note.over) + 5 * scale, stroke: theme.axis, 'stroke-width': scale,
+      }, parent);
+    }
+    const label = svgElement('text', {
+      ...text,
+      x: x(note.x) + (above ? 0 : 4 * scale),
+      y: y(above ? note.over : note.y) - (above ? 0 : 7 * scale),
+      ...(above ? { 'text-anchor': 'middle' } : {}),
+    }, parent);
     label.textContent = note.text;
   }
 

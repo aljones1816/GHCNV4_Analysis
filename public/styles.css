@@ -917,10 +917,19 @@ tbody tr:last-child > * {
   padding-left: 0;
 }
 
-/* How it works: one idea per row, the words beside an example to try */
+/* How it works: a lesson in one column. Words, a figure to step through, then more words. */
+
+.explain {
+  max-width: 46rem;
+  margin: 0 auto;
+}
 
 .explain .intro {
   padding-bottom: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+.explain [hidden] {
+  display: none;
 }
 
 .jump {
@@ -941,179 +950,257 @@ tbody tr:last-child > * {
   color: var(--ink);
 }
 
-.idea {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
-  align-items: start;
-  gap: 1.25rem clamp(1.5rem, 4vw, 3.5rem);
-  padding: clamp(1.75rem, 4vw, 2.75rem) 0;
+.part {
+  padding-top: clamp(1.75rem, 4vw, 2.5rem);
   border-top: 1px solid var(--border);
   scroll-margin-top: 0.5rem;
 }
 
-.idea h2 {
-  font-size: clamp(1.375rem, 1.15rem + 0.9vw, 1.75rem);
-  font-weight: 720;
-  font-stretch: 82%;
-  line-height: 1.12;
-  letter-spacing: -0.005em;
+.part + .part {
+  margin-top: clamp(2.5rem, 6vw, 3.5rem);
+}
+
+.part-title {
+  font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.25rem);
+  font-weight: 740;
+  font-stretch: 78%;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+}
+
+/* "Part 1" reads as a quiet prefix to the part's own name. */
+.part-title span {
+  margin-right: 0.35em;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.part-lead {
+  max-width: 34em;
+  margin-top: 0.875rem;
+  font-size: 1.125rem;
+}
+
+.idea {
+  margin-top: clamp(1.75rem, 4vw, 2.5rem);
+  scroll-margin-top: 0.5rem;
+}
+
+.idea + .idea {
+  margin-top: clamp(2.5rem, 6vw, 3.5rem);
+}
+
+.idea h3,
+.idea h4 {
+  max-width: 26em;
+  font-weight: 700;
+  font-stretch: 86%;
+  line-height: 1.18;
   text-wrap: balance;
 }
 
-/* Beside a tall example the words stay in view while the reader tries it. */
-@media (min-width: 62.01rem) {
-  .idea-text {
-    position: sticky;
-    top: 1.25rem;
-  }
-}
-
-.idea-text p {
-  max-width: 36em;
-  margin-top: 0.875rem;
-}
-
-/* The name of the idea, as the links at the top of the page call it. */
-.idea-text .idea-term {
-  margin: 0 0 0.4rem;
-  font-size: 0.9375rem;
-  font-weight: 650;
-  color: var(--ink-secondary);
-}
-
-.idea-text .idea-note {
-  font-size: 0.9375rem;
-  color: var(--ink-secondary);
-}
-
-.demo {
-  margin-bottom: 0;
-}
-
-.demo-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem 1.5rem;
-  margin-top: 0.875rem;
-  font-size: 0.9375rem;
-}
-
-.demo-controls output {
-  font-variant-numeric: tabular-nums;
+.idea h3 {
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
   color: var(--ink);
 }
 
-.demo-controls input[type="range"] {
-  width: min(15rem, 60vw);
+.idea h4 {
+  margin-top: 2rem;
+  font-size: 1.125rem;
+  scroll-margin-top: 0.5rem;
 }
 
-.demo-controls input:disabled {
-  opacity: 0.45;
-}
-
-/* What to do with the example comes first and reads as its title. */
-.demo-task {
-  max-width: 34em;
-  font-weight: 650;
-  line-height: 1.3;
-}
-
-.demo-task + .figure-sub {
-  margin-top: 0.3rem;
-}
-
-/* What the example comes to sits under the controls, above the picture. */
-.demo-answer {
-  margin-top: 1.125rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
-}
-
-.demo-answer .stats {
-  margin-top: 0;
-}
-
-.stats-title {
-  margin-bottom: 0.6rem;
-  font-size: 0.875rem;
-  font-weight: 650;
-}
-
-.demo-result {
-  max-width: 46em;
+.idea > p {
+  max-width: 40rem;
   margin-top: 0.75rem;
+}
+
+.idea > .idea-note {
   font-size: 0.9375rem;
+  color: var(--ink-secondary);
 }
 
-.demo-result:empty {
-  display: none;
+/* A figure to step through: a picture, the words for the step it is on, and a button for the next. */
+
+.lesson-figure {
+  position: relative;
+  margin: 1.25rem 0;
 }
 
-.demo > .plot,
-.demo > .panel,
-.demo > .globe {
-  margin-top: 1rem;
-}
-
-.demo > .legend + .panel {
-  margin-top: 0.25rem;
-}
-
-.demo .panel .legend {
+.lesson-figure .figure-sub {
   margin-top: 0;
 }
 
-/* The numbers an example comes down to */
+.lesson-figure .legend {
+  min-height: 1.75rem;
+  margin-top: 0.5rem;
+  margin-bottom: 0;
+  font-size: 0.875rem;
+}
 
-.stats {
+.lesson-figure .legend-item {
+  min-height: 1.75rem;
+}
+
+.lesson-figure .stage,
+.lesson-figure .globe {
+  margin-top: 0.5rem;
+}
+
+.lesson-figure .plot-message {
+  padding: 5rem 1rem;
+}
+
+/* The picture as it was, fading out over the picture as it now is. */
+.ghost {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+}
+
+/* Before the script runs the steps read as a numbered list. Once it has,
+   they lie on top of one another and only the current one shows, so the
+   words take the room of the longest and the button under them stays put. */
+.steps {
+  max-width: 40rem;
+  margin: 0.875rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.steps li + li {
+  margin-top: 0.5rem;
+}
+
+.step-text {
+  display: grid;
+  max-width: 40rem;
+  margin-top: 0.75rem;
+}
+
+.steps.is-stepped,
+.step-own {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+
+.steps.is-stepped {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+
+.steps.is-stepped li {
+  grid-area: 1 / 1;
+  margin: 0;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.steps.is-stepped li.current {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 250ms ease-out;
+}
+
+/* What the reader's own try shows takes the caption's place. */
+.step-own {
+  visibility: hidden;
+}
+
+.has-own .step-own {
+  visibility: visible;
+}
+
+.has-own .steps.is-stepped li.current {
+  visibility: hidden;
+}
+
+.lesson-caption {
+  max-width: 40rem;
+  margin-top: 0.75rem;
+}
+
+.step-text [data-value],
+.lesson-caption {
+  font-variant-numeric: tabular-nums;
+}
+
+.step-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.875rem 2.5rem;
-  margin: 1.125rem 0 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-top: 0.875rem;
 }
 
-.stats:empty {
-  display: none;
+.step-row .step-next {
+  height: 2.75rem;
+  padding: 0 1.25rem;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
-.stats dt {
+.step-play {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+  min-height: 2.75rem;
+}
+
+.step-play .quiet-button {
+  flex: 1;
+  height: 2.75rem;
+  font-weight: 600;
+}
+
+.step-play input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.step-where {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.25rem 0.75rem;
   font-size: 0.875rem;
-  font-weight: 600;
   color: var(--ink-secondary);
-}
-
-.stats dd {
-  margin: 0.15rem 0 0;
-  font-size: 1.625rem;
-  font-weight: 720;
-  font-stretch: 80%;
-  line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
-.stat-note {
-  display: block;
-  margin-top: 0.2rem;
-  font-size: 0.875rem;
-  font-weight: 400;
-  font-stretch: 100%;
+.step-quiet {
+  min-height: 2rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.step-quiet:disabled {
   color: var(--ink-secondary);
-  white-space: normal;
+  cursor: default;
 }
 
 /* A region of squares, some of which have a station */
+
+.sample {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
 
 .sample-grid {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 3px;
-  max-width: 34rem;
-  margin-top: 1rem;
   container-type: inline-size;
 }
 
@@ -1128,14 +1215,24 @@ tbody tr:last-child > * {
   background: var(--fill);
   color: var(--on-fill);
   font: inherit;
-  cursor: pointer;
+  cursor: default;
+  transition: background-color 250ms ease-out, opacity 250ms ease-out, box-shadow 250ms ease-out;
 }
 
 .square.has-station {
   box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 3.5px var(--surface);
 }
 
-.square:hover {
+/* The squares nobody measured step back, so the eight that were stand out. */
+.sample-grid.dim .square:not(.has-station) {
+  opacity: 0.4;
+}
+
+.sample-grid.playing .square {
+  cursor: pointer;
+}
+
+.sample-grid.playing .square:hover {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
@@ -1148,7 +1245,7 @@ tbody tr:last-child > * {
 .square-value {
   padding: 0 0.35em;
   border-radius: 1em;
-  font-size: clamp(0.625rem, 2.6cqi, 0.8125rem);
+  font-size: clamp(0.625rem, 3.1cqi, 0.8125rem);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1.5;
@@ -1160,64 +1257,45 @@ tbody tr:last-child > * {
   font-weight: 700;
 }
 
-/* How far each way of averaging lands from the truth, on one scale */
+/* How far each way of averaging lands from the truth, on one scale. Each is one line. */
 
 .misses {
   display: grid;
-  grid-template-columns: minmax(0, 15rem) minmax(6rem, 1fr) minmax(0, 8.5rem);
-  align-items: center;
-  gap: 0.6rem 1rem;
-  margin-top: 1.125rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
+  gap: 0.375rem;
+  font-size: 0.875rem;
+}
+
+.misses .waiting {
+  visibility: hidden;
 }
 
 .miss-title {
-  font-size: 0.875rem;
   font-weight: 650;
 }
 
-.miss-ends {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.8125rem;
-  color: var(--ink-secondary);
-}
-
-.miss-title,
-.miss-text {
-  grid-column: 1;
-}
-
-.miss-ends {
-  grid-column: 2;
+.miss {
+  display: grid;
+  grid-template-columns: 6.25rem minmax(2rem, 1fr) 7.25rem;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .miss-name {
-  font-size: 0.875rem;
   font-weight: 600;
   color: var(--ink-secondary);
 }
 
-.miss-value {
-  font-size: 0.875rem;
-  color: var(--ink-secondary);
-}
-
-.miss-value strong {
-  margin-right: 0.15em;
-  font-size: 1.375rem;
+.miss strong {
+  display: none;
   font-weight: 720;
-  font-stretch: 80%;
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
   white-space: nowrap;
 }
 
 /* The truth is the line down the middle; the bar is the distance from it. */
 .miss-track {
   position: relative;
-  height: 1.25rem;
+  height: 1rem;
   border-radius: 3px;
   background: var(--wash);
 }
@@ -1225,8 +1303,8 @@ tbody tr:last-child > * {
 .miss-track::after {
   content: "";
   position: absolute;
-  top: -4px;
-  bottom: -4px;
+  top: -3px;
+  bottom: -3px;
   left: calc(50% - 1px);
   width: 2px;
   background: var(--ink);
@@ -1239,29 +1317,78 @@ tbody tr:last-child > * {
   left: var(--from);
   width: max(3px, var(--size));
   background: var(--series-raw);
+  transition: left 350ms ease-out, width 350ms ease-out;
 }
 
 .miss-off {
-  font-size: 0.9375rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.grid-legend {
-  max-width: 29rem;
-  margin-top: 0.875rem;
-  padding-bottom: 0.25rem;
-  font-size: 0.8125rem;
-  color: var(--ink-secondary);
+/* With room to spare the bars stand beside the grid, each with its number. */
+@media (min-width: 44rem) {
+  .sample {
+    grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.5rem;
+  }
+
+  .sample .misses {
+    order: 1;
+    gap: 0.875rem;
+  }
+
+  .miss {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+  }
+
+  .miss-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 0.5rem;
+  }
+
+  .miss strong {
+    display: inline;
+    font-size: 1.125rem;
+  }
 }
 
 /* Grid boxes with a dot for each station */
 
+.box-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.box-answer-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.box-answer strong {
+  font-size: 1.75rem;
+  font-weight: 720;
+  font-stretch: 80%;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .boxes {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem 0.75rem;
-  margin-top: 1rem;
+  gap: 0.75rem;
+  max-width: 34rem;
+  margin-top: 0.625rem;
 }
 
 .box-square {
@@ -1269,11 +1396,12 @@ tbody tr:last-child > * {
   aspect-ratio: 1;
   border-radius: 4px;
   background: var(--fill);
+  transition: box-shadow 250ms ease-out;
 }
 
-.box-square.empty {
-  border: 1px dashed var(--axis);
-  background: var(--map-land);
+/* Averaged box by box, each box is one thing. */
+.by-box .box-square {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
 }
 
 .box-dot {
@@ -1284,6 +1412,13 @@ tbody tr:last-child > * {
   border: 2px solid var(--surface);
   border-radius: 50%;
   background: var(--ink);
+  transition: opacity 200ms ease-out var(--wait, 0ms), transform 200ms ease-out var(--wait, 0ms);
+}
+
+.box-dot.away {
+  opacity: 0;
+  transform: scale(0);
+  transition-delay: 0ms;
 }
 
 .box-name {
@@ -1292,36 +1427,9 @@ tbody tr:last-child > * {
 }
 
 .box-fact {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
+  line-height: 1.35;
   color: var(--ink-secondary);
-}
-
-.stepper-label {
-  margin-top: 0.5rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--ink-secondary);
-}
-
-.stepper {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  margin-top: 0.3rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.stepper .quiet-button {
-  flex: none;
-  width: 2.25rem;
-  padding: 0;
-  font-size: 1.125rem;
-}
-
-.stepper output {
-  min-width: 2.25rem;
-  font-weight: 650;
-  text-align: center;
 }
 
 /* The globe's boxes to scale, with the poles and the equator named beside it */
@@ -1330,6 +1438,7 @@ tbody tr:last-child > * {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.75rem;
+  max-width: 36rem;
 }
 
 .globe-marks {
@@ -1344,106 +1453,68 @@ tbody tr:last-child > * {
 
 .globe svg {
   display: block;
-  cursor: pointer;
+  width: 100%;
+  height: auto;
 }
 
-.demo-answer.with-picture {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 0 1.5rem;
-}
-
-.with-picture .stats {
-  column-gap: 1.75rem;
-}
-
-.with-picture .demo-result {
-  grid-column: 1 / -1;
-}
-
-/* One box at the equator beside one from the chosen row */
-.box-pair {
-  display: flex;
-  align-items: flex-end;
-  gap: 1rem;
-}
-
-.pair-box {
-  display: grid;
-  gap: 0.35rem;
-  width: 5.5rem;
-  font-size: 0.8125rem;
-  color: var(--ink-secondary);
-}
-
-.pair-shape {
-  width: calc(3.25rem * var(--share, 1));
-  height: 3.25rem;
-  border-radius: 2px;
-  background: var(--axis);
-}
-
-.pair-shape.chosen {
-  min-width: 1px;
-  background: var(--series-raw);
-}
-
-/* The wedge a trend's ± allows, as the legend shows it */
+/* A key for a row of boxes rather than a line. */
 .legend-swatch {
+  flex: none;
   width: 1.25rem;
   height: 0.75rem;
   border-radius: 2px;
-  background: color-mix(in srgb, var(--ink) 18%, transparent);
+  background: var(--key);
 }
 
-/* Where the page ends: back to the charts */
-.idea-end {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 2rem;
-  padding-top: clamp(1.75rem, 4vw, 2.75rem);
-  border-top: 1px solid var(--border);
+#fig-area .legend {
+  display: grid;
+  gap: 0;
 }
 
-.idea-end h2 {
-  font-size: clamp(1.375rem, 1.15rem + 0.9vw, 1.75rem);
-  font-weight: 720;
-  font-stretch: 82%;
-  line-height: 1.12;
-}
-
+/* Where the lesson ends: on to the charts */
 .idea-end .quiet-button {
   display: inline-flex;
   align-items: center;
   height: 2.75rem;
-  padding: 0 1.125rem;
+  padding: 0 1.25rem;
   text-decoration: none;
 }
 
-/* In one column the example comes straight after the opening paragraph, and the rest of the words follow it. */
-@media (max-width: 62rem) {
-  .idea {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 0;
+@media (max-width: 40rem) {
+  /* The button for the next step is the full width of the card, under the thumb. */
+  .step-row .step-next,
+  .step-play {
+    flex: 1 0 100%;
+    max-width: none;
   }
 
-  .idea-text {
-    display: contents;
+  .step-where {
+    flex: 1;
   }
 
-  .idea > .demo {
-    order: 1;
-    margin-top: 1.25rem;
+  .step-count {
+    margin-left: auto;
   }
 
-  .idea-text .idea-more {
-    order: 2;
+  /* Three keys take two lines here; hold the room so the chart doesn't jump when the third arrives. */
+  #fig-adjustment .legend {
+    min-height: 3.5rem;
+    align-content: flex-start;
   }
 
-  .idea-text :not(.idea-more) + .idea-more {
-    margin-top: 1.25rem;
+  .boxes {
+    gap: 0.5rem;
+  }
+
+  .box-fact {
+    font-size: 0.8125rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explain *,
+  .explain *::after {
+    transition: none !important;
   }
 }
 
@@ -1459,12 +1530,9 @@ tbody tr:last-child > * {
     min-height: 2.75rem;
   }
 
-  .explain .stepper .quiet-button {
-    width: 2.75rem;
-  }
-
-  .explain input[type="range"] {
-    height: 2.75rem;
+  .step-quiet {
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
   }
 
   .jump a {
@@ -1556,38 +1624,6 @@ tbody tr:last-child > * {
     order: 1;
     flex-basis: 100%;
     margin: 0;
-  }
-
-  .boxes {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* The words on a line of their own, then the bar with how far off it is. */
-  .misses {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.4rem 0.75rem;
-  }
-
-  .miss-title,
-  .miss-text {
-    grid-column: 1 / -1;
-  }
-
-  .miss-ends {
-    grid-column: 1;
-  }
-
-  .miss-text:not(:first-of-type) {
-    margin-top: 0.4rem;
-  }
-
-  .miss-off {
-    min-width: 6.75rem;
-  }
-
-  .demo-answer.with-picture {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem 0;
   }
 
   .control-end {
