@@ -684,8 +684,8 @@ export function createLab(root, host) {
     const ratio = Math.abs(seaEffect[1]) / Math.max(1e-9, Math.abs(seaEffect[0]));
     byId('lab-result-adjustments').textContent = `From ${starts[0]} the adjustments change the trend by ${three(starts[0])}. From ${recent}: ${three(recent)}. `
       + `Swapping the source and processing of the unadjusted sea surface, with no adjustments involved, moves the ${span[0]}${EN_DASH}${last} ocean trend by ${signed(seaEffect[1])}`
-      + `${ratio < 0.34 ? ', small beside the adjustments but not nothing' : ', which is not small beside the adjustments'}; `
-      + `its typical size in a single year is ${plain(typicalGap(pairs[1].values, pairs[1].values.map(() => 0)))}.`;
+      + `${ratio < 0.34 ? ', small beside the adjustments' : ', which is not small beside the adjustments'}. `
+      + `In a single year the two unadjusted versions typically differ by ${plain(typicalGap(pairs[1].values, pairs[1].values.map(() => 0)))}.`;
   }
 
   /* ---------- Controls ---------- */
