@@ -52,8 +52,8 @@ export function createChapters(nav, root, { label, noun, home, onChange = () => 
     const before = steps[i - 1];
     const after = steps[i + 1];
     if (!before && !after) return;
-    const pager = element('nav', { className: 'pager' });
-    pager.setAttribute('aria-label', `${noun} before and after this one`);
+    // Plain links, not another landmark: the list of chapters is the one way in that needs a name.
+    const pager = element('div', { className: 'pager' });
     if (before) {
       pager.append(element('a', { className: 'pager-back', href: `#${before.id}` }, [
         element('small', { textContent: `Previous ${noun.toLowerCase()}` }),

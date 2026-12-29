@@ -1940,6 +1940,105 @@ tbody tr:last-child > * {
   text-wrap: pretty;
 }
 
+/* Where an experiment's bench will be, while its data is on the way. */
+.bench-waiting {
+  display: grid;
+  place-items: center;
+  min-height: 18rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* What an experiment cannot show, set apart from what it found. */
+.limit {
+  max-width: 46em;
+  margin-top: 0.625rem;
+  font-size: 0.9375rem;
+  color: var(--ink-secondary);
+  text-wrap: pretty;
+}
+
+.limit strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+/* A pointer to another part of the site, as a quiet line of its own. */
+.see-also {
+  max-width: 46em;
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  color: var(--ink-secondary);
+  text-wrap: pretty;
+}
+
+.see-also a {
+  color: var(--ink);
+}
+
+/* Words that are only wanted where there is room, and their short stand-ins where there is not. */
+.label-short {
+  display: none;
+}
+
+/* The evidence behind an experiment's result: tables and second charts that
+   support it. Open where there is room; under their headings on a phone. */
+.evidence {
+  margin-top: 1.75rem;
+}
+
+.evidence > summary + * {
+  margin-top: 0.5rem;
+}
+
+.evidence > .table-scroll {
+  max-width: 44rem;
+}
+
+.evidence .figure {
+  max-width: 52rem;
+}
+
+.evidence .figure-sub {
+  font-size: 0.875rem;
+}
+
+.evidence .bars {
+  margin-top: 0.75rem;
+}
+
+/* Below the width where the map sits beside the chart, an experiment's
+   controls come straight after its numbers and the map follows them. */
+@media (max-width: 61.9375rem) {
+  .bench:has(.bench-side) {
+    gap: 0;
+  }
+
+  .bench:has(.bench-side) > .bench-main,
+  .bench:has(.bench-side) > .bench-side {
+    display: contents;
+  }
+
+  .bench-side > .side-map {
+    order: 1;
+    margin-top: 0.875rem;
+  }
+
+  #lab-sampling .bench-main > .bench-controls {
+    padding-bottom: 0.25rem;
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  #lab-sampling .bench-side > .bench-controls {
+    margin-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+}
+
 /* Paired bars: where the stations are, and where the land is */
 
 .bars {
@@ -3057,6 +3156,15 @@ html:has(dialog[open]) {
     font-weight: 700;
   }
 
+  /* Reading on down the page, the bar steps aside; scrolling up, or moving focus to it, brings it back. */
+  .views {
+    transition: transform 0.2s ease;
+  }
+
+  .views.is-away:not(:focus-within) {
+    transform: translateY(calc(100% + 2px));
+  }
+
   .masthead > .quiet-button {
     margin-left: auto;
     height: 2.25rem;
@@ -3210,6 +3318,26 @@ html:has(dialog[open]) {
     display: none;
   }
 
+  .label-short {
+    display: inline;
+  }
+
+  /* The short tables of a few numbers fit the screen instead of scrolling sideways. */
+  :is(#figure-surfaces, .evidence) .table-scroll :is(th, td) {
+    /* Closer together only as far as the narrowest phones need. */
+    padding-right: clamp(0.25rem, 0.25rem + (100vw - 20rem) * 0.16, 0.875rem);
+    padding-left: clamp(0.25rem, 0.25rem + (100vw - 20rem) * 0.16, 0.875rem);
+  }
+
+  :is(#figure-surfaces, .evidence) .table-scroll :is(th, td):first-child {
+    min-width: 4.5rem;
+    padding-left: 0;
+  }
+
+  :is(#figure-surfaces, .evidence) .table-scroll :is(th, td):last-child {
+    padding-right: 0;
+  }
+
   .expand-button {
     display: inline-block;
   }
@@ -3340,6 +3468,27 @@ html:has(dialog[open]) {
 
   .fold[open] > summary + * {
     margin-top: 0;
+  }
+
+  .evidence {
+    margin-top: 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  :not(.evidence) + .evidence {
+    margin-top: 1.25rem;
+  }
+
+  .evidence:has(+ .bench-foot) {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .evidence[open] > summary + * {
+    margin-top: 0;
+  }
+
+  .lede .see-also {
+    margin-top: 0.625rem;
   }
 
   /* The Lab: the chart, its numbers and its controls in one screen. */

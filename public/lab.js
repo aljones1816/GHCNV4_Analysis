@@ -16,7 +16,7 @@ import { createChart, formatNumber, readTheme, svgElement } from './chart.js';
 import {
   coverageOf, coveragePercent, outsideAreas, parseRow, percentiles, randomBoxes, regionParts, regionalSeries, seededRandom,
 } from './gridmath.js';
-import { difference, isNumber, linearTrend, mean, periodMeans, rollingTrends } from './stats.js';
+import { difference, isNumber, linearTrend, mean, periodMeans, rollingTrends, roundsApart } from './stats.js';
 import { nudgeRanges, phone } from './ui.js';
 
 const EN_DASH = '\u2013';
@@ -34,10 +34,10 @@ const OMIT = [
   { id: 'south', name: 'South of 30°S', phrase: 'everything south of 30°S', area: { north: -30 } },
 ];
 const METHODS = [
-  { id: 'stations', name: 'Plain mean of every station', short: 'a plain mean of every station', thin: true },
-  { id: 'boxes', name: 'One vote per grid box', short: 'one vote per grid box', dash: 'dot' },
-  { id: 'area', name: 'Boxes weighted by area', short: 'boxes weighted by area', dash: 'long' },
-  { id: 'hemispheres', name: 'Hemispheres averaged separately (this site)', short: 'this site’s method', own: true },
+  { id: 'stations', name: 'Plain mean of every station', short: 'a plain mean of every station', brief: 'Plain mean of stations', thin: true },
+  { id: 'boxes', name: 'One vote per grid box', short: 'one vote per grid box', brief: 'One vote per box', dash: 'dot' },
+  { id: 'area', name: 'Boxes weighted by area', short: 'boxes weighted by area', brief: 'Boxes weighted by area', dash: 'long' },
+  { id: 'hemispheres', name: 'Hemispheres averaged separately (this site)', short: 'this site’s method', brief: 'This site’s method', own: true },
 ];
 const INTERVALS = [[1900, null], [1940, 1975], [1980, null], [1998, 2012]];
 const COVER_YEARS = [1920, 1945, 1980];
@@ -62,6 +62,8 @@ const signed = (value, decimals = 2) => `${formatNumber(value, decimals, { sign:
 const plain = (value, decimals = 2) => `${formatNumber(Math.abs(value), decimals)}${DEGREES}`;
 const whole = (value) => Math.round(value).toLocaleString('en-US');
 const lower = (words) => words[0].toLowerCase() + words.slice(1);
+// A difference is taken before rounding. Where that shows beside its two rounded parts, say so.
+const unrounded = (from, to) => (roundsApart(from, to) ? ' before rounding' : '');
 
 function listWithAnd(items) {
   if (items.length <= 1) return items.join('');
@@ -212,6 +214,23 @@ export function createLab(root, host) {
   const grid = () => (typeof grids[state.surface] === 'object' ? grids[state.surface] : null);
   const lab = () => (extra && typeof extra === 'object' ? extra : null);
 
+  // What each experiment needs beyond the temperature series every view has.
+  const NEEDS = { sampling: 'grid', coverage: 'grid', weighting: 'extra', baseline: 'extra', interval: null, adjustments: null };
+
+  /** Until an experiment's data is here its bench says so, in place of a blank chart over controls that do nothing. */
+  function showWaiting() {
+    for (const [name, need] of Object.entries(NEEDS)) {
+      const section = byId(`lab-${name}`);
+      const note = section.querySelector('.bench-waiting');
+      const own = need === 'grid' ? grids[state.surface] : need === 'extra' ? extra : true;
+      const failed = host.failed() || own === 'failed';
+      const ready = Boolean(data()) && !failed && (need === null || (need === 'grid' ? Boolean(grid()) : Boolean(lab())));
+      section.querySelector('.bench').hidden = !ready;
+      note.hidden = ready;
+      note.textContent = failed ? 'The data for this experiment didn’t load. Reload the page to try again.' : 'Loading this experiment…';
+    }
+  }
+
   /* ---------- 1. Fewer places ---------- */
 
   function drawSampling(theme) {
@@ -289,7 +308,7 @@ export function createLab(root, host) {
       } else {
         const gap = remaining.rise - full.rise;
         sentences.push(`Leaving out ${what}: every remaining box gives ${signed(remaining.rise)} along the ${span} trend, `
-          + `${Number(formatNumber(Math.abs(gap), 2)) === 0 ? 'the same as' : `${plain(gap)} ${gap < 0 ? 'less than' : 'more than'}`} the ${signed(full.rise)} from every box.`);
+          + `${Number(formatNumber(Math.abs(gap), 2)) === 0 ? 'the same as' : `${plain(gap)}${unrounded(full.rise, remaining.rise)} ${gap < 0 ? 'less than' : 'more than'}`} the ${signed(full.rise)} from every box.`);
       }
     }
     if (draws > 1 && rises.length >= DRAWS / 2) {
@@ -431,7 +450,10 @@ export function createLab(root, host) {
     const results = Object.fromEntries(METHODS.map((method) => [method.id, riseOver(span, file.weighting[method.id])]));
     const period = `${span[0]}${EN_DASH}${span[span.length - 1]}`;
     facts.weighting = { plain: results.stations.rise, own: results.hemispheres.rise, period };
-    part('table').replaceChildren(simpleTable(
+    readout('lab-readout-weighting', lines.map((method, i) => [
+      method.brief, signed(results[method.id].rise), i === 0 ? `change along the ${period} trend` : '',
+    ]));
+    byId('lab-table-weighting').replaceChildren(simpleTable(
       ['Method', `Change along the trend, ${period}`, 'Trend per decade', 'Typical difference from this site’s method in one year'],
       METHODS.map((method) => [
         method.name,
@@ -468,8 +490,8 @@ export function createLab(root, host) {
     ])));
 
     const busiest = stations.indexOf(Math.max(...stations));
-    byId('lab-result-weighting').textContent = `In ${state.shares}, ${formatNumber(stations[busiest], 0)}% of the stations were in the band ${file.bands.names[busiest]}, which holds ${formatNumber(file.bands.land_area[busiest], 0)}% of the land. `
-      + `Along the ${period} trend, ${METHODS[0].short} gives ${signed(results.stations.rise)}, ${METHODS[1].short} ${signed(results.boxes.rise)}, `
+    shares('note').textContent = `In ${state.shares}, ${formatNumber(stations[busiest], 0)}% of the stations were in the band ${file.bands.names[busiest]}, which holds ${formatNumber(file.bands.land_area[busiest], 0)}% of the land.`;
+    byId('lab-result-weighting').textContent = `Along the ${period} trend, ${METHODS[0].short} gives ${signed(results.stations.rise)}, ${METHODS[1].short} ${signed(results.boxes.rise)}, `
       + `${METHODS[2].short} ${signed(results.area.rise)} and ${METHODS[3].short} ${signed(results.hemispheres.rise)}.`;
   }
 
@@ -573,7 +595,7 @@ export function createLab(root, host) {
     const moved = results[2].rise - results[0].rise;
     byId('lab-result-baseline').textContent = `Shifting to ${label(chosen)} ${offset > 0 ? 'lowers' : 'raises'} every value by ${plain(offset)} and leaves the change along the trend at ${signed(results[0].rise)}. `
       + `Recomputing from ${label(chosen)} uses ${whole(chosen.stations)} ${things} instead of ${whole(home.stations)} and gives ${signed(results[2].rise)}, `
-      + `${Number(formatNumber(Math.abs(moved), 2)) === 0 ? 'the same to two decimals' : `${plain(moved)} ${moved < 0 ? 'less' : 'more'}`}. `
+      + `${Number(formatNumber(Math.abs(moved), 2)) === 0 ? 'the same to two decimals' : `${plain(moved)}${unrounded(results[0].rise, results[2].rise)} ${moved < 0 ? 'less' : 'more'}`}. `
       + `The two lines are furthest apart in ${widestYear}, by ${plain(widest)}.`;
   }
 
@@ -632,7 +654,7 @@ export function createLab(root, host) {
       legendItem(blue, `Trend, ${state.from}${EN_DASH}${state.to}`),
       legendItem(blue, `Slopes within its ${PLUS_MINUS}`, { swatch: true }),
     );
-    byId('lab-caption-interval').textContent = `The unadjusted global ${words().name.toLowerCase()} record, yearly. The ${PLUS_MINUS} is two standard errors of the fitted trend, widened because one year resembles the next. It leaves out coverage, measurement and method uncertainty.`;
+    byId('lab-caption-interval').textContent = `The unadjusted global ${words().name.toLowerCase()} record, yearly, in °C from the ${data().station_baseline.join(EN_DASH)} average.`;
 
     // Every stretch of the same length.
     const windows = parts('lab-fig-windows');
@@ -819,8 +841,8 @@ export function createLab(root, host) {
     const three = (year) => `${signed(at('land', year))} on land, ${signed(at('ocean', year))} at sea and ${signed(at('combined', year))} for the two together`;
     const ratio = Math.abs(seaEffect[1]) / Math.max(1e-9, Math.abs(seaEffect[0]));
     const other = chosen === starts[0] ? recent : starts[0];
-    byId('lab-result-adjustments').textContent = `From ${chosen} the adjustments change the trend by ${three(chosen)}. From ${other}: ${three(other)}. `
-      + `Swapping the source and processing of the unadjusted sea surface, with no adjustments involved, moves the ${span[0]}${EN_DASH}${last} ocean trend by ${signed(seaEffect[1])}`
+    byId('lab-result-adjustments').textContent = `From ${chosen} the adjustments change the trend by ${three(chosen)}. From ${other}: ${three(other)}.`;
+    parts('lab-fig-processing')('note').textContent = `Swapping the source and processing of the unadjusted sea surface, with no adjustments involved, moves the ${span[0]}${EN_DASH}${last} ocean trend by ${signed(seaEffect[1])}`
       + `${ratio < 0.34 ? ', small beside the adjustments' : ', which is not small beside the adjustments'}. `
       + `In a single year the two unadjusted versions typically differ by ${plain(typicalGap(pairs[1].values, pairs[1].values.map(() => 0)))}.`;
   }
@@ -924,7 +946,7 @@ export function createLab(root, host) {
     },
     interval: {
       ready: () => true,
-      question: () => `Fit a trend to only the last ten years, ${data().last_complete_year - 9}${EN_DASH}${data().last_complete_year}. How large will its ${PLUS_MINUS} be beside the trend itself?`,
+      question: () => `Fit a trend to only the last ten years, ${data().last_complete_year - 9}${EN_DASH}${data().last_complete_year}. How large will its ${PLUS_MINUS}, the uncertainty of the fitted slope, be beside the trend itself?`,
       options: ['Under half of it', 'Half of it or more', 'As large, or larger'],
       set() {
         state.from = data().last_complete_year - 9;
@@ -1149,6 +1171,7 @@ export function createLab(root, host) {
 
   function render() {
     if (root.hidden) return;
+    showWaiting();
     if (host.failed()) {
       status.textContent = 'The temperature data didn’t load. Reload the page to try again.';
       return;
@@ -1162,6 +1185,7 @@ export function createLab(root, host) {
     loadGrid(state.surface);
     loadExtra();
 
+    showWaiting();
     const loaded = grids[state.surface];
     const waiting = loaded === 'loading' || extra === 'loading';
     const broken = loaded === 'failed' || extra === 'failed';

@@ -10,7 +10,7 @@ import {
   knownRegion, measuredByFleet, monthlyReadings, movedStation, noise, regionEstimates, removeJump, yearlyRecords,
 } from './explain-data.js';
 import { binColor } from './map.js';
-import { difference, isNumber, linearTrend, periodMeans, rebaselineMonthly } from './stats.js';
+import { difference, isNumber, linearTrend, periodMeans, rebaselineMonthly, roundsApart } from './stats.js';
 
 const EN_DASH = '\u2013';
 const MINUS = '\u2212';
@@ -1383,6 +1383,7 @@ function resultFigure(root, source) {
   const legend = figure.querySelector('.legend');
   const caption = figure.querySelector('[data-role="result"]');
   const table = figure.querySelector('[data-role="result-table"]');
+  const rounding = figure.querySelector('[data-role="result-rounding"]');
   const mount = element('div', { className: 'plot' });
   stage.append(mount);
   const chart = createChart(mount, { label: '', shape: SHAPE });
@@ -1422,6 +1423,7 @@ function resultFigure(root, source) {
       return fit.slope * (last - from);
     };
     const surfaces = [['Land', 'global'], ['Ocean', 'ocean'], ['Land and ocean', 'combined']];
+    rounding.hidden = !surfaces.some(([, region]) => roundsApart(change(region, 'raw', first), change(region, 'adjusted', first)));
     const cell = (textContent) => element('td', { textContent });
     const head = [`Change along the trend`, `Unadjusted, ${first}${EN_DASH}${last}`, `Adjusted, ${first}${EN_DASH}${last}`, 'Adjusted minus unadjusted', `Adjusted minus unadjusted, ${RECENT}${EN_DASH}${last}`];
     table.replaceChildren(element('table', {}, [
