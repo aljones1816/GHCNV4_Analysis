@@ -21,6 +21,7 @@
    Light values first; the dark set is declared twice below so the toggle beats
    the OS setting in both directions. */
 :root {
+  --gutter: clamp(1rem, 4vw, 2.5rem);
   color-scheme: light;
   --page: #f5f7f8;
   --surface: #ffffff;
@@ -153,7 +154,12 @@ body {
 .page {
   max-width: 78rem;
   margin: 0 auto;
-  padding: 0.75rem clamp(1rem, 4vw, 2.5rem) 3rem;
+  padding: 0.75rem var(--gutter) 3rem;
+}
+
+/* A link to a whole view opens it from the top of the page, masthead included. */
+main {
+  scroll-margin-top: 8rem;
 }
 
 h1,
@@ -278,6 +284,10 @@ h1 {
   text-wrap: pretty;
 }
 
+.deck-short {
+  display: none;
+}
+
 h2 {
   font-size: clamp(1.375rem, 1.15rem + 0.9vw, 1.75rem);
   font-weight: 720;
@@ -318,7 +328,7 @@ h3 {
 
   /* A section opened from a link stops below the settings, not under them. */
   #the-data .question,
-  #the-data .explainers > div {
+  #the-data .explainers > details {
     scroll-margin-top: 6.5rem;
   }
 }
@@ -527,8 +537,94 @@ select {
 }
 
 input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
   width: min(22rem, 100%);
-  accent-color: var(--ink);
+  height: 2.25rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--axis);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--axis);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  margin-top: calc(2px - 0.6875rem);
+  border: 2px solid var(--page);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid var(--page);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+input[type="range"]:focus-visible {
+  outline-offset: 0;
+  border-radius: 4px;
+}
+
+/* A slider of years with a button either side, to move one year at a time. */
+.range {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.range input[type="range"] {
+  flex: 1;
+  width: auto;
+  min-width: 4rem;
+}
+
+.range-nudge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.125rem;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.range-nudge:hover {
+  background: var(--wash);
+}
+
+.range-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
 }
 
 /* Closed, the less common settings are one word in the row. Open, they take a row of their own. */
@@ -618,7 +714,7 @@ input[type="range"] {
   scroll-margin-top: 4.5rem;
 }
 
-.toolbar + .question,
+#q-observations,
 .toolbar + .experiment {
   margin-top: 0;
   padding-top: 1.125rem;
@@ -654,15 +750,16 @@ input[type="range"] {
   margin-top: 0.375rem;
 }
 
-.with-rail > .figure {
-  margin-top: 0;
-}
-
-/* The first chart and, beside it, the numbers it comes to. */
+/* The first chart and the numbers it comes to: beside it where there is room, under it otherwise. */
 
 .with-rail {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem 2.5rem;
+}
+
+.with-rail > figcaption {
+  margin-top: 0;
 }
 
 .rail h3 {
@@ -674,14 +771,23 @@ input[type="range"] {
   color: var(--ink-secondary);
 }
 
+/* Each record's change as a number and as a bar from zero on one scale, then
+   the difference between them, drawn where it falls between the two. */
 .results {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem 1.25rem;
-  margin-top: 0.75rem;
+  gap: 0.625rem;
+  max-width: 34rem;
+  margin-top: 0.625rem;
 }
 
-.results dt {
+.result-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.1875rem 0.75rem;
+}
+
+.result-row dt {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -690,15 +796,43 @@ input[type="range"] {
   line-height: 1.25;
 }
 
-.results dd {
-  margin-top: 0.125rem;
-  font-size: clamp(1.625rem, 1.3rem + 1.2vw, 2.125rem);
+.result-row dd {
+  display: contents;
+}
+
+.result-value {
+  font-size: 1.5rem;
   font-weight: 720;
   font-stretch: 80%;
   line-height: 1.1;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.result-bar {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 0.5rem;
+  border-radius: 2px;
+  background: var(--wash);
+}
+
+.result-bar > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--from);
+  width: max(2px, var(--size));
+  border-radius: 2px;
+  background: var(--key);
+}
+
+/* The difference is not a quantity of its own, so it is hatched, not filled. */
+.result-row.is-gap .result-bar > span {
+  border-radius: 0;
+  background: repeating-linear-gradient(-45deg, var(--ink) 0 1.5px, transparent 1.5px 4px);
+  box-shadow: inset 0 0 0 1px var(--ink);
 }
 
 .rail-sentence {
@@ -718,7 +852,19 @@ input[type="range"] {
 @media (min-width: 66rem) {
   .with-rail {
     grid-template-columns: minmax(0, 1fr) 16.5rem;
+    grid-template-rows: auto 1fr;
     align-items: start;
+    row-gap: 0.625rem;
+  }
+
+  .with-rail > .figure-main,
+  .with-rail > figcaption {
+    grid-column: 1;
+  }
+
+  .with-rail > .rail {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 
   .rail {
@@ -727,11 +873,23 @@ input[type="range"] {
   }
 
   .results {
-    grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
 
-  .results > div + div {
+  .result-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  .result-value {
+    font-size: clamp(1.625rem, 1.3rem + 1.2vw, 2.125rem);
+  }
+
+  .result-bar {
+    margin-top: 0.125rem;
+  }
+
+  .result-row + .result-row {
     margin-top: 0.75rem;
     padding-top: 0.75rem;
     border-top: 1px solid var(--rule);
@@ -774,6 +932,11 @@ input[type="range"] {
   flex-wrap: wrap;
   gap: 0 1rem;
   margin-left: auto;
+}
+
+.expand-button,
+.legend-more {
+  display: none;
 }
 
 .legend {
@@ -883,12 +1046,16 @@ button.legend-item[aria-pressed="false"] .legend-key {
   position: relative;
 }
 
+/* A finger moving down a chart scrolls the page and two fingers zoom it; only a sideways drag reads the chart. */
 .plot svg {
   display: block;
   width: 100%;
   height: auto;
   overflow: visible;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .plot svg:focus:not(:focus-visible) {
@@ -912,6 +1079,7 @@ button.legend-item[aria-pressed="false"] .legend-key {
   left: 0;
   z-index: 2;
   min-width: 11rem;
+  max-width: 100%;
   padding: 0.5rem 0.75rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -1110,7 +1278,6 @@ figcaption:empty {
 
 .map-plot svg,
 .side-map svg {
-  touch-action: pan-y;
   border-radius: 3px;
   overflow: hidden;
 }
@@ -1133,6 +1300,15 @@ figcaption:empty {
 
 .table-scroll {
   overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--page) 40%, transparent) left / 2rem 100% no-repeat local,
+    linear-gradient(to left, var(--page) 40%, transparent) right / 2rem 100% no-repeat local,
+    linear-gradient(to right, var(--rule), transparent) left / 0.625rem 100% no-repeat scroll,
+    linear-gradient(to left, var(--rule), transparent) right / 0.625rem 100% no-repeat scroll;
+}
+
+.table-scroll thead th {
+  background: none;
 }
 
 .table-scroll:empty {
@@ -1281,11 +1457,25 @@ tbody tr:last-child > * {
   margin-top: 0.5rem;
 }
 
-.explainers > div {
+.explainers > details {
   margin-top: 1.5rem;
   padding-top: 1.25rem;
   border-top: 1px solid var(--rule);
   scroll-margin-top: 4.5rem;
+}
+
+/* A section that is always open where there is room and folds under its heading on a phone. */
+.fold > summary {
+  list-style: none;
+  cursor: default;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary h3 {
+  display: inline;
 }
 
 .colophon {
@@ -1312,8 +1502,8 @@ tbody tr:last-child > * {
   position: sticky;
   top: 0;
   z-index: 4;
-  margin: 0 calc(-1 * clamp(1rem, 4vw, 2.5rem));
-  padding: 0 clamp(1rem, 4vw, 2.5rem);
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter);
   border-bottom: 1px solid var(--rule);
   background: var(--page);
   font-size: 0.9375rem;
@@ -1321,10 +1511,9 @@ tbody tr:last-child > * {
 
 .chapters summary {
   display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  padding: 0.625rem 0;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3rem;
   cursor: pointer;
   list-style: none;
 }
@@ -1333,13 +1522,11 @@ tbody tr:last-child > * {
   display: none;
 }
 
-.chapters-label {
+.chapters-count {
+  flex: none;
   font-weight: 600;
   color: var(--ink-secondary);
-}
-
-.chapters-label::after {
-  content: ":";
+  font-variant-numeric: tabular-nums;
 }
 
 .chapters-current {
@@ -1351,14 +1538,45 @@ tbody tr:last-child > * {
   white-space: nowrap;
 }
 
+/* A chevron that turns over when the list is open. */
 .chapters summary::after {
-  content: "+";
-  font-weight: 700;
-  color: var(--ink-secondary);
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: -0.25rem 0.25rem 0;
+  border-right: 2px solid var(--ink-secondary);
+  border-bottom: 2px solid var(--ink-secondary);
+  transform: rotate(45deg);
 }
 
 .chapters details[open] summary::after {
-  content: "\2212";
+  margin-top: 0.25rem;
+  transform: rotate(-135deg);
+}
+
+/* One mark for each lesson or experiment along the bottom edge of the bar. */
+.chapters-progress {
+  position: absolute;
+  right: var(--gutter);
+  bottom: -1px;
+  left: var(--gutter);
+  display: flex;
+  gap: 3px;
+  height: 2px;
+}
+
+.chapters-progress span {
+  flex: 1;
+  background: var(--axis);
+}
+
+.chapters-progress .is-done {
+  background: var(--ink-secondary);
+}
+
+.chapters-progress .is-current {
+  background: var(--ink);
 }
 
 .chapters ol {
@@ -1367,10 +1585,20 @@ tbody tr:last-child > * {
   list-style: none;
 }
 
+/* In the bar, the list opens over the page and does not push it down. */
 .chapters details > ol {
-  max-height: 65vh;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  max-height: min(65vh, 30rem);
   overflow: auto;
-  padding-bottom: 0.75rem;
+  overscroll-behavior: contain;
+  padding: 0.5rem var(--gutter) 0.875rem;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  background: var(--page);
+  box-shadow: 0 14px 24px rgba(8, 16, 24, 0.14);
 }
 
 .chapters a {
@@ -1405,6 +1633,13 @@ tbody tr:last-child > * {
   margin-top: 0.375rem;
 }
 
+.chapters a.is-done::after {
+  content: "\2713";
+  margin-left: 0.5rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
 @media (min-width: 70rem) {
   .with-chapters {
     display: grid;
@@ -1423,14 +1658,78 @@ tbody tr:last-child > * {
     overflow: auto;
   }
 
-  .chapters summary {
+  .chapters summary,
+  .chapters-progress {
     display: none;
   }
 
   .chapters details > ol {
+    position: static;
     max-height: none;
-    padding-bottom: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
   }
+}
+
+/* The way on from the end of a lesson or an experiment, and the way back. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-top: 1.75rem;
+}
+
+.pager a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 2.75rem;
+  text-decoration: none;
+  line-height: 1.3;
+}
+
+.pager small {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.pager-back {
+  color: var(--ink-secondary);
+}
+
+.pager-back:hover {
+  color: var(--ink);
+}
+
+.pager-next {
+  position: relative;
+  flex: 0 1 22rem;
+  margin-left: auto;
+  padding: 0.625rem 2.75rem 0.625rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-weight: 650;
+}
+
+.pager-next::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 1.25rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-top: 2px solid var(--ink);
+  border-right: 2px solid var(--ink);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.pager-next:hover {
+  background-color: var(--wash);
 }
 
 /* The Lab */
@@ -1453,28 +1752,70 @@ tbody tr:last-child > * {
   margin-right: 0.15em;
 }
 
-/* An experiment's own settings, set apart from the words around them. */
+/* Above each experiment's question, its number. */
+.kicker {
+  margin-bottom: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+/* The bench: an experiment's chart, the numbers it comes to and the controls
+   that change it, kept together so that a change and its effect share a screen. */
 .bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 2rem;
+  margin-top: 1rem;
+  padding: 0.75rem 0 1rem;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.bench .figure,
+.bench-main,
+.bench-side {
+  min-width: 0;
+  margin-top: 0;
+}
+
+.bench .legend {
+  margin-top: 0;
+}
+
+.bench .figure-sub {
+  font-size: 0.875rem;
+}
+
+.bench-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.75rem 1.75rem;
-  margin-top: 1rem;
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--rule);
-  border-bottom: 1px solid var(--rule);
+  gap: 0.625rem 1.75rem;
+  margin-top: 0.75rem;
+  padding: 0.625rem 0.875rem 0.75rem;
+  border-radius: 6px;
+  background: var(--wash);
   font-size: 0.9375rem;
 }
 
-.bench .control:has(input[type="range"]) {
-  flex: 1 1 14rem;
-  max-width: 24rem;
+.bench-controls .control:has(input[type="range"]) {
+  flex: 1 1 15rem;
+  max-width: 28rem;
 }
 
-.bench input[type="range"] {
+.bench-controls input[type="range"] {
   width: 100%;
-  height: 2.25rem;
-  margin: 0;
+}
+
+.bench-controls .range input[type="range"] {
+  width: auto;
+}
+
+.bench-controls .control-row .quiet-button[aria-pressed="true"] {
+  cursor: default;
 }
 
 .bench-note {
@@ -1484,26 +1825,97 @@ tbody tr:last-child > * {
   color: var(--ink-secondary);
 }
 
-.figure .bench {
-  margin-top: 0.5rem;
-  border: 0;
-  padding: 0;
+.bench-note:empty {
+  display: none;
 }
 
-.with-side {
+/* The numbers the experiment comes to with the reader's settings, beside the controls that set them. */
+.readout {
   display: grid;
-  gap: 0 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(8.75rem, 1fr));
+  gap: 0.5rem 1.25rem;
+  margin-top: 0.75rem;
+}
+
+.readout:empty {
+  display: none;
+}
+
+.readout dt {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink-secondary);
+}
+
+.readout dd {
+  margin-top: 0.125rem;
+  font-size: 1.3125rem;
+  font-weight: 720;
+  font-stretch: 82%;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.readout dd small {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-stretch: 100%;
+  color: var(--ink-secondary);
 }
 
 .side-map {
   max-width: 26rem;
 }
 
+.bench .table-scroll {
+  max-width: 44rem;
+  margin-top: 0.875rem;
+}
+
 @media (min-width: 62rem) {
-  .with-side {
+  .bench:has(.bench-side) {
     grid-template-columns: minmax(0, 1fr) 17rem;
     align-items: start;
   }
+
+  .bench-side .bench-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.bench-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  margin-top: 1rem;
+}
+
+.bench-caption {
+  flex: 1 1 20rem;
+  max-width: 46em;
+  font-size: 0.875rem;
+  color: var(--ink-secondary);
+}
+
+.bench-foot .text-button {
+  margin-left: auto;
+}
+
+/* One chart of several lines, where a row of small charts would not fit. */
+.one-chart {
+  margin-top: 0.5rem;
+}
+
+.panel-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
 }
 
 /* What the experiment found, in the reader's own settings. */
@@ -1536,6 +1948,10 @@ tbody tr:last-child > * {
   max-width: 44rem;
   margin-top: 0.875rem;
   font-size: 0.875rem;
+}
+
+#lab-fig-shares .bench-controls {
+  max-width: 44rem;
 }
 
 .bar-row {
@@ -1656,6 +2072,35 @@ tbody tr:last-child > * {
   color: var(--ink-secondary);
 }
 
+/* The sentence a lesson comes down to. */
+.idea > .takeaway {
+  font-size: 1.125rem;
+  font-weight: 620;
+  font-stretch: 94%;
+  line-height: 1.4;
+}
+
+/* Whether a figure's numbers are made up or measured, said the same way every time. */
+.data-kind {
+  margin-right: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.resume {
+  margin-top: 0.875rem;
+  padding: 0.625rem 0 0;
+  border-top: 1px dashed var(--rule);
+  font-size: 0.9375rem;
+}
+
+.resume .step-quiet {
+  margin-left: 0.5rem;
+}
+
 /* A figure to step through sits in a frame of two rules, so it reads as one
    object with its captions and its button. */
 .lesson-figure {
@@ -1756,20 +2201,27 @@ tbody tr:last-child > * {
   font-variant-numeric: tabular-nums;
 }
 
+/* Above the caption, how far through the figure the reader is. Under it, the way back and the way on. */
 .step-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
+  align-items: stretch;
+  gap: 0.5rem;
   margin-top: 0.875rem;
 }
 
-.step-row .step-next {
+.step-row .quiet-button {
   height: 2.75rem;
-  padding: 0 1.25rem;
   font-size: 1rem;
   font-weight: 600;
+}
+
+.step-row .step-next {
+  flex: 0 1 22rem;
+  justify-content: center;
+  padding: 0 1.25rem;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: center;
 }
 
 .step-play {
@@ -1789,16 +2241,51 @@ tbody tr:last-child > * {
   width: 100%;
   height: 2.75rem;
   margin: 0;
-  accent-color: var(--ink);
 }
 
-.step-where {
+.step-progress {
   display: flex;
   align-items: center;
-  gap: 0.25rem 0.75rem;
-  font-size: 0.875rem;
+  gap: 0.75rem;
+  min-height: 2rem;
+  max-width: 40rem;
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
   color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
+}
+
+.step-pips {
+  display: flex;
+  gap: 3px;
+}
+
+.step-pips span {
+  width: 1.125rem;
+  height: 3px;
+  border-radius: 1.5px;
+  background: var(--axis);
+}
+
+.step-pips .is-seen {
+  background: var(--ink-secondary);
+}
+
+.step-pips .is-current {
+  background: var(--ink);
+}
+
+.step-progress .step-quiet {
+  margin-left: auto;
+}
+
+.step-progress + .step-text {
+  margin-top: 0.125rem;
+}
+
+.step-row .step-back:disabled {
+  border-color: var(--rule);
 }
 
 .step-quiet {
@@ -1820,37 +2307,47 @@ tbody tr:last-child > * {
   cursor: default;
 }
 
-/* An optional guess before a step, and what came of it after. It sits under
-   the button, so the button never moves. */
+/* A guess to make before pressing the button, and what came of it after. */
 .predict {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem 0.75rem;
-  min-height: 2.5rem;
-  margin-top: 0.75rem;
-  padding-top: 0.625rem;
-  border-top: 1px dashed var(--rule);
-  font-size: 0.875rem;
+  gap: 0.5rem 0.875rem;
+  margin-top: 0.875rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border);
+  font-size: 0.9375rem;
 }
 
 .predict-question {
-  flex: 1 1 16rem;
-  color: var(--ink-secondary);
+  flex: 1 1 18rem;
+  max-width: 40rem;
+}
+
+.predict-question strong,
+.predict-outcome strong {
+  font-weight: 650;
 }
 
 .predict .choices .quiet-button {
-  height: 2rem;
-  font-size: 0.875rem;
+  height: 2.25rem;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: left;
 }
 
 .predict-outcome {
+  max-width: 44rem;
   color: var(--ink-secondary);
 }
 
 .predict-outcome strong {
   color: var(--ink);
-  font-weight: 650;
+}
+
+.experiment > .predict {
+  margin-top: 1rem;
+  padding: 0.75rem 0 0;
 }
 
 /* The invented fleet under the invented ocean */
@@ -1882,8 +2379,12 @@ tbody tr:last-child > * {
   font-variant-numeric: tabular-nums;
 }
 
+.bias-controls.step-play {
+  max-width: none;
+}
+
 .bias-controls.step-play input[type="range"] {
-  height: 2rem;
+  height: 2.25rem;
 }
 
 .real-link a + a {
@@ -2224,36 +2725,541 @@ tbody tr:last-child > * {
   overflow-wrap: anywhere;
 }
 
+/* The bar a phone shows in place of the settings: what is on the charts, and a way to change it. */
+.viewbar {
+  display: none;
+}
+
+/* Two things that open over the page: the settings, as a sheet from the bottom
+   edge, and a chart given the whole screen. */
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 34rem;
+  max-height: min(86dvh, calc(100dvh - 3rem));
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: 0 -8px 30px rgba(8, 16, 24, 0.2);
+  overflow: hidden;
+}
+
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet::backdrop {
+  background: rgba(8, 16, 24, 0.5);
+}
+
+.sheet-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem var(--gutter);
+  border-bottom: 1px solid var(--rule);
+}
+
+.sheet-head h2 {
+  font-size: 1.125rem;
+}
+
+.sheet-head .quiet-button {
+  height: 2.75rem;
+  padding: 0 1.125rem;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--page);
+  font-weight: 600;
+}
+
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--gutter) calc(1.25rem + env(safe-area-inset-bottom));
+}
+
+/* In the sheet the settings read down the page, one to a row. */
+.sheet .toolbar {
+  position: static;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 1.125rem;
+  padding: 1rem 0 0;
+  border: 0;
+  font-size: 1rem;
+}
+
+.sheet .segmented {
+  display: flex;
+}
+
+.sheet .segmented button {
+  flex: 1 1 auto;
+  height: 2.75rem;
+  padding: 0 0.5rem;
+}
+
+.sheet select,
+.sheet input[type="number"] {
+  height: 2.75rem;
+  font-size: 1rem;
+}
+
+.sheet select {
+  width: 100%;
+}
+
+.sheet input[type="number"] {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.sheet .more-options,
+.sheet .more-options[open],
+.sheet .control-end {
+  order: 0;
+  align-self: stretch;
+  margin-left: 0;
+}
+
+.sheet .more-options {
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+.sheet .more-options summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.sheet .options {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 1.125rem;
+  padding-top: 0.5rem;
+}
+
+.sheet .control-row {
+  flex-wrap: wrap;
+}
+
+.sheet .check {
+  flex: 1 1 100%;
+  min-height: 2.75rem;
+  margin-right: 0;
+}
+
+.sheet .check input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.sheet .control-end {
+  order: 10;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.sheet .control-end .text-button {
+  align-self: flex-start;
+  min-height: 2.75rem;
+  font-size: 0.9375rem;
+}
+
+.expanded {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--page);
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.expanded::backdrop {
+  background: var(--page);
+}
+
+.expanded-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: max(0.625rem, env(safe-area-inset-top)) max(0.875rem, env(safe-area-inset-right))
+    max(0.5rem, env(safe-area-inset-bottom)) max(0.875rem, env(safe-area-inset-left));
+}
+
+/* A phone held upright shows the chart on its side, so that it has the long edge to run along. */
+.expanded-frame[data-turned] {
+  left: 100%;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  padding: max(0.625rem, env(safe-area-inset-right)) max(0.875rem, env(safe-area-inset-bottom))
+    max(0.5rem, env(safe-area-inset-left)) max(0.875rem, env(safe-area-inset-top));
+  transform: rotate(90deg);
+  transform-origin: 0 0;
+}
+
+.expanded-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem 1rem;
+}
+
+.expanded-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.expanded-title {
+  font-size: 1rem;
+  font-weight: 680;
+  font-stretch: 90%;
+  line-height: 1.25;
+}
+
+.expanded-sub {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.expanded-head .quiet-button {
+  flex: none;
+  height: 2.75rem;
+  padding: 0 1rem;
+  font-weight: 600;
+}
+
+.expanded .legend {
+  flex: none;
+  margin: 0.125rem 0;
+  font-size: 0.8125rem;
+}
+
+.expanded .legend-item {
+  min-height: 1.5rem;
+}
+
+.expanded-plot {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.expanded-plot > .plot,
+.expanded-plot > .map-plot {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+}
+
+.expanded-plot svg {
+  touch-action: none;
+}
+
+.expanded-plot .map-plot svg {
+  width: 100%;
+  height: 100%;
+}
+
+.expanded-scale {
+  flex: 0 1 20rem;
+  min-width: 0;
+  font-size: 0.6875rem;
+  color: var(--ink-secondary);
+}
+
+.expanded-note .scale-keys {
+  padding-bottom: 0;
+}
+
+.expanded-note {
+  flex: none;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--ink-secondary);
+}
+
 @media (max-width: 40rem) {
+  /* The four views are a bar along the bottom edge, where a thumb is. */
+  .page {
+    padding-top: 0.25rem;
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
   .masthead {
-    flex-wrap: wrap;
-    gap: 0 1rem;
+    gap: 1rem;
+    padding-bottom: 0.25rem;
   }
 
   .views {
-    order: 1;
-    flex-basis: 100%;
-    gap: 1.25rem;
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 8;
+    gap: 0;
     margin: 0;
-    overflow-x: auto;
+    padding: 0 max(0.25rem, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(0.25rem, env(safe-area-inset-left));
+    border-top: 1px solid var(--rule);
+    background: var(--page);
+  }
+
+  .views a {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.125rem;
+    margin-top: -1px;
+    padding: 0 0.375rem;
+    border-top: 2px solid transparent;
+    border-bottom: 0;
+    font-size: 0.9375rem;
+  }
+
+  .views a[aria-current="page"] {
+    border-top-color: var(--ink);
+    font-weight: 700;
   }
 
   .masthead > .quiet-button {
     margin-left: auto;
-    height: 2rem;
+    height: 2.25rem;
+    border-color: transparent;
+    padding: 0 0.25rem;
+    color: var(--ink-secondary);
     font-size: 0.875rem;
+  }
+
+  .lede {
+    padding-top: 0.875rem;
+  }
+
+  .deck-long {
+    display: none;
+  }
+
+  .deck-short {
+    display: block;
+  }
+
+  .deck {
+    font-size: 1rem;
+  }
+
+  /* Typing in a field smaller than this makes a phone zoom in on it. */
+  select,
+  input[type="number"],
+  input[type="text"] {
+    font-size: 1rem;
+  }
+
+  /* The settings fold into a bar that says what is on show. */
+  #the-data > .toolbar {
+    display: none;
+  }
+
+  .viewbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: calc(100% + 2 * var(--gutter));
+    min-height: 3rem;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
+    border: 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    background: var(--page);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.9375rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .viewbar-summary {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .viewbar-action {
+    flex: none;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  /* One slim bar stays at the top of a phone, so a section a link opens stops just under it. */
+  html {
+    scroll-padding-top: 0;
+  }
+
+  .question,
+  .experiment {
+    margin-top: 2.25rem;
+    padding-top: 1.25rem;
+    scroll-margin-top: 3rem;
+  }
+
+  .part {
+    scroll-margin-top: 3rem;
+  }
+
+  .idea,
+  .idea h4 {
+    scroll-margin-top: 3.75rem;
+  }
+
+  .prose section {
+    scroll-margin-top: 0.5rem;
+  }
+
+  #q-observations {
+    padding-top: 1rem;
+  }
+
+  /* A figure reads: what it shows, its key, the chart, what the chart comes to, then the small print. */
+  .figure {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .figure-main,
+  .figure-head {
+    display: contents;
+  }
+
+  .figure-sub,
+  .figure-head > div:first-child {
+    flex: none;
+    font-size: 0.875rem;
+  }
+
+  .figure-actions {
+    order: 9;
+    gap: 0 1.25rem;
+    margin: 0.25rem 0 0;
+  }
+
+  .figure > figcaption,
+  .figure-main ~ figcaption {
+    order: 8;
+  }
+
+  .with-rail {
+    gap: 0;
+  }
+
+  .with-rail > .rail {
+    order: 7;
+    margin-top: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .with-rail > figcaption {
+    margin-top: 0.75rem;
+  }
+
+  .label-long {
+    display: none;
+  }
+
+  .expand-button {
+    display: inline-block;
+  }
+
+  .legend {
+    margin-top: 0.375rem;
+    font-size: 0.875rem;
+  }
+
+  .legend-group + .legend-group {
+    margin-left: 0;
+  }
+
+  .legend-group.is-folded {
+    display: none;
+  }
+
+  .legend-more {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.875rem;
+    padding: 0 0.375rem;
+    border: 0;
+    background: none;
+    color: var(--ink-secondary);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: var(--axis);
+    text-underline-offset: 0.22em;
+    cursor: pointer;
   }
 
   .control-end {
     margin-left: 0;
   }
 
-  .figure-actions {
-    margin-left: 0;
+  /* The map's settings: one to a row, so that a choice is never cut short. */
+  .map-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
   }
 
-  .legend-group + .legend-group {
-    margin-left: 0;
+  .map-controls > .map-year {
+    max-width: none;
+  }
+
+  .map-controls select {
+    width: 100%;
   }
 
   /* Eleven edge labels don't fit a phone; keep every other one. */
@@ -2261,19 +3267,160 @@ tbody tr:last-child > * {
     visibility: hidden;
   }
 
-  /* The button for the next step is the full width of the figure, under the thumb. */
-  .step-row .step-next,
-  .step-play {
-    flex: 1 0 100%;
+  /* Tables: tighter, and the row's name may take two lines so the numbers stay on screen. */
+  table {
+    font-size: 0.875rem;
+  }
+
+  th,
+  td {
+    padding: 0.4375rem 0.5rem;
+  }
+
+  tbody th:first-child,
+  tbody td:first-child {
+    min-width: 6.5rem;
+    white-space: normal;
+  }
+
+  .table-view th:first-child,
+  .table-view td:first-child {
+    padding-left: 0.5rem;
+  }
+
+  /* The notes at the foot of the data fold under their headings. */
+  .explainers {
+    gap: 0;
+    margin-top: 1.25rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .explainers > details {
+    margin-top: 0;
+    padding: 0;
+    scroll-margin-top: 3.5rem;
+  }
+
+  .method-notes.fold {
+    margin-top: 1.25rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .method-notes.fold + .explainers {
+    margin-top: 0;
+  }
+
+  .fold > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3rem;
+    cursor: pointer;
+  }
+
+  .fold > summary::after {
+    content: "+";
+    flex: none;
+    width: 1.25rem;
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--ink-secondary);
+    text-align: center;
+  }
+
+  .fold[open] > summary::after {
+    content: "\2212";
+  }
+
+  .fold[open] {
+    padding-bottom: 1.25rem;
+  }
+
+  .fold[open] > summary + * {
+    margin-top: 0;
+  }
+
+  /* The Lab: the chart, its numbers and its controls in one screen. */
+  .bench {
+    gap: 0.75rem;
+    padding: 0.625rem 0 0.875rem;
+  }
+
+  .bench-controls {
+    gap: 0.75rem 1rem;
+    margin-right: calc(-0.5 * var(--gutter));
+    margin-left: calc(-0.5 * var(--gutter));
+    padding: 0.625rem calc(0.5 * var(--gutter)) 0.75rem;
+  }
+
+  .bench-controls .control {
+    flex: 1 1 100%;
     max-width: none;
   }
 
-  .step-where {
-    flex: 1;
+  .bench-controls .control:has(input[type="range"]) {
+    flex-basis: 100%;
+    max-width: none;
   }
 
-  .step-count {
-    margin-left: auto;
+  .bench-controls .control-row .quiet-button {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 0 0.5rem;
+  }
+
+  .readout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 1rem;
+  }
+
+  .readout.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem 0.75rem;
+  }
+
+  .readout dd {
+    font-size: 1.1875rem;
+  }
+
+  .side-map {
+    max-width: none;
+  }
+
+  .bench-foot .text-button {
+    margin-left: 0;
+  }
+
+  .pager-next {
+    flex: 1 1 100%;
+  }
+
+  /* The walkthrough: the way on is the width of the figure, under the thumb. */
+  .step-row .step-next,
+  .step-play {
+    flex: 1 1 auto;
+    max-width: none;
+  }
+
+  .predict .choices {
+    display: flex;
+    flex: 1 1 100%;
+  }
+
+  .predict .choices .quiet-button {
+    flex: 1 1 0;
+    justify-content: center;
+    height: auto;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.5rem;
+    text-align: center;
+  }
+
+  .predict .choices {
+    align-items: stretch;
+    gap: 0.375rem;
   }
 
   /* Three keys take two lines here; hold the room so the chart doesn't jump when the third arrives. */
@@ -2289,6 +3436,10 @@ tbody tr:last-child > * {
 
   .box-fact {
     font-size: 0.8125rem;
+  }
+
+  .colophon {
+    margin-top: 2.5rem;
   }
 }
 
@@ -2311,8 +3462,13 @@ tbody tr:last-child > * {
   }
 
   .text-button,
-  button.legend-item {
+  button.legend-item,
+  .legend-more {
     min-height: 2.75rem;
+  }
+
+  .legend {
+    gap: 0 0.375rem;
   }
 
   .views a {
@@ -2332,7 +3488,8 @@ tbody tr:last-child > * {
   }
 
   .predict .choices .quiet-button {
-    height: 2.75rem;
+    min-height: 2.75rem;
+    height: auto;
   }
 
   .check,
@@ -2344,8 +3501,23 @@ tbody tr:last-child > * {
     min-height: 2.75rem;
   }
 
-  .bench input[type="range"],
-  .map-year input[type="range"] {
+  input[type="range"] {
+    height: 2.75rem;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-top: calc(2px - 0.875rem);
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .range-nudge {
+    width: 2.75rem;
     height: 2.75rem;
   }
 }

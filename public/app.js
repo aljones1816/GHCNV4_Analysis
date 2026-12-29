@@ -2,6 +2,7 @@ import { LINE_STYLES, chartToPng, createChart, formatNumber, readTheme } from '.
 import { bandName, createHeat } from './heat.js';
 import { boxName, createMap } from './map.js';
 import { createChapters } from './nav.js';
+import { createSheet, nudgeRanges, openExpanded, phone, reveal, setUpFolds } from './ui.js';
 import {
   changeAlong, correlation, describe, difference, isNumber, linearTrend, movingAverage, periodMeans, rebaselineMonthly, yearToDate,
 } from './stats.js';
@@ -98,7 +99,7 @@ const DEFAULT_REGION = 'combined';
 
 // Settings that belong to the Lab. They live in the same address as the rest,
 // so that a link to an experiment reopens it as it was left.
-const LAB_KEYS = ['lsurf', 'keep', 'omit', 'seed', 'cover', 'shares', 'ref', 'lfrom', 'lto'];
+const LAB_KEYS = ['lsurf', 'keep', 'omit', 'seed', 'cover', 'shares', 'ref', 'lfrom', 'lto', 'lstart'];
 
 const state = {
   region: DEFAULT_REGION,
@@ -362,6 +363,18 @@ function setUpFigure(key, { label, fileStem, title }) {
   });
   part('download-csv').addEventListener('click', () => downloadCsv(figure));
   part('download-png').addEventListener('click', () => downloadPng(figure));
+  part('expand').addEventListener('click', () => {
+    const model = figure.model;
+    if (!model || !model.layers.length) return;
+    openExpanded({
+      title,
+      subtitle: `${figure.subtitle.textContent}${model.readoutNote ? ` Showing the ${model.readoutNote}.` : ''}`,
+      legend: model.table.map((line) => element('span', { className: 'legend-item' }, [legendKey(line.color, line), line.name])),
+      draw(mount) {
+        createChart(mount, { label, shape: { fill: true } }).update(model, readTheme());
+      },
+    });
+  });
 
   figures[key] = figure;
 }
@@ -370,7 +383,7 @@ function renderFigure(figure, model, theme, emptyMessage) {
   figure.model = model;
   const nothingToDraw = model.layers.length === 0;
   const problem = emptyMessage
-    || (nothingToDraw ? 'Under More options, turn on the values, a smoothing window or the trend to draw the lines.' : '');
+    || (nothingToDraw ? `${phone.matches ? 'Tap Change, then More options, and' : 'Under More options,'} turn on the values, a smoothing window or the trend to draw the lines.` : '');
 
   figure.message.textContent = problem;
   figure.message.hidden = !problem;
@@ -388,6 +401,9 @@ function legendKey(color, style = {}) {
   key.style.setProperty('--key', color);
   return key;
 }
+
+// Whether the reader has opened or shut the list of records to compare with; null until they do.
+let compareOpen = null;
 
 /** The first chart's legend is also its switches: this site's two records, then the ones to compare them with. */
 function renderSeriesLegend(figure, theme) {
@@ -413,10 +429,19 @@ function renderSeriesLegend(figure, theme) {
   const others = available.filter((series) => !own.includes(series));
   const groups = [element('span', { className: 'legend-group' }, own.map(button))];
   if (others.length) {
-    groups.push(element('span', { className: 'legend-group' }, [
+    // On a phone the records to compare with wait behind one word, unless one of them is on the chart.
+    const open = compareOpen ?? others.some((series) => state.visible.has(series.id));
+    const more = element('button', { type: 'button', className: 'legend-more', textContent: open ? 'Fewer' : 'Compare with…' });
+    more.setAttribute('aria-expanded', String(open));
+    more.addEventListener('click', () => {
+      compareOpen = !open;
+      renderSeriesLegend(figure, theme);
+      figure.legend.querySelector('.legend-more').focus();
+    });
+    groups.push(element('span', { className: `legend-group${open ? '' : ' is-folded'}` }, [
       element('span', { className: 'legend-label', textContent: 'Compare with' }),
       ...others.map(button),
-    ]));
+    ]), more);
   }
   figure.legend.replaceChildren(...groups);
 }
@@ -478,15 +503,29 @@ function renderHeadline(points, theme) {
   if (!changes) return;
   const { raw, adjusted, gap } = changes;
 
-  const result = (label, color, value) => element('div', {}, [
-    element('dt', {}, [...(color ? [legendKey(color)] : []), label]),
-    element('dd', { textContent: signed(value) }),
-  ]);
+  // Each change is also a bar from zero, all three on one scale, so the eye can
+  // weigh the difference against the whole before reading a digit.
+  const low = Math.min(0, raw, adjusted);
+  const reach = Math.max(0, raw, adjusted) - low || 1;
+  const percent = (value) => `${(((value - low) / reach) * 100).toFixed(2)}%`;
+  const width = (value) => `${((Math.abs(value) / reach) * 100).toFixed(2)}%`;
+  const result = (label, color, value, from, isGap = false) => {
+    const fill = element('span');
+    fill.style.setProperty('--from', percent(from));
+    fill.style.setProperty('--size', width(value));
+    if (color) fill.style.setProperty('--key', color);
+    const bar = element('span', { className: 'result-bar' }, [fill]);
+    bar.setAttribute('aria-hidden', 'true');
+    return element('div', { className: `result-row${isGap ? ' is-gap' : ''}` }, [
+      element('dt', {}, [...(color ? [legendKey(color)] : []), label]),
+      element('dd', {}, [element('span', { className: 'result-value', textContent: signed(value) }), bar]),
+    ]);
+  };
   byId('headline-span').textContent = `${regionName()}, ${rangeLabel()}, ${PERIODS[state.period].phrase}`;
   byId('headline-results').replaceChildren(
-    result('Unadjusted', theme.series[RAW_ID], raw),
-    result('Adjusted', theme.series[ADJUSTED_ID], adjusted),
-    result('Adjusted minus unadjusted', null, gap),
+    result('Unadjusted', theme.series[RAW_ID], raw, Math.min(0, raw)),
+    result('Adjusted', theme.series[ADJUSTED_ID], adjusted, Math.min(0, adjusted)),
+    result('Adjusted minus unadjusted', null, gap, Math.min(raw, adjusted), true),
   );
 
   const size = `${formatNumber(Math.abs(gap), 2)}${DEGREES}`;
@@ -660,8 +699,28 @@ function setUpSurfaces() {
     return entry;
   });
   part('panels').replaceChildren(...panels.map(({ panel }) => panel));
-  figures.surfaces = { root, subtitle: part('subtitle'), caption: part('caption'), table: part('table'), panels };
+
+  // Three charts side by side do not fit a phone, and three in a stack cannot
+  // be compared by eye. There the three lines share one chart instead.
+  const together = part('together');
+  figures.surfaces = {
+    root, subtitle: part('subtitle'), caption: part('caption'), table: part('table'), panels,
+    row: part('panels'),
+    together,
+    legend: together.querySelector('[data-role="legend"]'),
+    links: together.querySelector('[data-role="links"]'),
+    chart: createChart(together.querySelector('[data-role="plot"]'), { label: '', shape: { ratio: 0.62, least: 220, most: 300 } }),
+  };
+  phone.addEventListener('change', render);
 }
+
+// How the three surfaces are told apart where they share a chart: by dash, as
+// everywhere on this site that lines of one kind sit together.
+const SURFACE_LINES = {
+  combined: { name: 'Land and ocean', short: 'Both' },
+  land: { name: 'Land', short: 'Land', dash: 'long', thin: true },
+  ocean: { name: 'Ocean', short: 'Ocean', dash: 'short', thin: true },
+};
 
 function renderSurfaces(points, theme) {
   const figure = figures.surfaces;
@@ -689,8 +748,13 @@ function renderSurfaces(points, theme) {
   const everything = shown.flatMap(({ values }) => values.filter(isNumber));
   const reach = Math.max(0.2, ...everything.map(Math.abs)) * 1.08;
   const rows = [];
+  const compact = phone.matches;
+  figure.row.hidden = compact;
+  figure.together.hidden = !compact;
   for (const { entry, values, changes } of shown) {
     const name = SURFACES[entry.which].name;
+    if (changes) rows.push([name, signed(changes.raw), signed(changes.adjusted), signed(changes.gap)]);
+    if (compact) continue;
     const fit = linearTrend(xs, values);
     const line = fit ? xs.map((x) => (x >= fit.firstYear && x <= fit.lastYear ? fit.at(x) : null)) : null;
     entry.heading.textContent = name;
@@ -713,10 +777,42 @@ function renderSurfaces(points, theme) {
       rows: [{ name: 'Adjusted minus unadjusted', color: theme.ink, values }],
       pointNoun: PERIODS[state.period].noun,
     }, theme);
-    if (changes) rows.push([name, signed(changes.raw), signed(changes.adjusted), signed(changes.gap)]);
   }
 
-  figure.subtitle.textContent = `Adjusted minus unadjusted for the same latitudes on each surface, ${rangeLabel()}, in °C. All panels share one scale; the dashed line is the fitted trend of the difference.`;
+  if (compact) {
+    // The combined line goes last so that it is drawn on top.
+    const lines = [...shown].sort((a, b) => (a.entry.which === 'combined') - (b.entry.which === 'combined'))
+      .map(({ entry, values }) => ({ id: entry.which, color: theme.ink, values, ...SURFACE_LINES[entry.which] }));
+    figure.legend.replaceChildren(
+      ...lines.map((line) => element('span', { className: 'legend-item' }, [legendKey(line.color, line), line.name])),
+    );
+    figure.chart.update({
+      label: 'Line chart of the adjusted record minus the unadjusted record on each surface.',
+      xs,
+      labels,
+      domain: [xs[0], xs[xs.length - 1]],
+      range: [-reach, reach],
+      layers: lines.map((line) => ({ id: line.id, color: line.color, kind: 'annual', dash: line.dash, thin: line.thin, values: line.values })),
+      rows: [...lines].reverse().map((line) => ({ name: line.name, color: line.color, dash: line.dash, values: line.values })),
+      endLabels: lines.map((line) => ({ id: line.id, text: line.short })),
+      pointNoun: PERIODS[state.period].noun,
+    }, theme);
+    figure.links.replaceChildren(...shown.filter(({ entry }) => entry.which !== surface()).map(({ entry }) => {
+      const open = element('button', {
+        type: 'button', className: 'text-button', textContent: `Show ${SURFACES[entry.which].name.toLowerCase()} in every chart`,
+      });
+      open.addEventListener('click', () => {
+        state.region = entry.region.id;
+        render();
+        byId('q-observations').scrollIntoView();
+      });
+      return open;
+    }));
+  }
+
+  figure.subtitle.textContent = compact
+    ? `Adjusted minus unadjusted for the same latitudes on each surface, ${rangeLabel()}, in °C.`
+    : `Adjusted minus unadjusted for the same latitudes on each surface, ${rangeLabel()}, in °C. All panels share one scale; the dashed line is the fitted trend of the difference.`;
   figure.table.replaceChildren(simpleTable(
     ['Change along the trend', 'Unadjusted', 'Adjusted', 'Adjusted minus unadjusted'], rows,
   ));
@@ -1003,6 +1099,7 @@ function renderMap(theme) {
     figure.caption.textContent = '';
     figure.legend.replaceChildren();
     figure.root.querySelector('[data-role="download-csv"]').disabled = true;
+    figure.root.querySelector('[data-role="expand"]').disabled = true;
     loadGrid(surface());
     return;
   }
@@ -1047,7 +1144,8 @@ function renderMap(theme) {
   byId('map-year-value').textContent = state.mapYear;
 
   const number = (value) => `${formatNumber(value, 2, { sign: true })} ${unit}`;
-  figure.map.update({
+  figure.shown = { edges, unit, ends, missing };
+  figure.model = {
     lat: grid.lat,
     lon: grid.lon,
     values,
@@ -1070,7 +1168,8 @@ function renderMap(theme) {
       }
       return { title: `${boxName(grid.lat[box], grid.lon[box])}, ${when}`, lines };
     },
-  }, theme);
+  };
+  figure.map.update(figure.model, theme);
 
   // Two different measures of how full the map is: a count of boxes, and their share of the area.
   let filled = 0;
@@ -1088,6 +1187,7 @@ function renderMap(theme) {
     + `They hold ${formatNumber((100 * areaFilled) / areaAll, 0)}% of the ${words().area} area: the map draws every box the same size, but boxes near the poles are smaller and count for less. `
     + 'Hatched boxes have no data and are left out of the averages.';
   figure.root.querySelector('[data-role="download-csv"]').disabled = false;
+  figure.root.querySelector('[data-role="expand"]').disabled = false;
 }
 
 function setUpMap() {
@@ -1143,6 +1243,24 @@ function setUpMap() {
     });
     saveFile(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' }), figure.fileName);
   });
+  part('expand').addEventListener('click', () => {
+    const figure = figures.map;
+    if (!figure || !figure.model) return;
+    const theme = readTheme();
+    const { edges, unit, ends, missing } = figure.shown;
+    const [scale, keys] = scaleLegend(edges, theme, unit, ends, missing);
+    openExpanded({
+      title: figure.title.textContent,
+      subtitle: figure.subtitle.textContent,
+      scale,
+      foot: [keys],
+      aspect: 2,
+      plotClass: 'plot map-plot',
+      draw(mount) {
+        createMap(mount).update(figure.model, theme);
+      },
+    });
+  });
 
   // From here on every render draws the map, fetching the data of the surface on show if it has to.
   const loadMap = () => {
@@ -1160,6 +1278,8 @@ function setUpMap() {
       map: createMap(mount),
       values: [],
       fileName: '',
+      model: null,
+      shown: null,
     };
     render();
   };
@@ -1268,6 +1388,13 @@ function syncControls() {
     const from = button.dataset.from === 'all' ? firstYear() : Number(button.dataset.from);
     button.setAttribute('aria-pressed', String(state.from === from && state.to === last));
   }
+
+  // What the charts are showing, in a line: the place, the years, and whatever is not as the page opens.
+  const extras = [];
+  if (state.period !== 'year') extras.push(PERIODS[state.period].phrase);
+  if (state.smoothing > 0) extras.push(`${state.smoothing}-year average`);
+  if (state.baseline.join('-') !== '1961-1990') extras.push(`from ${baselineLabel()}`);
+  byId('settings-summary').textContent = [regionName(), rangeLabel(), ...extras].join(' \u00b7 ');
 }
 
 function setUpControls() {
@@ -1351,6 +1478,13 @@ function setUpControls() {
     render();
   });
 
+  // On a phone the settings open in a sheet over the charts, which redraw behind it.
+  const sheet = createSheet({ id: 'settings-sheet', title: 'What the charts show' });
+  const opener = byId('open-settings');
+  opener.addEventListener('click', () => {
+    if (!sheet.open(byId('controls'), opener)) byId('controls').scrollIntoView();
+  });
+
   const copy = byId('copy-link');
   copy.addEventListener('click', async () => {
     let done = false;
@@ -1429,6 +1563,80 @@ const pageHost = {
   },
 };
 
+/**
+ * How far the reader has got through the walkthrough, kept on their device so
+ * that a second visit can pick up where the first one stopped. A lesson is
+ * finished when its figure has been stepped to the end.
+ */
+function readingProgress(root) {
+  const KEY = 'walkthrough';
+  const lessons = [...root.querySelectorAll('.idea[data-nav]')];
+  const known = new Set(lessons.map((lesson) => lesson.id));
+  let saved = { done: [], last: null };
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY));
+    if (stored && Array.isArray(stored.done)) {
+      saved = { done: stored.done.filter((id) => known.has(id)), last: known.has(stored.last) ? stored.last : null };
+    }
+  } catch (error) {
+    // No storage, or something else's data under the key: start afresh.
+  }
+  const save = () => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(saved));
+    } catch (error) {
+      // Private browsing can refuse storage; the progress still holds for this visit.
+    }
+  };
+
+  let chapters = null;
+  const note = byId('resume');
+  // Offer the way back in once, when the page opens, to a reader who left part-way.
+  const offer = () => {
+    if (!saved.done.length) return;
+    const next = lessons.find((lesson) => !saved.done.includes(lesson.id));
+    const again = element('button', { type: 'button', className: 'step-quiet', textContent: 'Start over' });
+    again.addEventListener('click', () => {
+      saved = { done: [], last: null };
+      save();
+      chapters?.setDone([]);
+      note.hidden = true;
+    });
+    note.replaceChildren(...(next
+      ? [
+        `You have finished ${saved.done.length} of the ${lessons.length} lessons on this device. `,
+        element('a', { href: `#${next.id}`, textContent: `Continue with \u201c${next.dataset.nav}\u201d` }),
+      ]
+      : [`You have finished all ${lessons.length} lessons on this device.`]), again);
+    note.hidden = false;
+  };
+  offer();
+
+  /** The lesson holding `node` has been stepped through to its end. */
+  const finish = (node) => {
+    const lesson = node.closest('.idea[data-nav]');
+    if (!lesson || saved.done.includes(lesson.id)) return;
+    saved.done.push(lesson.id);
+    save();
+    chapters?.setDone(saved.done);
+  };
+  return {
+    attach(list) {
+      chapters = list;
+      chapters.setDone(saved.done);
+    },
+    finish,
+    visit(section) {
+      if (!section || !known.has(section.id)) return;
+      // A lesson with nothing to step through is finished by being read.
+      if (!section.querySelector('.steps')) finish(section);
+      if (saved.last === section.id) return;
+      saved.last = section.id;
+      save();
+    },
+  };
+}
+
 function setUpViews() {
   const links = [...document.querySelectorAll('.views a')];
   VIEWS.data.title = document.title;
@@ -1455,6 +1663,8 @@ function setUpViews() {
       if (!target || target === roots[name]) {
         if (changed) window.scrollTo(0, 0);
       } else {
+        // A note that is folded under its heading opens when a link asks for it.
+        reveal(target);
         target.scrollIntoView();
       }
       chapters[name]?.refresh();
@@ -1463,15 +1673,19 @@ function setUpViews() {
     // The Lab and the walkthrough are only fetched and drawn when someone opens them.
     if (name === 'explain') {
       building.explain ??= import('./explain.js').then((module) => {
-        explainer = module.createExplainer(roots.explain, pageHost);
-        chapters.explain = createChapters(byId('explain-nav'), roots.explain, { label: 'Chapter', home: 'how-it-works' });
+        const progress = readingProgress(roots.explain);
+        explainer = module.createExplainer(roots.explain, { ...pageHost, onDone: progress.finish });
+        chapters.explain = createChapters(byId('explain-nav'), roots.explain, {
+          label: 'Contents', noun: 'Lesson', home: 'how-it-works', onChange: progress.visit,
+        });
+        progress.attach(chapters.explain);
       });
       // The examples change the height of the page, so find the place once they are drawn.
       building.explain.then(settle).catch((error) => console.error(error));
     } else if (name === 'lab') {
       building.lab ??= import('./lab.js').then((module) => {
         lab = module.createLab(roots.lab, pageHost);
-        chapters.lab = createChapters(byId('lab-nav'), roots.lab, { label: 'Experiment', home: 'lab' });
+        chapters.lab = createChapters(byId('lab-nav'), roots.lab, { label: 'Experiments', noun: 'Experiment', home: 'lab' });
       });
       building.lab.then(() => {
         lab.render();
@@ -1690,11 +1904,13 @@ function renderSources() {
   byId('validation-note').textContent = `As a check on the sea surface, the unadjusted record is also rebuilt from a separate archive, NOAA’s ICOADS, with this site’s own method: `
     + `${count(sea.boxes_used)} boxes of ocean 2° on a side, each treated as a station. Over ${check.years} years the two versions of the global ocean average differ by `
     + `${formatNumber(check.rms, 2)}${DEGREES} from year to year (root mean square) and correlate at ${formatNumber(check.correlation, 3)}. The data refresh stops if they drift apart. `
-    + 'That reconstruction is the dashed line offered under “Compare with” in the first chart.';
+    + 'That reconstruction is the dashed line offered under “Compare with” in the first chart’s legend.';
 }
 
 async function start() {
   setUpTheme();
+  setUpFolds();
+  nudgeRanges();
   setUpViews();
   try {
     const response = await fetch('data/temperature.json');

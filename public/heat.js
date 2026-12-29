@@ -10,7 +10,7 @@
 //   label      accessible name for the whole picture
 //   describe   (yearIndex, bandIndex) => { title, lines: [text] } for the readout
 
-import { svgElement } from './chart.js';
+import { localPoint, readoutGestures, svgElement } from './chart.js';
 import { isNumber } from './stats.js';
 
 const FONT = 'Archivo, system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -104,7 +104,7 @@ export function createHeat(container) {
     svgElement('line', { x1: plot.left, x2: plot.right, y1: plot.bottom, y2: plot.bottom, stroke: theme.axis, 'stroke-width': 1 }, svg);
     const first = model.years[0];
     const last = model.years[model.years.length - 1];
-    const maxLabels = Math.max(2, Math.floor((plot.right - plot.left) / 58));
+    const maxLabels = Math.max(2, Math.floor((plot.right - plot.left) / 46));
     const stride = [1, 2, 5, 10, 20, 25, 50].find((step) => (last - first) / step + 1 <= maxLabels) || 50;
     for (let year = Math.ceil(first / stride) * stride; year <= last; year += stride) {
       const x = plot.left + (year - first + 0.5) * cellWidth;
@@ -157,21 +157,17 @@ export function createHeat(container) {
 
   function onPointer(event) {
     if (!model) return;
-    const bounds = svg.getBoundingClientRect();
     const { plot, cellWidth, cellHeight, width } = layout;
-    const x = ((event.clientX - bounds.left) / bounds.width) * width;
-    const y = ((event.clientY - bounds.top) / bounds.height) * layout.height;
+    const { fx, fy } = localPoint(svg, event);
+    const x = fx * width;
+    const y = fy * layout.height;
     const year = Math.floor((x - plot.left) / cellWidth);
     const band = model.bands.length - 1 - Math.floor((y - plot.top) / cellHeight);
     if (year < 0 || year >= model.years.length || band < 0 || band >= model.bands.length) hide();
     else show(year, band, false);
   }
 
-  svg.addEventListener('pointermove', onPointer);
-  svg.addEventListener('pointerdown', onPointer);
-  svg.addEventListener('pointerleave', (event) => {
-    if (event.pointerType === 'mouse') hide();
-  });
+  readoutGestures(svg, container, onPointer, hide);
   svg.addEventListener('blur', hide);
   svg.addEventListener('keydown', (event) => {
     if (!model) return;

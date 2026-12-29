@@ -2,6 +2,11 @@
 // choice and works the record out again, so the reader can see how much the
 // answer depends on it.
 //
+// An experiment is laid out as a bench: its chart, the numbers the chart comes
+// to, and the controls that change them, close enough together to be watched
+// at once. Above the bench it asks for a prediction, which is optional; the
+// answer chosen sets the experiment up and is checked against the data.
+//
 // The first two redo the last step of the method (the area-weighted average of
 // the grid boxes) in the browser, from the same yearly grid files the map
 // uses. The others use series the pipeline has already computed, because they
@@ -12,6 +17,7 @@ import {
   coverageOf, coveragePercent, outsideAreas, parseRow, percentiles, randomBoxes, regionParts, regionalSeries, seededRandom,
 } from './gridmath.js';
 import { difference, isNumber, linearTrend, mean, periodMeans, rollingTrends } from './stats.js';
+import { nudgeRanges, phone } from './ui.js';
 
 const EN_DASH = '\u2013';
 const PLUS_MINUS = '\u00b1';
@@ -34,6 +40,15 @@ const METHODS = [
   { id: 'hemispheres', name: 'Hemispheres averaged separately (this site)', short: 'this site’s method', own: true },
 ];
 const INTERVALS = [[1900, null], [1940, 1975], [1980, null], [1998, 2012]];
+const COVER_YEARS = [1920, 1945, 1980];
+const START_YEARS = [1900, 1950, 1980];
+const DEFAULT_SHOWN = ['stations', 'hemispheres'];
+// Where the three surfaces share a chart they are told apart by dash, like the Data page's.
+const SURFACE_LINES = {
+  combined: { short: 'Both' },
+  land: { short: 'Land', dash: 'long', thin: true },
+  ocean: { short: 'Ocean', dash: 'short', thin: true },
+};
 const SHAPE = { ratio: 0.46, least: 240, most: 380 };
 const SMALL = { ratio: 0.6, least: 160, most: 220 };
 
@@ -46,6 +61,7 @@ function element(tag, properties = {}, children = []) {
 const signed = (value, decimals = 2) => `${formatNumber(value, decimals, { sign: true })}${DEGREES}`;
 const plain = (value, decimals = 2) => `${formatNumber(Math.abs(value), decimals)}${DEGREES}`;
 const whole = (value) => Math.round(value).toLocaleString('en-US');
+const lower = (words) => words[0].toLowerCase() + words.slice(1);
 
 function listWithAnd(items) {
   if (items.length <= 1) return items.join('');
@@ -109,8 +125,21 @@ export function createLab(root, host) {
 
   const state = {
     surface: 'combined', keep: 3, omit: new Set(), seed: 1, cover: null, shares: null, reference: '1991-2020', from: 1998, to: 2012,
+    start: null,
   };
-  const shown = new Set(['stations', 'hemispheres']);
+  const shown = new Set(DEFAULT_SHOWN);
+  const facts = {};    // experiment -> what its last drawing found, for the predictions to be checked against
+  const guesses = {};  // experiment -> { choice, right, text } once the reader has predicted
+
+  /** The numbers an experiment comes to, beside its controls: [label, value, note]. */
+  const readout = (id, items) => {
+    const list = byId(id);
+    list.classList.toggle('three', items.length === 3);
+    list.replaceChildren(...items.map(([label, value, note]) => element('div', {}, [
+      element('dt', { textContent: label }),
+      element('dd', {}, [value, ...(note ? [element('small', { textContent: note })] : [])]),
+    ])));
+  };
   const grids = {};   // surface -> { lat, lon, weight, fields, parts, all } once loaded, or 'loading' or 'failed'
   let land = null;
   let extra = null;   // lab.json, or 'failed'
@@ -139,6 +168,8 @@ export function createLab(root, host) {
     return panels;
   };
   const effectPanels = panelSet('lab-fig-effect', 3, 'h3');
+  const effectTogether = parts('lab-fig-effect')('together');
+  const effectChart = createChart(effectTogether.querySelector('[data-role="plot"]'), { label: '', shape: { ratio: 0.62, least: 220, most: 300 } });
   const processingPanels = panelSet('lab-fig-processing', 2, 'h4');
 
   /* ---------- What the page already has ---------- */
@@ -234,7 +265,7 @@ export function createLab(root, host) {
       legendItem(blue, exampleName),
       ...(draws > 1 ? [legendItem(blue, `Nine in ten of ${DRAWS} draws`, { swatch: true })] : []),
     );
-    part('caption').textContent = `Unadjusted ${words().name.toLowerCase()}, yearly, in °C from each box’s ${data().station_baseline.join(EN_DASH)} average. `
+    byId('lab-caption-sampling').textContent = `Unadjusted ${words().name.toLowerCase()}, yearly, in °C from each box’s ${data().station_baseline.join(EN_DASH)} average. `
       + 'A year is left blank when either hemisphere has no kept box with data.';
 
     const map = parts('lab-map-sampling');
@@ -247,8 +278,11 @@ export function createLab(root, host) {
     const sentences = [];
     const rises = series.map((each) => riseOver(g.years, each.values)).filter(Boolean).map((each) => each.rise);
     const complete = series.filter((each) => each.values.filter(isNumber).length >= g.years.length * 0.9);
+    const numbers = [];
+    facts.sampling = { full: full.rise, spread: null };
     if (left.length) {
       const remaining = riseOver(g.years, regionalSeries(g.fields, g.parts, allowed));
+      if (remaining) numbers.push(['Without the regions left out', signed(remaining.rise)]);
       const what = listWithAnd(left.map((each) => each.phrase));
       if (!remaining) {
         sentences.push(`Leaving out ${what} leaves a hemisphere with no data at all, so no global average can be made.`);
@@ -262,6 +296,8 @@ export function createLab(root, host) {
       const [p5, p50, p95] = percentiles(rises, [5, 50, 95]);
       const gaps = series.map((each) => typicalGap(each.values, g.all)).filter(isNumber);
       const [gap] = percentiles(gaps, [50]);
+      facts.sampling.spread = [p5, p95];
+      numbers.unshift([`With ${whole(count)} boxes`, `${formatNumber(p5, 2, { sign: true })} to ${signed(p95)}`, 'nine draws in ten']);
       sentences.push(`With ${whole(count)} boxes chosen at random, the change along the ${span} trend came out between ${signed(p5)} and ${signed(p95)} in nine of every ten draws, with ${signed(p50)} in the middle.`
         + `${left.length ? '' : ` Every box gives ${signed(full.rise)}.`} A single year typically lands ${plain(gap)} from the full record.`);
       if (complete.length < draws) {
@@ -272,6 +308,8 @@ export function createLab(root, host) {
     } else if (!left.length) {
       sentences.push(`Every box: ${signed(full.rise)} along the ${span} trend. Move the slider to keep fewer.`);
     }
+    numbers.push(['With every box', signed(full.rise), `change along the ${span} trend`]);
+    readout('lab-readout-sampling', numbers);
     byId('lab-result-sampling').textContent = sentences.join(' ');
   }
 
@@ -288,6 +326,20 @@ export function createLab(root, host) {
     if (state.cover === null || state.cover < g.years[0] || state.cover > last) state.cover = g.years[0];
     slider.value = state.cover;
     byId('lab-mask-year-value').textContent = state.cover;
+    const presets = byId('lab-cover-presets');
+    if (!presets.children.length) {
+      presets.replaceChildren(...[g.years[0], ...COVER_YEARS].filter((year) => year >= g.years[0] && year <= last).map((year) => {
+        const button = element('button', { type: 'button', className: 'quiet-button', textContent: String(year) });
+        button.dataset.year = year;
+        button.addEventListener('click', () => {
+          state.cover = year;
+          remember('cover', state.cover, data().first_year);
+          drawCoverage(readTheme());
+        });
+        return button;
+      }));
+    }
+    for (const button of presets.children) button.setAttribute('aria-pressed', String(Number(button.dataset.year) === state.cover));
 
     const field = g.fields[state.cover - g.firstYear];
     const keep = coverageOf(field);
@@ -318,7 +370,7 @@ export function createLab(root, host) {
       legendItem(ink, 'Every box', { thin: true }),
       legendItem(blue, `Only boxes with data in ${state.cover}`),
     );
-    part('caption').textContent = `Unadjusted ${words().name.toLowerCase()}, yearly, ${shownYears[0]}${EN_DASH}${last}, in °C from each box’s ${data().station_baseline.join(EN_DASH)} average.`;
+    byId('lab-caption-coverage').textContent = `Unadjusted ${words().name.toLowerCase()}, yearly, ${shownYears[0]}${EN_DASH}${last}, in °C from each box’s ${data().station_baseline.join(EN_DASH)} average.`;
 
     const boxCount = keep.filter(Boolean).length;
     const percent = coveragePercent(field, g.parts);
@@ -330,6 +382,12 @@ export function createLab(root, host) {
     const sparse = riseOver(shownYears, thinned);
     const span = `${shownYears[0]}${EN_DASH}${last}`;
     const opening = `In ${state.cover}, ${whole(boxCount)} of ${whole(keep.length)} ${words().boxes} had a yearly value, holding ${formatNumber(percent, 0)}% of the ${words().area} area.`;
+    facts.coverage = { year: state.cover, sparse: sparse ? sparse.rise : null, full: full.rise };
+    readout('lab-readout-coverage', [
+      [`Area with data in ${state.cover}`, `${formatNumber(percent, 0)}%`, `${whole(boxCount)} of ${whole(keep.length)} boxes`],
+      ['Change seen through it', sparse ? signed(sparse.rise) : 'none', sparse ? `${span} trend` : 'a hemisphere is empty'],
+      ['With every box', signed(full.rise), `${span} trend`],
+    ]);
     byId('lab-result-coverage').textContent = sparse
       ? `${opening} Seen only through those boxes, the change along the ${span} trend is ${signed(sparse.rise)}, against ${signed(full.rise)} with every box, and a single year typically differs by ${plain(typicalGap(thinned, all))}.`
       : `${opening} That leaves a hemisphere with no data, so no global average can be made from it.`;
@@ -372,6 +430,7 @@ export function createLab(root, host) {
     const own = file.weighting.hemispheres;
     const results = Object.fromEntries(METHODS.map((method) => [method.id, riseOver(span, file.weighting[method.id])]));
     const period = `${span[0]}${EN_DASH}${span[span.length - 1]}`;
+    facts.weighting = { plain: results.stations.rise, own: results.hemispheres.rise, period };
     part('table').replaceChildren(simpleTable(
       ['Method', `Change along the trend, ${period}`, 'Trend per decade', 'Typical difference from this site’s method in one year'],
       METHODS.map((method) => [
@@ -424,12 +483,21 @@ export function createLab(root, host) {
     const entries = file.baselines[kind];
     const key = (entry) => entry.baseline.join('-');
     const label = (entry) => entry.baseline.join(EN_DASH);
-    const select = byId('lab-reference');
-    if (select.options.length === 0) {
-      select.replaceChildren(...entries.map((entry) => element('option', { value: key(entry), textContent: label(entry) })));
+    const choices = byId('lab-reference');
+    if (!choices.children.length) {
+      choices.replaceChildren(...entries.map((entry) => {
+        const button = element('button', { type: 'button', className: 'quiet-button', textContent: label(entry) });
+        button.dataset.reference = key(entry);
+        button.addEventListener('click', () => {
+          state.reference = key(entry);
+          remember('ref', state.reference, '1991-2020');
+          drawBaseline(readTheme());
+        });
+        return button;
+      }));
     }
     if (!entries.some((entry) => key(entry) === state.reference)) state.reference = '1991-2020';
-    select.value = state.reference;
+    for (const button of choices.children) button.setAttribute('aria-pressed', String(button.dataset.reference === state.reference));
 
     const things = kind === 'ocean' ? 'boxes of ocean' : 'stations';
     byId('lab-baseline-surface').textContent = {
@@ -467,7 +535,19 @@ export function createLab(root, host) {
 
     const period = `${span[0]}${EN_DASH}${span[span.length - 1]}`;
     const results = lines.map((line) => riseOver(span, line.values));
-    part('table').replaceChildren(simpleTable(
+    const Things = `${things[0].toUpperCase()}${things.slice(1)}`;
+    facts.baseline = {
+      things, chosen: label(chosen), home: label(home), count: chosen.stations, homeCount: home.stations,
+      rise: results[results.length - 1].rise, homeRise: results[0].rise,
+    };
+    readout('lab-readout-baseline', same
+      ? [[`${Things} used`, whole(home.stations), `measured from ${label(home)}`], ['Change along the trend', signed(results[0].rise), period]]
+      : [
+        [`${Things} used`, whole(chosen.stations), `${whole(home.stations)} for ${label(home)}`],
+        ['Shifted', signed(results[1].rise), 'the trend is untouched'],
+        ['Recomputed', signed(results[2].rise), `change along the ${period} trend`],
+      ]);
+    byId('lab-table-baseline').replaceChildren(simpleTable(
       ['Record', `${things[0].toUpperCase()}${things.slice(1)} used`, `Average over ${label(chosen)}`, `Change along the trend, ${period}`],
       lines.map((line, i) => [
         line.name,
@@ -548,10 +628,11 @@ export function createLab(root, host) {
       ],
     }, theme);
     part('legend').replaceChildren(
-      legendItem(ink, `Unadjusted, global ${words().name.toLowerCase()}`, { thin: true }),
-      legendItem(blue, `Trend fitted to ${state.from}${EN_DASH}${state.to}`),
+      legendItem(ink, 'Unadjusted', { thin: true }),
+      legendItem(blue, `Trend, ${state.from}${EN_DASH}${state.to}`),
       legendItem(blue, `Slopes within its ${PLUS_MINUS}`, { swatch: true }),
     );
+    byId('lab-caption-interval').textContent = `The unadjusted global ${words().name.toLowerCase()} record, yearly. The ${PLUS_MINUS} is two standard errors of the fitted trend, widened because one year resembles the next. It leaves out coverage, measurement and method uncertainty.`;
 
     // Every stretch of the same length.
     const windows = parts('lab-fig-windows');
@@ -582,8 +663,11 @@ export function createLab(root, host) {
     }
 
     const sentences = [];
+    const numbers = [];
+    facts.interval = fit ? { from: state.from, to: state.to, perDecade: fit.perDecade, interval: fit.interval } : null;
     if (fit) {
       const range = isNumber(fit.interval) ? ` ${PLUS_MINUS} ${formatNumber(fit.interval, 2)}` : '';
+      numbers.push([`Trend, ${state.from}${EN_DASH}${state.to}`, `${formatNumber(fit.perDecade, 2, { sign: true })}${range}`, `°C per decade, over ${length} years`]);
       sentences.push(`${state.from}${EN_DASH}${state.to}, ${length} years: ${formatNumber(fit.perDecade, 2, { sign: true })}${range}${DEGREES} per decade.`);
       if (isNumber(fit.interval)) {
         sentences.push(fit.interval >= Math.abs(fit.perDecade)
@@ -594,10 +678,12 @@ export function createLab(root, host) {
     if (runs.length >= 3) {
       const all = runs.map((run) => run.perDecade);
       const below = all.filter((value) => value < fit.perDecade).length;
+      numbers.push([`Stretches of ${length} years with a lower trend`, `${below} of ${runs.length}`]);
       sentences.push(`The record holds ${runs.length} stretches of ${length} years. Their trends run from ${formatNumber(Math.min(...all), 2, { sign: true })} to ${formatNumber(Math.max(...all), 2, { sign: true })}${DEGREES} per decade, and ${below} of them are lower than this one.`);
     } else {
       sentences.push('This is nearly the whole record, so there are no other stretches of the same length to set it against.');
     }
+    readout('lab-readout-interval', numbers);
     byId('lab-result-interval').textContent = sentences.join(' ');
   }
 
@@ -622,27 +708,77 @@ export function createLab(root, host) {
     const reach = Math.max(0.2, ...order.flatMap((surface) => effect[surface].filter(isNumber).map(Math.abs))) * 1.1;
     const at = (surface, year) => effect[surface][year - starts[0]];
     const recent = starts.includes(1980) ? 1980 : starts[starts.length - 1];
-    effectPanels.forEach((panel, i) => {
-      const surface = order[i];
-      panel.heading.textContent = host.surfaces[surface].name;
-      panel.number.replaceChildren(
-        `From ${starts[0]}: `, element('strong', { textContent: signed(at(surface, starts[0])) }),
-        `; from ${recent}: `, element('strong', { textContent: signed(at(surface, recent)) }),
-      );
-      panel.chart.update({
-        label: `Line chart of the effect of the adjustments on the ${host.surfaces[surface].name.toLowerCase()} trend, by the year the trend starts.`,
+    const latest = starts[starts.length - 1];
+
+    // The start year the numbers are read at.
+    if (state.start === null || state.start < starts[0] || state.start > latest) state.start = starts[0];
+    const chosen = state.start;
+    const slider = byId('lab-start');
+    slider.min = starts[0];
+    slider.max = latest;
+    slider.value = chosen;
+    byId('lab-start-value').textContent = `${chosen}, to ${last}`;
+    const presets = byId('lab-start-presets');
+    if (!presets.children.length) {
+      presets.replaceChildren(...START_YEARS.filter((year) => starts.includes(year)).map((year) => {
+        const button = element('button', { type: 'button', className: 'quiet-button', textContent: String(year) });
+        button.dataset.year = year;
+        button.addEventListener('click', () => {
+          state.start = year;
+          remember('lstart', state.start, data().first_year);
+          drawAdjustments(readTheme());
+        });
+        return button;
+      }));
+    }
+    for (const button of presets.children) button.setAttribute('aria-pressed', String(Number(button.dataset.year) === chosen));
+
+    const compact = phone.matches;
+    const part = parts('lab-fig-effect');
+    part('panels').hidden = compact;
+    effectTogether.hidden = !compact;
+    const mark = (surface) => (isNumber(at(surface, chosen)) ? [{ x: chosen, y: at(surface, chosen), color: theme.series.raw }] : []);
+    if (compact) {
+      // One chart of the three lines, the combined one drawn last so that it sits on top.
+      const lines = ['land', 'ocean', 'combined'].map((surface) => ({
+        id: surface, name: host.surfaces[surface].name, color: theme.ink, values: effect[surface], ...SURFACE_LINES[surface],
+      }));
+      part('legend').replaceChildren(...lines.map((line) => legendItem(line.color, line.name, line)));
+      effectChart.update({
+        label: 'Line chart of the effect of the adjustments on the trend of each surface, by the year the trend starts.',
         xs: starts,
         labels: starts.map((year) => `${year}${EN_DASH}${last}`),
-        domain: [starts[0], starts[starts.length - 1]],
+        domain: [starts[0], latest],
         range: [-reach, reach],
-        layers: [{ id: 'effect', color: theme.ink, kind: 'annual', values: effect[surface] }],
-        rows: [{ name: 'Adjusted minus unadjusted', color: theme.ink, values: effect[surface] }],
+        events: [{ at: chosen, label: String(chosen) }],
+        layers: lines.map((line) => ({ id: line.id, color: line.color, kind: 'annual', dash: line.dash, thin: line.thin, values: line.values })),
+        rows: [...lines].reverse().map((line) => ({ name: line.name, color: line.color, dash: line.dash, values: line.values })),
+        marks: order.flatMap(mark),
+        endLabels: lines.map((line) => ({ id: line.id, text: line.short })),
       }, theme);
-    });
-    const part = parts('lab-fig-effect');
-    part('subtitle').textContent = `Adjusted minus unadjusted: the change along a trend that runs from each start year to ${last}, in °C. Above zero the adjustments add warming; below, they remove it. Trends shorter than 30 years are left out, and the panels share one scale.`;
+    } else {
+      effectPanels.forEach((panel, i) => {
+        const surface = order[i];
+        panel.heading.textContent = host.surfaces[surface].name;
+        panel.number.replaceChildren(`From ${chosen}: `, element('strong', { textContent: signed(at(surface, chosen)) }));
+        panel.chart.update({
+          label: `Line chart of the effect of the adjustments on the ${host.surfaces[surface].name.toLowerCase()} trend, by the year the trend starts.`,
+          xs: starts,
+          labels: starts.map((year) => `${year}${EN_DASH}${last}`),
+          domain: [starts[0], latest],
+          range: [-reach, reach],
+          events: [{ at: chosen, label: String(chosen) }],
+          layers: [{ id: 'effect', color: theme.ink, kind: 'annual', values: effect[surface] }],
+          rows: [{ name: 'Adjusted minus unadjusted', color: theme.ink, values: effect[surface] }],
+          marks: mark(surface),
+        }, theme);
+      });
+    }
+    readout('lab-readout-adjustments', order.map((surface) => [host.surfaces[surface].name, signed(at(surface, chosen))]));
+    facts.adjustments = { start: chosen, last, land: at('land', chosen), ocean: at('ocean', chosen), combined: at('combined', chosen) };
+    part('subtitle').textContent = `Adjusted minus unadjusted: the change along a trend that runs from each start year to ${last}, in °C. Above zero the adjustments add warming; below, they remove it. Trends shorter than 30 years are left out${compact ? '' : ', and the panels share one scale'}. The dot is the start year chosen below.`;
     const picked = [1900, 1920, 1940, 1950, 1960, 1970, 1980, 1990].filter((year) => starts.includes(year));
-    part('table').replaceChildren(simpleTable(
+    byId('lab-table-effect').replaceChildren(simpleTable(
       ['Trend starts in', ...order.map((surface) => host.surfaces[surface].name)],
       picked.map((year) => [String(year), ...order.map((surface) => signed(at(surface, year)))]),
     ));
@@ -682,7 +818,8 @@ export function createLab(root, host) {
 
     const three = (year) => `${signed(at('land', year))} on land, ${signed(at('ocean', year))} at sea and ${signed(at('combined', year))} for the two together`;
     const ratio = Math.abs(seaEffect[1]) / Math.max(1e-9, Math.abs(seaEffect[0]));
-    byId('lab-result-adjustments').textContent = `From ${starts[0]} the adjustments change the trend by ${three(starts[0])}. From ${recent}: ${three(recent)}. `
+    const other = chosen === starts[0] ? recent : starts[0];
+    byId('lab-result-adjustments').textContent = `From ${chosen} the adjustments change the trend by ${three(chosen)}. From ${other}: ${three(other)}. `
       + `Swapping the source and processing of the unadjusted sea surface, with no adjustments involved, moves the ${span[0]}${EN_DASH}${last} ocean trend by ${signed(seaEffect[1])}`
       + `${ratio < 0.34 ? ', small beside the adjustments' : ', which is not small beside the adjustments'}. `
       + `In a single year the two unadjusted versions typically differ by ${plain(typicalGap(pairs[1].values, pairs[1].values.map(() => 0)))}.`;
@@ -692,12 +829,219 @@ export function createLab(root, host) {
 
   const remember = (key, value, fallback) => host.params.set(key, value, fallback);
 
+  const setInterval_ = (from, to) => {
+    state.from = from;
+    state.to = to;
+    remember('lfrom', from, 1998);
+    remember('lto', to, 2012);
+    drawInterval(readTheme());
+  };
+
+  /* ---------- A prediction before each experiment ---------- */
+
+  // Each asks one question whose answer the data settles. Choosing an answer
+  // sets the experiment up (`set`), draws it, and reads the verdict off what was
+  // drawn: `check` returns the number of the answer that is right and a sentence
+  // of evidence. `ready` says whether the data it needs has loaded.
+  const PREDICTIONS = {
+    sampling: {
+      ready: () => Boolean(grid()),
+      question: () => 'Keep one grid box in twenty, chosen at random. How far from the answer with every box will the change along the trend land?',
+      options: ['Within about 0.1 °C', 'A few tenths off', 'Half a degree or more'],
+      set() {
+        state.keep = KEEP_STEPS.indexOf(5);
+        state.omit.clear();
+        byId('lab-keep').value = state.keep;
+        for (const box of byId('lab-omit').querySelectorAll('input')) box.checked = false;
+        remember('keep', 5, KEEP_STEPS[3]);
+        remember('omit', '', '');
+      },
+      draw: drawSampling,
+      check() {
+        const { full, spread } = facts.sampling;
+        if (!spread) return { right: 2, text: 'With so few boxes most draws leave a hemisphere empty in the early years, and no trend can be fitted at all.' };
+        const off = Math.max(Math.abs(spread[0] - full), Math.abs(spread[1] - full));
+        return {
+          right: off <= 0.15 ? 0 : off < 0.5 ? 1 : 2,
+          text: `In nine draws of every ten the change came out within ${plain(off)} of the ${signed(full)} that every box gives.`,
+        };
+      },
+    },
+    coverage: {
+      ready: () => Boolean(grid()),
+      question: () => `Suppose the world had only ever been observed as thinly as in ${grid().years[0]}. What would that do to the warming measured since 1950?`,
+      options: ['Leave it much the same', 'Make it clearly smaller', 'Make it clearly larger'],
+      set() {
+        state.cover = grid().years[0];
+        remember('cover', state.cover, data().first_year);
+      },
+      draw: drawCoverage,
+      check() {
+        const { year, sparse, full } = facts.coverage;
+        if (sparse === null) return { right: null, text: `The boxes of ${year} leave a hemisphere with no data, so no global average can be made from them.` };
+        const gap = sparse - full;
+        return {
+          right: Math.abs(gap) < 0.1 ? 0 : gap < 0 ? 1 : 2,
+          text: `Through the boxes of ${year} alone the change along the trend is ${signed(sparse)}, against ${signed(full)} with every box.`,
+        };
+      },
+    },
+    weighting: {
+      ready: () => Boolean(lab()),
+      question: () => 'Stations crowd into a few regions. If every station gets one vote, instead of every stretch of land, how will the warming of the land come out?',
+      options: ['Smaller', 'About the same', 'Larger'],
+      set() {
+        shown.clear();
+        for (const id of DEFAULT_SHOWN) shown.add(id);
+      },
+      draw: drawWeighting,
+      check() {
+        const { plain: flat, own, period } = facts.weighting;
+        const gap = flat - own;
+        return {
+          right: Math.abs(gap) < 0.05 ? 1 : gap < 0 ? 0 : 2,
+          text: `Along the ${period} trend a plain mean of every station gives ${signed(flat)}; this site’s method, which weights by area, gives ${signed(own)}.`,
+        };
+      },
+    },
+    baseline: {
+      ready: () => Boolean(lab()),
+      question: () => 'Measure every station from its 1931–1960 average instead of 1961–1990. A station needs enough years inside the period to be used. How many will qualify?',
+      options: ['Far fewer', 'About as many', 'Far more'],
+      set() {
+        state.reference = '1931-1960';
+        remember('ref', state.reference, '1991-2020');
+      },
+      draw: drawBaseline,
+      check() {
+        const { things, chosen, home, count, homeCount, rise, homeRise } = facts.baseline;
+        const ratio = count / homeCount;
+        return {
+          right: ratio < 0.8 ? 0 : ratio <= 1.25 ? 1 : 2,
+          text: `${whole(count)} ${things} qualify for ${chosen}, against ${whole(homeCount)} for ${home}. The change along the trend moves from ${signed(homeRise)} to ${signed(rise)}.`,
+        };
+      },
+    },
+    interval: {
+      ready: () => true,
+      question: () => `Fit a trend to only the last ten years, ${data().last_complete_year - 9}${EN_DASH}${data().last_complete_year}. How large will its ${PLUS_MINUS} be beside the trend itself?`,
+      options: ['Under half of it', 'Half of it or more', 'As large, or larger'],
+      set() {
+        state.from = data().last_complete_year - 9;
+        state.to = data().last_complete_year;
+        remember('lfrom', state.from, 1998);
+        remember('lto', state.to, 2012);
+      },
+      draw: drawInterval,
+      check() {
+        const found = facts.interval;
+        if (!found || !isNumber(found.interval)) return { right: null, text: 'No trend could be fitted to those years.' };
+        const ratio = found.interval / Math.max(1e-9, Math.abs(found.perDecade));
+        return {
+          right: ratio < 0.5 ? 0 : ratio < 1 ? 1 : 2,
+          text: `${found.from}${EN_DASH}${found.to}: ${formatNumber(found.perDecade, 2, { sign: true })} ${PLUS_MINUS} ${formatNumber(found.interval, 2)}${DEGREES} per decade.`,
+        };
+      },
+    },
+    adjustments: {
+      ready: () => true,
+      question: () => `Over the whole record, land and ocean together, what do the adjustments do to the warming?`,
+      options: ['Make it larger', 'Hardly change it', 'Make it smaller'],
+      set() {
+        state.start = data().first_year;
+        remember('lstart', state.start, data().first_year);
+      },
+      draw: drawAdjustments,
+      check() {
+        const { start, last, land: onLand, ocean: atSea, combined } = facts.adjustments;
+        return {
+          right: Math.abs(combined) < 0.03 ? 1 : combined > 0 ? 0 : 2,
+          text: `Along the ${start}${EN_DASH}${last} trend the adjustments change the warming by ${signed(combined)}: ${signed(onLand)} on land and ${signed(atSea)} at sea.`,
+        };
+      },
+    },
+  };
+
+  function paintPrediction(name) {
+    const holder = root.querySelector(`.predict[data-predict="${name}"]`);
+    const asked = PREDICTIONS[name];
+    holder.hidden = !asked.ready();
+    if (holder.hidden) return;
+    const guess = guesses[name];
+    if (guess) {
+      const verdict = guess.right === null ? '' : guess.right === guess.choice ? 'That is what happened. ' : `What happened: ${lower(asked.options[guess.right])}. `;
+      holder.replaceChildren(element('p', { className: 'predict-outcome' }, [
+        `You predicted: ${lower(asked.options[guess.choice])}. `, element('strong', { textContent: verdict }), guess.text,
+      ]));
+      return;
+    }
+    const choices = asked.options.map((option, i) => {
+      const button = element('button', { type: 'button', className: 'quiet-button', textContent: option });
+      button.addEventListener('click', () => {
+        asked.set();
+        asked.draw(readTheme());
+        guesses[name] = { choice: i, ...asked.check() };
+        paintPrediction(name);
+      });
+      return button;
+    });
+    const group = element('div', { className: 'control-row choices' }, choices);
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Your prediction');
+    holder.replaceChildren(element('p', { className: 'predict-question' }, [
+      element('strong', { textContent: 'Predict first, if you like. ' }), asked.question(),
+    ]), group);
+  }
+
+  /** Put one experiment back as the page opens it, and ask its question again. */
+  const RESETS = {
+    sampling() {
+      state.keep = 3;
+      state.omit.clear();
+      state.seed = 1;
+      byId('lab-keep').value = state.keep;
+      for (const box of byId('lab-omit').querySelectorAll('input')) box.checked = false;
+      remember('keep', KEEP_STEPS[3], KEEP_STEPS[3]);
+      remember('omit', '', '');
+      remember('seed', 1, 1);
+      if (grid()) drawSampling(readTheme());
+    },
+    coverage() {
+      state.cover = data().first_year;
+      remember('cover', state.cover, data().first_year);
+      if (grid()) drawCoverage(readTheme());
+    },
+    weighting() {
+      shown.clear();
+      for (const id of DEFAULT_SHOWN) shown.add(id);
+      state.shares = data().last_complete_year;
+      remember('shares', state.shares, data().last_complete_year);
+      if (lab()) drawWeighting(readTheme());
+    },
+    baseline() {
+      state.reference = '1991-2020';
+      remember('ref', state.reference, '1991-2020');
+      if (lab()) drawBaseline(readTheme());
+    },
+    interval() {
+      setInterval_(1998, 2012);
+    },
+    adjustments() {
+      state.start = data().first_year;
+      remember('lstart', state.start, data().first_year);
+      drawAdjustments(readTheme());
+    },
+  };
+
   function setUp() {
     for (const button of root.querySelectorAll('[data-lab-surface]')) {
       button.addEventListener('click', () => {
         state.surface = button.dataset.labSurface;
         remember('lsurf', state.surface, 'combined');
         byId('lab-reference').replaceChildren();
+        byId('lab-cover-presets').replaceChildren();
+        // The answers were for the surface that was on show.
+        for (const name of Object.keys(guesses)) delete guesses[name];
         render();
       });
     }
@@ -733,19 +1077,23 @@ export function createLab(root, host) {
       remember('shares', state.shares, data().last_complete_year);
       if (lab()) drawWeighting(readTheme());
     });
-    byId('lab-reference').addEventListener('change', (event) => {
-      state.reference = event.target.value;
-      remember('ref', state.reference, '1991-2020');
-      drawBaseline(readTheme());
+    byId('lab-start').addEventListener('input', (event) => {
+      state.start = Number(event.target.value);
+      remember('lstart', state.start, data().first_year);
+      drawAdjustments(readTheme());
     });
-
-    const setInterval_ = (from, to) => {
-      state.from = from;
-      state.to = to;
-      remember('lfrom', from, 1998);
-      remember('lto', to, 2012);
-      drawInterval(readTheme());
-    };
+    for (const button of root.querySelectorAll('[data-reset]')) {
+      button.addEventListener('click', () => {
+        if (!data()) return;
+        const name = button.dataset.reset;
+        RESETS[name]();
+        delete guesses[name];
+        paintPrediction(name);
+      });
+    }
+    // The last experiment is three charts in a row where there is room and one chart on a phone.
+    phone.addEventListener('change', render);
+    nudgeRanges(root);
     // A trend needs a few years to be fitted to: the two ends push each other to keep five.
     byId('lab-from').addEventListener('input', (event) => {
       const from = Math.min(Number(event.target.value), data().last_complete_year - 4);
@@ -765,13 +1113,7 @@ export function createLab(root, host) {
       const button = element('button', { type: 'button', className: 'quiet-button', textContent: `${from}${EN_DASH}${to || last}` });
       button.dataset.from = from;
       if (to) button.dataset.to = to;
-      button.addEventListener('click', () => {
-        state.from = from;
-        state.to = to || last;
-        host.params.set('lfrom', state.from, 1998);
-        host.params.set('lto', state.to, 2012);
-        drawInterval(readTheme());
-      });
+      button.addEventListener('click', () => setInterval_(from, to || last));
       return button;
     }));
   }
@@ -788,6 +1130,7 @@ export function createLab(root, host) {
     state.cover = number('cover');
     state.shares = number('shares');
     state.reference = get('ref') || '1991-2020';
+    state.start = number('lstart');
     if (data()) {
       const first = data().first_year;
       const last = data().last_complete_year;
@@ -835,6 +1178,7 @@ export function createLab(root, host) {
     }
     drawInterval(theme);
     drawAdjustments(theme);
+    for (const name of Object.keys(PREDICTIONS)) paintPrediction(name);
   }
 
   setUp();

@@ -126,11 +126,18 @@ function crossFade(stage, change) {
  * place, and what the reader finds out is put where the caption was with
  * say(). Returns { redraw, enable, fill, say }.
  *
+ * Between the picture and its caption a row of marks shows how far through
+ * the figure the reader is. Back and the button for the next step sit under
+ * the caption and never move, so the next step is always under the thumb.
+ *
  * A step can ask the reader to guess what it will show before they press its
  * button: its <li> carries data-predict="Question|First answer|Second|Third"
  * and data-outcome, the number of the answer that is right, counting from 0.
  * Guessing is optional, and the button works either way.
  */
+// Told when a figure has been stepped through to its end, so the page can keep the reader's place.
+let whenDone = () => {};
+
 function stepper(figure, show, play = null) {
   const list = figure.querySelector('.steps');
   const captions = [...list.children];
@@ -144,17 +151,20 @@ function stepper(figure, show, play = null) {
   list.classList.add('is-stepped');
 
   const count = element('span', { className: 'step-count' });
-  const back = element('button', { type: 'button', className: 'step-quiet', textContent: 'Back' });
+  const pips = captions.map(() => element('span'));
+  const marks = element('span', { className: 'step-pips' }, pips);
+  marks.setAttribute('aria-hidden', 'true');
+  const back = element('button', { type: 'button', className: 'quiet-button step-back', textContent: 'Back' });
   const again = element('button', { type: 'button', className: 'step-quiet', textContent: 'Start again' });
   const next = element('button', { type: 'button', className: 'quiet-button step-next' });
   const live = element('p', { className: 'visually-hidden' });
   live.setAttribute('aria-live', 'polite');
-  const row = element('div', { className: 'step-row' }, [next]);
+  text.before(element('div', { className: 'step-progress' }, [marks, count, again]));
+  const row = element('div', { className: 'step-row' }, [back, next]);
   if (play) {
     play.classList.add('step-play');
     row.append(play);
   }
-  row.append(element('div', { className: 'step-where' }, [back, again, count]));
   const predict = element('div', { className: 'predict', hidden: true });
   figure.append(row, predict, live);
 
@@ -186,7 +196,9 @@ function stepper(figure, show, play = null) {
       const group = element('div', { className: 'control-row choices' }, choices);
       group.setAttribute('role', 'group');
       group.setAttribute('aria-label', 'Your guess');
-      predict.replaceChildren(element('span', { className: 'predict-question', textContent: `A guess first, if you like. ${ahead.question}` }), group);
+      predict.replaceChildren(element('span', { className: 'predict-question' }, [
+        element('strong', { textContent: 'A guess first, if you like. ' }), ahead.question,
+      ]), group);
     } else if (behind && guesses.has(index)) {
       const guess = guesses.get(index);
       const verdict = guess === behind.outcome ? 'That is what happened.' : `What happened: ${lower(behind.options[behind.outcome])}.`;
@@ -211,13 +223,16 @@ function stepper(figure, show, play = null) {
     });
     say(null);
     count.textContent = `Step ${index + 1} of ${captions.length}`;
-    back.style.visibility = index === 0 ? 'hidden' : 'visible';
+    pips.forEach((pip, i) => {
+      pip.className = i === index ? 'is-current' : i < index ? 'is-seen' : '';
+    });
     again.hidden = !playing;
     next.hidden = playing;
     if (play) play.hidden = !playing;
     next.textContent = index === last ? 'Start again' : captions[index + 1].dataset.do;
     next.classList.toggle('share-button', index !== last);
-    for (const button of [next, back, again]) button.disabled = !enabled;
+    for (const button of [next, again]) button.disabled = !enabled;
+    back.disabled = !enabled || index === 0;
     figure.dataset.step = index + 1;
     show(index, from);
     paintPrediction();
@@ -227,11 +242,21 @@ function stepper(figure, show, play = null) {
     }
   };
 
+  // A step changes the picture. If the reader has scrolled it off the top of the
+  // screen to reach the button, bring it back, as long as the button stays in sight too.
+  const keepInView = () => {
+    const bounds = figure.getBoundingClientRect();
+    const clear = 60;
+    if (bounds.top >= clear || bounds.height > window.innerHeight - clear - 64) return;
+    window.scrollBy({ top: bounds.top - clear, behavior: prefersStill() ? 'auto' : 'smooth' });
+  };
+
   const restart = () => {
     guesses.clear();
     index = 0;
     paint(null, true);
-    next.focus();
+    next.focus({ preventScroll: true });
+    keepInView();
   };
   next.addEventListener('click', () => {
     if (index === last) {
@@ -242,15 +267,18 @@ function stepper(figure, show, play = null) {
     index += 1;
     paint(from, true);
     // The reader's own controls take over where the button was.
-    if (play && index === last) play.querySelector('button, input')?.focus();
+    if (play && index === last) play.querySelector('button, input')?.focus({ preventScroll: true });
+    if (index === last) whenDone(figure);
+    keepInView();
   });
   back.addEventListener('click', () => {
     if (index === 0) return;
     const from = index;
     index -= 1;
     paint(from, true);
-    // Back hides itself on the first step; keep the keyboard somewhere useful.
-    if (index === 0 || from === last) next.focus();
+    // Back switches itself off on the first step; keep the keyboard somewhere useful.
+    if (index === 0 || from === last) next.focus({ preventScroll: true });
+    keepInView();
   });
   again.addEventListener('click', restart);
 
@@ -1428,6 +1456,7 @@ function resultFigure(root, source) {
  * arrives or the theme changes.
  */
 export function createExplainer(root, source) {
+  whenDone = source.onDone || whenDone;
   const figures = [
     anomalyFigure(root),
     sampleFigure(root),

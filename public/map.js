@@ -13,7 +13,7 @@
 //   describe   (boxIndex) => { title, lines: [text] } for the readout
 //   label      accessible name for the whole picture
 
-import { svgElement } from './chart.js';
+import { localPoint, readoutGestures, svgElement } from './chart.js';
 import { isNumber } from './stats.js';
 
 const BOX = 5;
@@ -144,9 +144,9 @@ export function createMap(container) {
   }
 
   function boxFromPointer(event) {
-    const bounds = svg.getBoundingClientRect();
-    const lon = ((event.clientX - bounds.left) / bounds.width) * 360 - 180;
-    const lat = 90 - ((event.clientY - bounds.top) / bounds.height) * 180;
+    const { fx, fy } = localPoint(svg, event);
+    const lon = fx * 360 - 180;
+    const lat = 90 - fy * 180;
     const centre = (value) => Math.floor(value / BOX) * BOX + BOX / 2;
     const index = byPosition.get(positionKey(centre(lat), centre(lon)));
     return index === undefined ? null : index;
@@ -175,11 +175,7 @@ export function createMap(container) {
     return index;
   }
 
-  svg.addEventListener('pointermove', onPointer);
-  svg.addEventListener('pointerdown', onPointer);
-  svg.addEventListener('pointerleave', (event) => {
-    if (event.pointerType === 'mouse') hideReadout();
-  });
+  readoutGestures(svg, container, onPointer, hideReadout);
   svg.addEventListener('blur', hideReadout);
   svg.addEventListener('keydown', (event) => {
     if (!model) return;
