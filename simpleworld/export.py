@@ -196,6 +196,8 @@ def validate(seeds, log=print):
             column = lambda key: [each[key] for each in scored]
             trend_error = np.array(column('trend_c_per_century')) - np.array(column('true_trend_c_per_century'))
             table[name][record] = {
+                # In how many of the runs the record had a value at all; the rest of the row is over those runs only.
+                'runs': len(scored),
                 'rmse_mean': round(float(np.mean(column('rmse'))), 4), 'rmse_max': round(float(np.max(column('rmse'))), 4),
                 'bias_mean': round(float(np.mean(column('bias'))), 4),
                 'trend_error_mean': round(float(trend_error.mean()), 4),

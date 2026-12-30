@@ -55,15 +55,16 @@
       <section class="doc-head flow" id="top" data-section="methods-head" data-flow="methods-head-flow">
         <h1 data-id="methods-title">Methods &amp; sources</h1>
         <p data-id="methods-deck">
-          What SimpleTemp calculates and what it borrows, which parts of the story are
-          demonstrations and which are the record, what the method leaves out, and how to check
-          all of it yourself.
+          What SimpleTemp calculates and what it borrows, how the story’s simulated planet is
+          made, which figures are simulation, which are demonstrations and which are the record,
+          what the method leaves out, and how to check all of it yourself.
         </p>
         <ul class="toc" data-component="methods-contents" data-label="Contents list">
           <li><a href="#what" data-id="toc-what">What SimpleTemp is</a></li>
+          <li><a href="#simple-world" data-id="toc-simple-world">Simple World</a></li>
           <li><a href="#data" data-id="toc-data">Data sources</a></li>
           <li><a href="#record" data-id="toc-record">How the record is calculated</a></li>
-          <li><a href="#demonstrations" data-id="toc-demonstrations">Demonstrations in the story</a></li>
+          <li><a href="#demonstrations" data-id="toc-demonstrations">Earth in the story</a></li>
           <li><a href="#decisions" data-id="toc-decisions">Three decisions worth explaining</a></li>
           <li><a href="#uncertainty" data-id="toc-uncertainty">Uncertainty</a></li>
           <li><a href="#limits" data-id="toc-limits">Assumptions and limits</a></li>
@@ -89,8 +90,222 @@
         </p>
         <p data-id="what-p3">
           The site has three parts. <a href="./">The story</a> explains the problem one step at a
-          time. <a href="explorer.html">The data explorer</a> lets you take the record apart and
-          test how much it depends on each choice. This page is the reference for both.
+          time, on a simulated planet called Simple World where the right answer is known, and
+          then on Earth, where it is not. <a href="explorer.html">The data explorer</a> lets you
+          take both apart and test how much the record depends on each choice. This page is the
+          reference for both.
+        </p>
+      </section>
+
+      <section class="flow" id="simple-world" data-section="simple-world" data-flow="simple-world-flow" aria-labelledby="simple-world-title">
+        <h2 id="simple-world-title" data-id="simple-world-title">Simple World</h2>
+        <p data-id="sw-p1">
+          Simple World is a simulated planet. A program generates its temperature at every place
+          and month for 150 years, then generates the thermometers that measure it, with the
+          faults real thermometers have. The reconstruction is given only what the thermometers
+          recorded. Because the program also knows the temperature that was really there, the
+          reconstruction can be compared with the right answer, which is never possible on
+          Earth.
+        </p>
+        <p data-id="sw-p2">
+          Every figure of it is labelled “Simple World · simulated”, in words and with an open
+          diamond. Nothing so labelled was measured anywhere. The model is one small Python
+          package in the repository,
+          <a href="https://github.com/aljones1816/GHCNV4_Analysis/tree/main/simpleworld"><code>simpleworld</code></a>,
+          whose own documentation gives every setting; this section is a summary.
+        </p>
+
+        <h3 data-id="sw-planet-title">The planet</h3>
+        <p data-id="sw-planet-1">
+          A sphere the size of Earth, so that a distance in kilometres means what it means here.
+          About 23% is land: four continents with geometric outlines, an uninhabited polar cap
+          in the south, and three small islands. Heights are a base level for each landmass plus
+          a few smooth highlands. The flat chart in the story is only a picture; areas and
+          distances are always calculated on the sphere.
+        </p>
+
+        <h3 data-id="sw-climate-title">The temperature</h3>
+        <p data-id="sw-climate-1">
+          This is not a physical climate model. There is no atmosphere and no ocean circulation.
+          It is a statistical field with the features that make a temperature record hard to
+          build, defined at every point and known exactly. The temperature at a place in a month
+          is the sum of four parts:
+        </p>
+        <ul data-component="sw-climate-parts" data-label="List: the parts of Simple World’s temperature">
+          <li data-id="sw-climate-normal"><strong>A fixed climate</strong> for each place and calendar month: warmer at the equator, colder with height (6.5 °C per kilometre), with seasons that grow towards the poles and are four times larger on land than at sea.</li>
+          <li data-id="sw-climate-signal"><strong>A long-term change</strong>: one curve for the planet’s average (in the story’s world, +1.3 °C over 150 years, most of it late) multiplied by a fixed pattern that is larger on land and towards the poles.</li>
+          <li data-id="sw-climate-slow"><strong>Slow variability</strong> that lasts years and reaches thousands of kilometres.</li>
+          <li data-id="sw-climate-weather"><strong>Weather</strong> that lasts a month or two and reaches hundreds of kilometres, larger on land than at sea and larger towards the poles.</li>
+        </ul>
+        <p data-id="sw-climate-2">
+          The last two are random fields: sums of smooth bumps spread evenly over the sphere,
+          each bump’s strength following its own random series with a memory. The correlation
+          between two places therefore falls smoothly with the distance between them. Over land
+          the field stands for the air near the ground, and over the sea for the water at the
+          surface, as in records of Earth. They are the same random patterns at different
+          sizes. Air over the sea, sea ice and coastal effects are not modelled.
+        </p>
+
+        <h3 data-id="sw-truth-title">The known answer</h3>
+        <p data-id="sw-truth-1">
+          The field is evaluated on a 2° grid of 16,200 boxes. Its area-weighted average over
+          all land, all sea and the whole planet, month by month, is the true record. A
+          reconstruction is always compared with the truth of what it claims to measure: a land
+          record with all land, including the polar cap that has no station; a sea record with
+          all sea; a combined record with the planet.
+        </p>
+
+        <h3 data-id="sw-network-title">The thermometers</h3>
+        <p data-id="sw-network-1">
+          People settle thirteen regions, each from a given year. Most new stations open near an
+          existing one, so they cluster; some later close. What a station records is kept as a
+          sum of separate parts: the field at its location, local weather that no neighbour
+          shares, the effect of its site, the bias of its instrument, and measurement noise.
+          Some months are missing. Stations move, which changes their height and exposure;
+          every station changes instrument once, to one that reads slightly colder; some sit in
+          towns that warm slowly for local reasons. Six in ten of the moves and instrument
+          changes are written in a station’s logbook. The reconstruction may read the logbook’s
+          dates. It never sees the size of any change.
+        </p>
+        <p data-id="sw-network-2">
+          At sea, ships take readings along shipping lanes that open over the first century.
+          Early readings are from buckets, which read cold, and later ones from engine intakes,
+          which read warm. In the last decades moored buoys spread over the whole sea and read
+          without bias. The story’s world has
+          <span data-value="sw-station-count">267</span> stations in all, and large areas with
+          none.
+        </p>
+
+        <h3 data-id="sw-method-title">The reconstruction</h3>
+        <p data-id="sw-method-1">
+          The steps that SimpleTemp performs on Earth’s data are performed on Simple World’s by
+          the same functions, not by copies: the anomalies, the grid boxes, the area weights and
+          the two-hemisphere average described <a href="#record">below</a>. Only the size of the
+          boxes differs (10° here, 5° on Earth). Three further steps are needed, which on Earth
+          SimpleTemp either takes from other groups or leaves out, and for which the model has
+          simple versions of its own:
+        </p>
+        <ul data-component="sw-method-steps" data-label="List: Simple World’s additional steps">
+          <li data-id="sw-method-homogenize"><strong>Removing station shifts.</strong> A simplified pairwise method after Menne and Williams (2009): yearly differences between a station and its best-matched neighbours are searched for steps; a step is given to the station that shows it against most neighbours; its size is the median over those neighbours. It does not look for slow drifts, and it leaves alone a station with fewer than two usable neighbours.</li>
+          <li data-id="sw-method-fleet"><strong>Removing the fleet’s offsets.</strong> The bias of buckets and of engine intakes is estimated from places measured by two methods in the same month, with buoys as the reference.</li>
+          <li data-id="sw-method-fill"><strong>Estimating empty boxes.</strong> The rule described under <a href="#demonstrations">Filling empty boxes</a>, with the same code.</li>
+        </ul>
+
+        <h3 data-id="sw-honest-title">What keeps the test honest</h3>
+        <p data-id="sw-honest-1">
+          A simulation built by the person who also chose the method could be arranged, without
+          intending it, so that the method wins. Four things guard against that.
+        </p>
+        <ul data-component="sw-honest-list" data-label="List: safeguards against a rigged test">
+          <li data-id="sw-honest-seed">The method was developed on a world made with a different random seed. The story’s world (seed <span data-value="sw-seed">1816</span>) was run afterwards, and the method’s settings were not changed in response to it.</li>
+          <li data-id="sw-honest-examples">The story’s examples are picked from the generated history by rules written in the code: the first station to open, the documented move with the largest effect among those with neighbours close enough, stations spaced evenly by isolation. None was chosen for how its figure turned out.</li>
+          <li data-id="sw-honest-results">Results are reported as they came out, including the unflattering ones. Dividing the land into boxes barely improves on a plain average of anomalies in this world. The record with no corrections at all has almost exactly the right trend, because two opposite biases cancel. The finished record’s trend over its whole length is too low, because its first decades are too warm.</li>
+          <li data-id="sw-honest-others">The same method, unchanged, is run on six other kinds of world, including one with no long-term change and one that cools, and on several random versions of each. The table below gives every result.</li>
+        </ul>
+
+        <h3 data-id="sw-validation-title">The same method on other worlds</h3>
+        <p data-id="sw-validation-1">
+          Each kind of world was generated <span data-value="sw-runs">six</span> more times with
+          other random seeds, and the full method (land and sea, corrections applied, gaps
+          estimated) was run on each. Typical miss is the root-mean-square difference between
+          the reconstructed and true yearly average of the planet. Trend error is the
+          reconstructed trend minus the true one, in °C a century, over the years the record
+          covers.
+        </p>
+        <div class="table-wrap" data-component="sw-validation-table" data-label="Table: the method on seven kinds of world">
+          <table class="figures">
+            <thead>
+              <tr>
+                <th data-id="sw-val-th-1">Kind of world</th>
+                <th data-id="sw-val-th-2">Typical miss, average</th>
+                <th data-id="sw-val-th-3">Worst run</th>
+                <th data-id="sw-val-th-4">Trend error, average</th>
+                <th data-id="sw-val-th-5">Worst run</th>
+              </tr>
+            </thead>
+            <tbody id="sw-validation-rows">
+              <tr><th scope="row">A warming world</th><td>0.14 °C</td><td>0.22 °C</td><td>−0.09 °C</td><td>−0.36 °C</td></tr>
+              <tr><th scope="row">No long-term change</th><td>0.12 °C</td><td>0.19 °C</td><td>−0.04 °C</td><td>−0.28 °C</td></tr>
+              <tr><th scope="row">A cooling world</th><td>0.12 °C</td><td>0.18 °C</td><td>0.00 °C</td><td>−0.21 °C</td></tr>
+              <tr><th scope="row">Strong regional differences</th><td>0.20 °C</td><td>0.47 °C</td><td>−0.19 °C</td><td>−0.79 °C</td></tr>
+              <tr><th scope="row">A sparse, one-sided network</th><td>0.11 °C</td><td>0.14 °C</td><td>−0.12 °C</td><td>−0.20 °C</td></tr>
+              <tr><th scope="row">Frequent, large discontinuities</th><td>0.19 °C</td><td>0.26 °C</td><td>−0.23 °C</td><td>−0.38 °C</td></tr>
+              <tr><th scope="row">Weather that varies over short distances</th><td>0.15 °C</td><td>0.29 °C</td><td>−0.12 °C</td><td>−0.47 °C</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p data-id="sw-validation-bias">
+          The trend error is negative, or nil, in every row. The method’s early decades come out
+          too warm, even in a world with no change at all. The three versions of the story’s
+          world that share stations and weather show where that comes from. Up to year 40 the
+          reconstruction runs <span data-value="sw-early-canonical">0.20 °C</span> too warm in
+          the warming world, <span data-value="sw-early-flat">0.18 °C</span> in the world with no
+          change and <span data-value="sw-early-cooling">0.15 °C</span> in the cooling one, so
+          little of it depends on which way the planet is heading. In the world with larger
+          station faults it is <span data-value="sw-early-breaks">0.37 °C</span>. That points to
+          station shifts the method failed to remove, and above all to the change of
+          instrument. Every station changes, within the same fifteen years, to an instrument
+          that reads colder. A comparison between neighbours cannot see a change the neighbours
+          share, so the method removes it only where a logbook gives the date. This is a known
+          weakness of the approach, and a reason the groups that publish records of Earth study
+          network-wide changes of instrument and practice separately.
+        </p>
+        <p data-id="sw-validation-2">
+          The second table asks whether the world the story uses is unusual. Each row is one
+          record from the story’s last chapter: first its typical miss in the story’s world,
+          then the same over the other runs of a warming world.
+        </p>
+        <div class="table-wrap" data-component="sw-ladder-table" data-label="Table: each step, in the story’s world and in others like it">
+          <table class="figures">
+            <thead>
+              <tr>
+                <th data-id="sw-lad-th-1">Record</th>
+                <th data-id="sw-lad-th-2">The story’s world</th>
+                <th data-id="sw-lad-th-3">Other runs, average</th>
+                <th data-id="sw-lad-th-4">Other runs, worst</th>
+              </tr>
+            </thead>
+            <tbody id="sw-ladder-rows">
+              <tr><th scope="row">Land: average of every thermometer</th><td>0.86 °C</td><td>1.22 °C</td><td>1.85 °C</td></tr>
+              <tr><th scope="row">Land: average of every anomaly</th><td>0.44 °C</td><td>0.38 °C</td><td>0.43 °C</td></tr>
+              <tr><th scope="row">Land: boxes, weighted by area</th><td>0.40 °C</td><td>0.34 °C</td><td>0.47 °C</td></tr>
+              <tr><th scope="row">Land: … with station shifts removed</th><td>0.28 °C</td><td>0.24 °C</td><td>0.34 °C</td></tr>
+              <tr><th scope="row">Land: … and gaps estimated</th><td>0.27 °C</td><td>0.23 °C</td><td>0.32 °C</td></tr>
+              <tr><th scope="row">Sea: boxes, as measured</th><td>0.33 °C</td><td>0.31 °C</td><td>0.34 °C</td></tr>
+              <tr><th scope="row">Sea: … with instrument offsets removed</th><td>0.10 °C</td><td>0.09 °C</td><td>0.10 °C</td></tr>
+              <tr><th scope="row">Planet: land and sea, nothing corrected</th><td>0.19 °C</td><td>0.20 °C</td><td>0.27 °C</td></tr>
+              <tr><th scope="row">Planet: land and sea, every step</th><td>0.14 °C</td><td>0.14 °C</td><td>0.22 °C</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p data-id="sw-validation-3">
+          Where a record has no value in a run, the run is left out of that record’s row and the
+          row says how many runs it rests on. That happens in the world whose stations are all
+          in the north: the method will not report an average for a hemisphere with no
+          measurement in it, so a land-only record exists there only once estimated boxes reach
+          across the equator. The explorer has
+          <a href="explorer.html#simple">every record for every world</a>.
+        </p>
+
+        <h3 data-id="sw-limits-title">What Simple World cannot tell you</h3>
+        <ul data-component="sw-limits-list" data-label="List: limits of Simple World">
+          <li data-id="sw-limits-earth"><strong>Nothing about Earth’s climate.</strong> The warming in Simple World was typed into a configuration file. It is evidence of nothing. What the simulation tests is whether a method recovers a change that is there, and reports none where there is none.</li>
+          <li data-id="sw-limits-size"><strong>Not the size of the errors in Earth’s record.</strong> Simple World’s weather has the same reach everywhere and in every season, its correlations fall faster at long range than Earth’s, and it has one history and one geography. The uncertainty of real records is estimated by the groups that publish them, with methods described in the references.</li>
+          <li data-id="sw-limits-biases"><strong>Its faults are tidier than real ones.</strong> An instrument’s bias here is a constant. On Earth it depends on season, place and weather, which is much of why real corrections carry uncertainty. The fleet’s offsets are recovered almost exactly in Simple World for that reason, and that should not be read as a claim about Earth.</li>
+          <li data-id="sw-limits-method"><strong>The methods are sketches.</strong> The homogenization is the idea of NOAA’s algorithm, not the algorithm. The gap filling is far simpler than any published method.</li>
+        </ul>
+
+        <h3 data-id="sw-origins-title">Where the idea comes from</h3>
+        <p data-id="sw-origins-1">
+          Testing a method of analysis on simulated observations of a known truth is established
+          practice, and was not invented here. In meteorology it is called an observing system
+          simulation experiment (Arnold and Dey, 1986; Hoffman and Atlas, 2016). In climatology
+          the same idea underlies benchmark tests of homogenization, in which known faults are
+          planted in realistic station records to see whether an algorithm finds them (Williams,
+          Menne and Thorne, 2012; Venema and co-authors, 2012; Willett and co-authors, 2014), and
+          “pseudo-proxy” tests of reconstructions of past climate (Smerdon, 2012). Simple World
+          is a small, readable instance built for teaching. The published benchmarks are far
+          more realistic and are the ones that bear on the real records.
         </p>
       </section>
 
@@ -110,7 +325,7 @@
               <tr>
                 <td data-id="data-ghcnm-1"><a href="https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-monthly">GHCN-Monthly v4</a>, NOAA NCEI</td>
                 <td data-id="data-ghcnm-2">Monthly mean temperature at about 28,000 land stations, in an unadjusted (QCU) and an adjusted (QCF) version.</td>
-                <td data-id="data-ghcnm-3">The land half of the record, and every real-data figure in chapters 2 to 6 of the story. Calculated here.</td>
+                <td data-id="data-ghcnm-3">The land half of the record, and every figure of Earth’s stations in the story. Calculated here.</td>
               </tr>
               <tr>
                 <td data-id="data-ghcnd-1"><a href="https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily">GHCN-Daily</a>, NOAA NCEI</td>
@@ -228,10 +443,12 @@
       </section>
 
       <section class="flow" id="demonstrations" data-section="demonstrations" data-flow="demonstrations-flow" aria-labelledby="demonstrations-title">
-        <h2 id="demonstrations-title" data-id="demonstrations-title">Demonstrations in the story</h2>
+        <h2 id="demonstrations-title" data-id="demonstrations-title">Earth in the story</h2>
         <p data-id="demonstrations-p1">
-          Every figure in the story carries a label saying what kind of thing it is. There are
-          five kinds, and they should not be confused with one another.
+          Each chapter of the story ends with the same problem in real measurements, and the
+          last chapter builds Earth’s record. Every figure says in words which planet it shows.
+          A figure of Earth carries a second label saying what kind of thing it is. The kinds
+          should not be confused with one another, or with the simulation.
         </p>
         <div class="table-wrap" data-component="kinds-table" data-label="Table of figure labels">
           <table>
@@ -239,11 +456,11 @@
               <tr><th data-id="kinds-th-1">Label</th><th data-id="kinds-th-2">What it means</th></tr>
             </thead>
             <tbody>
+              <tr><td data-id="kinds-simulated-1"><span class="kind">Simple World · simulated</span></td><td data-id="kinds-simulated-2">Output of the model described <a href="#simple-world">above</a>. Nothing in such a figure was measured.</td></tr>
               <tr><td data-id="kinds-observations-1"><span class="kind">Observations</span></td><td data-id="kinds-observations-2">Measurements as archived, drawn without further calculation beyond averaging days into months or months into years.</td></tr>
               <tr><td data-id="kinds-calculated-1"><span class="kind">Calculated from observations</span></td><td data-id="kinds-calculated-2">A calculation made for the story from real measurements. It demonstrates a method; it is not a step in SimpleTemp’s record.</td></tr>
               <tr><td data-id="kinds-record-1"><span class="kind">SimpleTemp’s record</span></td><td data-id="kinds-record-2">The calculation described above.</td></tr>
               <tr><td data-id="kinds-published-1"><span class="kind">Published by others</span></td><td data-id="kinds-published-2">Another group’s finished result, drawn as they published it. Where a published dataset is averaged here, or a figure mixes kinds, its label says so.</td></tr>
-              <tr><td data-id="kinds-illustration-1"><span class="kind">Illustration</span></td><td data-id="kinds-illustration-2">Geometry or invented numbers, used where real measurements cannot show the idea in isolation: the grid boxes drawn to scale in chapter 5, and the changing fleet in chapter 7.</td></tr>
             </tbody>
           </table>
         </div>
@@ -252,13 +469,13 @@
         <p data-id="demo-stations-1">
           Every example station is named in the code. Central Park, Yakutsk, Manaus and Alice
           Springs were chosen for long records and contrasting climates. The station with a break
-          in chapter 4 is Garmisch-Partenkirchen in Germany, chosen because its record contains a
+          in chapter 3 is Garmisch-Partenkirchen in Germany, chosen because its record contains a
           step that is visible by eye, that NOAA’s algorithm also finds, and that its long-lived
           neighbours within 100 km do not share. It is an unusually clear case, and the chapter
           says so: most adjustments are smaller and harder to see.
         </p>
 
-        <h3 data-id="demo-break-title">Finding a break (chapter 4)</h3>
+        <h3 data-id="demo-break-title">Finding a break (chapter 3)</h3>
         <p data-id="demo-break-1">
           The figure subtracts the average of the neighbours’ yearly anomalies from the
           station’s, then finds the year at which splitting that difference into a “before” and
@@ -271,7 +488,7 @@
           beside the demonstration’s so the two can be compared.
         </p>
 
-        <h3 data-id="demo-correlation-title">How far a thermometer’s information reaches (chapter 6)</h3>
+        <h3 data-id="demo-correlation-title">How far a thermometer’s information reaches (chapter 5)</h3>
         <p data-id="demo-correlation-1">
           Pairs of stations are drawn at random, with a fixed seed, so that every 250 km of
           separation up to 5,000 km has 1,500 pairs. For each pair the correlation of monthly
@@ -283,7 +500,7 @@
           tropics have far fewer stations.
         </p>
 
-        <h3 data-id="demo-withheld-title">Hiding a thermometer (chapter 6)</h3>
+        <h3 data-id="demo-withheld-title">Hiding a thermometer (chapter 5)</h3>
         <p data-id="demo-withheld-1">
           A station’s monthly anomaly is estimated from the nearest eight stations within
           1,200 km that reported that month, each weighted by one minus its distance divided by
@@ -307,13 +524,14 @@
           hardest places to estimate are those with no station to withhold.
         </p>
 
-        <h3 data-id="demo-fill-title">Filling empty boxes (chapters 6 and 8)</h3>
+        <h3 data-id="demo-fill-title">Filling empty boxes (chapter 5 and the last)</h3>
         <p data-id="demo-fill-1">
           The same rule is applied to grid boxes instead of stations: an empty box is given the
           weighted average of the nearest eight <em>observed</em> boxes whose centres lie within
           the chosen reach, and an estimate is never built from other estimates. A box with no
-          observed box in reach is left empty and shown as unknown. The hatching on the map marks
-          estimated boxes; it does not encode how uncertain each one is, and the caption says so.
+          observed box in reach is left empty and shown as unknown. On Simple World’s map the
+          hatching marks estimated boxes; it does not encode how uncertain each one is. There the
+          estimate can be set beside the truth, box by box. On Earth it cannot.
         </p>
         <p data-id="demo-fill-2">
           In the final figure, the line labelled as gap-filled is SimpleTemp’s record plus the
@@ -321,17 +539,6 @@
           boxes. It is there to show the direction and rough size of the effect of estimating
           unobserved regions. It is not SimpleTemp’s record and not a reproduction of any
           published method, all of which are considerably more careful.
-        </p>
-
-        <h3 data-id="demo-fleet-title">The changing fleet (chapter 7)</h3>
-        <p data-id="demo-fleet-1">
-          The real ocean record cannot show what a change of measuring method does in isolation,
-          because the true temperature is not known separately. So this figure invents an ocean
-          with a known, steady warming and measures it with a fleet whose mix of buckets, engine
-          intakes and buoys changes over the century, roughly as the real fleet’s did. The biases
-          assigned to each method are of about the size reported in the literature (Kennedy and
-          co-authors, 2011; Kent and co-authors, 2017) but every number in the figure is made up,
-          and it is labelled as an illustration throughout.
         </p>
       </section>
 
@@ -346,9 +553,9 @@
           is already present in a plain area-weighted average of the observations. Adding an
           interpolation scheme would mean either a crude one, which would be worse than the
           published records while looking similar, or a careful one, which would no longer be
-          simple. So the record leaves gaps as gaps, the story demonstrates the idea separately
-          with real data, and the last figure shows what the simple version of filling does to
-          the result.
+          simple. So the record leaves gaps as gaps, the story demonstrates the idea on Simple
+          World, where an estimate can be checked against the truth, and the last figure shows
+          what the simple version of filling does to Earth’s result.
         </p>
 
         <h3 data-id="decisions-ocean-title">Why the ocean comes from someone else’s grid</h3>
@@ -367,7 +574,9 @@
           interactive figures recompute their results in the browser from those files: the
           neighbour estimates, the break search, the gap filling and the explorer’s experiments
           all run on your device when you move a control. Where both exist, automated tests check
-          that the browser’s arithmetic and the pipeline’s agree.
+          that the browser’s arithmetic and the pipeline’s agree. Simple World’s records are all
+          calculated in advance by the model; its figures draw the model’s output, and every
+          number the story quotes about it is read from the same files.
         </p>
       </section>
 
@@ -471,6 +680,15 @@
           <li data-id="reproduce-steps"><a href="https://github.com/aljones1816/GHCNV4_Analysis#replicate-it-yourself">Replication steps</a></li>
           <li data-id="reproduce-method"><a href="https://github.com/aljones1816/GHCNV4_Analysis#how-the-record-is-built">The method in full</a>, with what changed between versions and why</li>
         </ul>
+        <p data-id="reproduce-sw">
+          Simple World needs no downloads. <code>python3 -m simpleworld</code> rebuilds the
+          story’s world and the six others from their configuration and writes the files the
+          site reads; <code>--tables</code> writes any world as plain CSV files, including the
+          true temperature at every station, to use outside this site. A world is a function of
+          its configuration and seed. The published files carry a fingerprint of both
+          (<span data-value="sw-fingerprint">121b0d5f753c</span>), and an automated test rebuilds the story’s
+          world and checks that the published numbers are the ones the code makes.
+        </p>
         <p data-id="reproduce-p2">
           The random draws behind the story’s figures use fixed seeds, recorded in the code and
           in the data files, so a rebuild from the same source files draws the same stations and
@@ -544,6 +762,19 @@
           <li data-id="ref-coverage-6">Gulev, S. K. and co-authors (2021). Changing state of the climate system. Chapter 2 of <i>Climate Change 2021: The Physical Science Basis</i>, IPCC Sixth Assessment Report. <a href="https://doi.org/10.1017/9781009157896.004">doi:10.1017/9781009157896.004</a></li>
           <li data-id="ref-coverage-7">Šavrič, B., Patterson, T. and Jenny, B. (2019). The Equal Earth map projection. <i>International Journal of Geographical Information Science</i>, 33, 454–465. <a href="https://doi.org/10.1080/13658816.2018.1504949">doi:10.1080/13658816.2018.1504949</a> (the projection of the world maps)</li>
         </ul>
+
+        <h3 data-id="references-simulated-title">Testing methods on simulated observations</h3>
+        <ul class="references" data-component="references-simulated" data-label="References: simulated tests">
+          <li data-id="ref-sim-1">Arnold, C. P. and Dey, C. H. (1986). Observing-systems simulation experiments: past, present, and future. <i>Bulletin of the American Meteorological Society</i>, 67, 687–695. <a href="https://doi.org/10.1175/1520-0477(1986)067%3C0687:OSSEPP%3E2.0.CO;2">doi:10.1175/1520-0477(1986)067&lt;0687:OSSEPP&gt;2.0.CO;2</a></li>
+          <li data-id="ref-sim-2">Hoffman, R. N. and Atlas, R. (2016). Future observing system simulation experiments. <i>Bulletin of the American Meteorological Society</i>, 97, 1601–1616. <a href="https://doi.org/10.1175/BAMS-D-15-00200.1">doi:10.1175/BAMS-D-15-00200.1</a></li>
+          <li data-id="ref-sim-3">Venema, V. K. C. and 30 co-authors (2012). Benchmarking homogenization algorithms for monthly data. <i>Climate of the Past</i>, 8, 89–115. <a href="https://doi.org/10.5194/cp-8-89-2012">doi:10.5194/cp-8-89-2012</a></li>
+          <li data-id="ref-sim-4">Willett, K. and co-authors (2014). A framework for benchmarking of homogenisation algorithm performance on the global scale. <i>Geoscientific Instrumentation, Methods and Data Systems</i>, 3, 187–200. <a href="https://doi.org/10.5194/gi-3-187-2014">doi:10.5194/gi-3-187-2014</a></li>
+          <li data-id="ref-sim-5">Smerdon, J. E. (2012). Climate models as a test bed for climate reconstruction methods: pseudoproxy experiments. <i>WIREs Climate Change</i>, 3, 63–77. <a href="https://doi.org/10.1002/wcc.149">doi:10.1002/wcc.149</a></li>
+        </ul>
+        <p data-id="references-simulated-note">
+          Williams, Menne and Thorne (2012), listed above, is a benchmark of this kind for
+          NOAA’s homogenization.
+        </p>
 
         <h3 data-id="references-other-title">Other explanations of the same subject</h3>
         <p data-id="references-other-p1">

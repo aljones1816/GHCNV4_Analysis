@@ -270,6 +270,14 @@ mean and worst error of every record to
 `public/data/simpleworld-validation.json`, which the site's methods page
 quotes.
 
+In the `sparse` world no station in the Southern Hemisphere ever reports. The
+averaging will not report a value for a hemisphere with no measurement in it,
+so the land-only records have no value there unless estimated boxes reach
+across the equator, which depends on the seed. The planet's record still
+exists, because the sea is measured in both hemispheres. The validation file
+gives, for each record, the number of runs in which it had a value (`runs`);
+its means are over those runs only.
+
 ## Reproducibility
 
 A world is a function of its configuration. Each part (weather, slow

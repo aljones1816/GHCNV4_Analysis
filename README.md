@@ -1,14 +1,14 @@
 # SimpleTemp
 
-SimpleTemp is an interactive account of how a global temperature record is made from thermometer readings, built around a record of its own. It rebuilds a record of global temperature change from public archives of land and sea-surface observations with a method short enough to read in one sitting, does so twice (from the data before and after corrections for known measurement biases), and uses the result to explain each step and to let you test how much the answer depends on it.
+SimpleTemp is an interactive account of how a global temperature record is made from thermometer readings. It works the problem out first on **Simple World**, a simulated planet whose true temperature is known, so that every step of the method can be checked against the right answer. Then it does the same on Earth, where there is no answer to check against: it rebuilds a record of global temperature change from public archives of land and sea-surface observations with a method short enough to read in one sitting, twice (from the data before and after corrections for known measurement biases), and lets you test how much the answer depends on each choice.
 
-The site is at https://simpletemp.alanjones.dev. This repository holds everything behind it: the pipeline that builds the data, the website, the tests, and a private tool for reviewing the site's text and design.
+The site is at https://simpletemp.alanjones.dev. This repository holds everything behind it: the model that makes Simple World, the pipeline that builds Earth's data, the website, the tests, and a private tool for reviewing the site's text and design.
 
 The site has three parts:
 
-- **The story** (`/`). One question, "how do you take the temperature of a planet?", answered in eight chapters: one thermometer, anomalies, the network of stations, changes at a station, weighting by area, what happens between thermometers, the ocean, and the assembled record beside the published ones. Each step is shown with real observations wherever that is possible, and every figure says whether it shows observations, a calculation made for the story, SimpleTemp's record, someone else's published record, or an illustration with invented numbers.
-- **The data explorer** (`/explorer.html`). The record by surface, region, season and period, before and after adjustments, on a map and by coverage; every land station on a map, with its record length and whether the record can use it; and six experiments that each change one choice (how many places are measured, which regions are missing, how stations are weighted, the reference period, the years a trend is fitted to, the adjustments) and work the record out again. Every setting is kept in the address, so a copied link reopens the same view.
-- **Methods & sources** (`/methods.html`). The data, the method, what each demonstration in the story does and does not show, assumptions and limits, how to reproduce it, acknowledgments and references.
+- **The story** (`/`). One question, "how do you take the temperature of a planet?", answered in seven chapters on Simple World: the first thermometer, why a plain average misleads, a thermometer that moved, too many thermometers in one place, the places with none, the sea, and how close the finished record comes to the truth. Each chapter ends with the same problem in real measurements, and a last chapter builds Earth's record with the same steps, beside the published ones. Every figure says in words whether it is simulated or measured.
+- **The data explorer** (`/explorer.html`). Earth's record by surface, region, season and period, before and after adjustments, on a map and by coverage; every land station on a map; six experiments that each change one choice and work the record out again; and Simple World, with every step of the method against the truth on seven different worlds, and every station's recorded and true temperature. Every setting of the Earth views is kept in the address, so a copied link reopens the same view.
+- **Methods & sources** (`/methods.html`). How Simple World is made and what it cannot tell you, the data, the method, what each figure of Earth does and does not show, assumptions and limits, how to reproduce it, acknowledgments and references.
 
 ## Acknowledgments
 
@@ -18,7 +18,7 @@ That reconstruction is the starting point for everything else here. The story, t
 
 ## History
 
-The project began in April 2021 as a Python script that rebuilt a global land record from the GHCN station file; the commit history of this repository records it from there. The method was written up later in 2021, a first dashboard followed in 2024, and in 2026 the sea surface, the combined land and ocean record, the matched comparison of adjusted and unadjusted data, a set of experiments ("the Lab") and a walkthrough were added. At the end of 2026 the site was rebuilt around a single story, with the experiments and the charts moved to a data explorer.
+The project began in April 2021 as a Python script that rebuilt a global land record from the GHCN station file; the commit history of this repository records it from there. The method was written up later in 2021, a first dashboard followed in 2024, and in 2026 the sea surface, the combined land and ocean record, the matched comparison of adjusted and unadjusted data, a set of experiments ("the Lab") and a walkthrough were added. At the end of 2026 the site was rebuilt around a single story, with the experiments and the charts moved to a data explorer, and then the story was rebuilt again around Simple World.
 
 ## What "unadjusted" means
 
@@ -27,6 +27,27 @@ The unadjusted record is not untouched instrument output. Before this code sees 
 What "unadjusted" leaves out is one later step: the corrections for identified measurement biases. On land those are NOAA's homogenization, which corrects for station moves, changes of instrument and changes in the time of observation. At sea they are the Met Office's corrections for the change from buckets to engine intakes to buoys. "Adjusted" is the same data with those corrections applied.
 
 Throughout the site, the downloads and this repository, a difference is the **other record minus the unadjusted one**. A positive number means the other record is warmer, or warms more.
+
+## Simple World
+
+`simpleworld/` is a small model of a planet and of the people measuring it. It generates a temperature at every place and month for 150 years, generates stations, ships and buoys with realistic faults (moves, changes of instrument, growing towns, missing months, clustering, late and patchy coverage), and runs the reconstruction on what they recorded. Because the model also knows the temperature that was really there, each record can be compared with the true one.
+
+```bash
+python3 -m simpleworld                    # rebuild the files the site reads, in public/data/ (about a minute)
+python3 -m simpleworld --validate 6       # also run all seven kinds of world with 6 seeds each (several minutes)
+python3 -m simpleworld --scenario flat    # print how one kind of world's records did against the truth; writes nothing
+python3 -m simpleworld --seed 7           # the story's kind of world with another seed
+python3 -m simpleworld --tables out/      # a world as CSV files, to use outside the site (with --scenario or --seed for another)
+python3 -m unittest tests.test_simpleworld
+```
+
+It needs numpy and pandas and no downloads. A world is a function of its configuration and seed; the story uses the `canonical` configuration with seed 1816. The site's figures draw the model's output files and do not recompute them, a fingerprint ties the files to the configuration, and a test rebuilds the story's world and checks that the published numbers are the ones the code makes.
+
+The reconstruction uses the same functions as Earth's record (`scripts/ghcn_grid.py`, `scripts/regions.py`, the gap filling in `scripts/story_data.py`), so the method tested on Simple World is the method applied to Earth and cannot drift from it. Three steps have simple versions of their own in the model because on Earth SimpleTemp takes them from other groups or leaves them out: removing station shifts, removing the fleet's offsets, and estimating empty boxes.
+
+**The experiment is not arranged to come out well.** The method was developed on a world with a different seed and its settings were not changed after the story's world was run. The story's examples are picked by rules in `simpleworld/story.py`, not by eye. Results are reported as they came out: in the story's world, gridding barely improves on a plain average of anomalies, the record with no corrections has almost exactly the right trend because two biases cancel, and the finished record's trend is too low because its first decades are too warm. The same method is run unchanged on six other kinds of world, including one with no long-term change and one that cools.
+
+[`simpleworld/README.md`](simpleworld/README.md) documents every part: the geography, the temperature field, the network, the reconstruction, the scenarios, the files, the limits, and where the idea comes from (observing system simulation experiments and the benchmark tests of homogenization; it was not invented here). Simple World says nothing about Earth's climate and nothing about the size of the errors in Earth's record.
 
 ## Replicate it yourself
 
@@ -221,10 +242,10 @@ These are written to `public/data/lab.json`. The first two experiments redo the 
 
 ### Data made for the story
 
-`scripts/story_data.py` makes what the story's figures draw. **None of it feeds the record.** The record is built by the steps above and does not estimate values for places without observations; the spatial estimates below demonstrate a method the record does not use, and the story says so wherever they appear.
+`scripts/story_data.py` makes what the story's figures of Earth draw. **None of it feeds the record.** The record is built by the steps above and does not estimate values for places without observations; the spatial estimates below demonstrate a method the record does not use, and the story says so wherever they appear.
 
-- **Example stations** (`story.json`). Central Park for the first chapter; Yakutsk, Manaus and Alice Springs for anomalies; Garmisch-Partenkirchen and its long-lived neighbours within 100 km for the chapter on station changes, with NOAA's own adjustment of it for comparison. Every station is named in the code. The break example was chosen because it is unusually clear, and the story says that too.
-- **Two regions of equal area** (`story.json`): central Europe and a rectangle of the Congo Basin sized to match it on the sphere, with their stations and their yearly anomalies, for the chapter on weighting.
+- **Example stations** (`story.json`). Central Park for the first chapter; Yakutsk, Manaus and Alice Springs for anomalies; Garmisch-Partenkirchen and its long-lived neighbours within 100 km for the chapter on the thermometer that moved, with NOAA's own adjustment of it for comparison. Every station is named in the code. The break example was chosen because it is unusually clear, and the story says that too.
+- **Two regions of equal area** (`story.json`): central Europe and a rectangle of the Congo Basin sized to match it on the sphere, with their stations and their yearly anomalies. The story now makes this point on Simple World and no longer draws these; the pipeline still writes them.
 - **Correlation against distance** (`story.json`). Pairs of stations drawn at random (seed 20260102) so that every 250 km of separation up to 5,000 km has 1,500 pairs; for each, the correlation of monthly anomalies over 1991–2020 in the months both reported (at least 240), over all months, over each hemisphere's cold and warm seasons, and for pairs inside and outside the tropics.
 - **The withheld-station experiment** (`withheld.json`). Every station with at least 95% of the months of 1991–2020 is withheld in turn and estimated from the nearest eight stations within 1,200 km that reported that month, each weighted by 1 − distance/1,200 km. The radius and the taper are Hansen and Lebedeff's (1987), as used by GISTEMP; the limit of eight is a simplification so that a browser can repeat the calculation. The file holds the summary over all of them and 24 stations to explore, drawn at random (seed 20260101), four from each of six bands of distance to the nearest neighbour, so that poorly estimated stations appear alongside well estimated ones.
 - **Gap filling** (`story.json`, `gap_fill`). The same rule applied to grid boxes: an empty box takes the weighted mean of the nearest eight observed boxes within reach, never of other estimates, and a box with nothing in reach stays unknown. The pipeline records what this does to the yearly global mean of the combined adjusted grid; the story's last figure adds that difference to the record as a separate, labelled line. It is a demonstration of the direction and rough size of the effect, not part of the record and not a reproduction of any published method.
@@ -232,7 +253,7 @@ These are written to `public/data/lab.json`. The first two experiments redo the 
 
 `scripts/build_daily_example.py` writes `public/data/daily-example.json`: one year of daily highs and lows at Central Park from NOAA's GHCN-Daily, for the story's first figure. It is run by hand, not by the monthly refresh.
 
-The interactive figures repeat these calculations in the browser (`public/story/estimate.js`), and `tests/story.test.mjs` checks that the browser's results match the pipeline's from the published files. The one figure with invented numbers, the changing fleet in the ocean chapter, is in `public/story/invented.js` and is labelled as an illustration on the page.
+The interactive figures repeat these calculations in the browser (`public/story/estimate.js`), and `tests/story.test.mjs` checks that the browser's results match the pipeline's from the published files, and Simple World's figures against the model's.
 
 ## What changed in the 2026 revision
 
@@ -256,22 +277,25 @@ Two other things changed at the same time. The sign convention for differences i
 
 ## The parts of the repository
 
+- **Simple World** (`simpleworld/`), described above. It writes `public/data/simpleworld.json` (the story's world and the six others: the truth, every record, the scores and the story's examples), `simpleworld-fields.json` (the true and reconstructed value of every grid box and year), `simpleworld-stations.json` (every station's recorded, adjusted and true series) and `simpleworld-validation.json`.
 - **The pipeline** (`main.py` and `scripts/`), in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region, and the agreement between the two unadjusted ocean versions), `grid-combined.json`, `grid.json` and `grid-ocean.json` (yearly values per grid box, for the maps and the experiments), `lab.json`, and the story's files described above (`story.json`, `withheld.json`, `stations.json`, `station-names.json`). The monthly series are also saved as CSV files in `data/clean/`.
 - **The website** (`public/`), three static pages with no server and no build step.
-  - `index.html` is the story. Its figures are in `story/`: `story.js` mounts them as they come into view, `stepper.js` holds what stepped figures share, `estimate.js` the arithmetic of the demonstrations, `projection.js` and `worldmap.js` the maps (the world maps are Equal Earth, so that area is drawn truthfully), `plot.js` small SVG plots, and `figures/` one module per chapter.
-  - `explorer.html` is the data explorer: `app.js` the record's charts and the routing between the explorer's three parts, `lab.js` the experiments, `stations.js` the station view, `nav.js` the list of experiments, `ui.js` the pieces the phone layout shares.
-  - `methods.html` is the methods page; `story/page.js` fills in the few figures it quotes from the data files.
+  - `index.html` is the story. Its figures are in `story/`: `story.js` mounts them as they come into view, `stepper.js` holds what stepped figures share, `estimate.js` the arithmetic of the demonstrations, `projection.js` and `worldmap.js` the maps (the world maps are Equal Earth, so that area is drawn truthfully), `plot.js` small SVG plots, `figures/` the figures of Earth, and `sw/` the figures of Simple World (`world.js` draws the planet, `quote.js` supplies every number the prose quotes about it).
+  - `explorer.html` is the data explorer: `app.js` the record's charts and the routing between the explorer's four parts, `lab.js` the experiments, `stations.js` the station view, `simple.js` Simple World, `nav.js` the list of experiments, `ui.js` the pieces the phone layout shares.
+  - `methods.html` is the methods page; `story/page.js` fills in the figures it quotes from the data files and Simple World's validation tables.
   - Shared: `chart.js`, `map.js` and `heat.js` draw; `stats.js` and `gridmath.js` do the arithmetic; `tokens.css` holds the fonts and colour roles, `site.css` styles the story and the methods page, `styles.css` the explorer.
-- **The tests** (`tests/`): the pipeline on made-up inputs (`test_*.py`), and the pages' arithmetic and the review tool's logic under node (`*.test.mjs`).
+- **The tests** (`tests/`): the pipeline on made-up inputs and the Simple World model (`test_*.py`), and the pages' arithmetic and the review tool's logic under node (`*.test.mjs`).
 - **The review tool** (`review/`), described below. It is not part of the deployed site.
 
 ### How the words are kept apart from the code
 
 All of the site's prose is in the three HTML files, not in JavaScript. Every piece of text has a stable `data-id`, every figure a `data-component` with a `data-label` and the `data-source` file that draws it, and every section a `data-section`. Numbers that a figure works out are `<span data-value="name">` inside the sentence that uses them, and the scripts change nothing else in the text. Where a figure's text depends on its state (which step is showing, which view is selected), each version is written out in the HTML with `data-when="group:state"` and the script only shows or hides it. So copy can be rewritten without touching a script, and a figure can be rebuilt without touching the copy.
 
-Colour means the same thing everywhere: blue is unadjusted observations, orange adjusted, green another group's published record, violet something estimated and not observed.
+Colour means the same thing everywhere, on both planets: blue is unadjusted observations, orange adjusted, green another group's published record, violet something estimated and not observed, and the ink colour, on Simple World only, the truth. Which planet a figure shows is never left to colour: every figure carries the words "Simple World · simulated" with an open diamond and a double rule, or "Earth · measured" with a solid disc and a single rule.
 
-Old addresses still work: `/#lab…` and `/#q-…` open the explorer, and `/#about` the methods page.
+Numbers the prose quotes about Simple World are `<span data-value="sw-…">` filled from the model's file by `public/story/sw/quote.js`, so the text cannot disagree with the model; a test checks that every such name has a value.
+
+Old addresses still work: `/#lab…` and `/#q-…` open the explorer, `/#about` the methods page, and the earlier story's chapter anchors go to the chapters that now cover the same ground.
 
 ## The editorial review tool
 
@@ -282,7 +306,19 @@ node review/serve.mjs      # http://localhost:8787/, reviewing public/ as it is 
 node review/build.mjs      # writes review/dist/, a self-contained copy to publish as a private artifact
 ```
 
+The local server listens on this machine only (127.0.0.1) and is the recommended way to use it. Edits and notes are kept in the browser and leave it only when you copy or download the packet; nothing is sent anywhere or published. If you publish `review/dist/` as an artifact, keep it private to your own account: it then sits behind your sign-in. Do not put it on any public host, including an unlisted address, and do not copy it into `public/`.
+
 `review/README.md` has the details: the modes, the packet format, how a later build is checked against earlier feedback, and what has not been verified.
+
+## Decisions and limits of the Simple World revision
+
+- **One model, many figures.** Every Simple World figure reads the same generated history. Nothing is drawn from numbers written for a single chapter.
+- **Precomputed, not simulated in the browser.** The model runs in Python and publishes files; the pages draw them. That keeps the pages fast, keeps one implementation of the science, and means a video or a notebook can use the same files or the CSV tables.
+- **A statistical field, not a climate model.** It has what makes the measurement problem hard and nothing else. It is cheap to run, fully known and easy to read, and it is not evidence about Earth.
+- **A coarser grid than Earth's.** 10° boxes, so that a reader can see every box on a phone. The functions are the same ones Earth's 5° record uses.
+- **Earth appears twice in each chapter's worth of ground, not as a second walkthrough.** A short passage and at most two figures of real data end each chapter; the full Earth record is one chapter at the end.
+- **The honest results are kept.** See "Simple World" above. A further one: in the world whose stations are all in the north, the method reports no land-only average at all, because it will not average a hemisphere with no measurement in it. The explorer shows that as it is.
+- **Not done.** Simple World's uncertainty is shown only as error against the truth, not as a method for estimating uncertainty without the truth. The validation varies the random numbers but not the geography. The homogenization does not look for slow drifts, so the stations in growing towns are not corrected. The review tool's artifact code paths have still not been run inside an artifact. The pipeline still writes a few items for figures the story no longer draws (`two_regions`, `correlation.example` and `grid_patch` in `story.json`).
 
 ## To rebuild the site's data
 

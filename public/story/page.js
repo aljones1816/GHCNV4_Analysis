@@ -33,8 +33,9 @@ function fill(values) {
   }
 }
 
+const read = (name) => fetch(`data/${name}.json`).then((response) => (response.ok ? response.json() : null)).catch(() => null);
+
 async function quote() {
-  const read = (name) => fetch(`data/${name}.json`).then((response) => (response.ok ? response.json() : null)).catch(() => null);
   const [record, withheld] = await Promise.all([read('temperature'), read('withheld')]);
   if (record) {
     const updated = new Date(`${record.updated}T00:00:00Z`).toLocaleDateString('en-US', {
@@ -51,5 +52,72 @@ async function quote() {
   if (count) fill({ 'loo-count': count.toLocaleString('en-US') });
 }
 
+/* ---------- Simple World: the validation tables, from the model's own files ---------- */
+
+const WORLDS = ['canonical', 'flat', 'cooling', 'regional', 'sparse', 'breaks', 'rough'];
+const RECORDS = [
+  ['naive_absolute', 'Land: average of every thermometer'],
+  ['naive_anomaly', 'Land: average of every anomaly'],
+  ['land_raw', 'Land: boxes, weighted by area'],
+  ['land_homogenized', 'Land: … with station shifts removed'],
+  ['land_filled', 'Land: … and gaps estimated'],
+  ['ocean_raw', 'Sea: boxes, as measured'],
+  ['ocean_corrected', 'Sea: … with instrument offsets removed'],
+  ['planet_raw', 'Planet: land and sea, nothing corrected'],
+  ['planet_filled', 'Planet: land and sea, every step'],
+];
+const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+// A value that rounds to nothing is written without a sign.
+const degrees = (value, sign = false) => {
+  const text = value.toFixed(2);
+  return `${Number(text) === 0 ? '0.00' : `${sign && value > 0 ? '+' : ''}${text.replace('-', '−')}`} °C`;
+};
+
+function rows(body, lines) {
+  body.replaceChildren(...lines.map(([name, ...cells]) => {
+    const row = document.createElement('tr');
+    const head = Object.assign(document.createElement('th'), { scope: 'row', textContent: name });
+    row.append(head, ...cells.map((textContent) => Object.assign(document.createElement('td'), { textContent })));
+    return row;
+  }));
+}
+
+async function simpleWorld() {
+  const [world, checks] = await Promise.all([read('simpleworld'), read('simpleworld-validation')]);
+  if (world) {
+    fill({
+      'sw-seed': String(world.seed),
+      'sw-fingerprint': world.fingerprint,
+      'sw-station-count': String(world.station_count),
+    });
+  }
+  if (world) {
+    // How far above the truth each world's reconstruction runs in its early decades.
+    const early = (name) => {
+      const { series, truth } = world.scenarios[name];
+      const errors = series.planet_filled.slice(0, 40).map((value, i) => (value === null ? null : value - truth.planet[i])).filter((value) => value !== null);
+      return degrees(errors.reduce((sum, value) => sum + value, 0) / errors.length);
+    };
+    fill(Object.fromEntries(['canonical', 'flat', 'cooling', 'breaks'].map((name) => [`sw-early-${name}`, early(name)])));
+  }
+  if (!world || !checks || checks.model_version !== world.model_version) return;
+  const runs = checks.seeds.length;
+  fill({ 'sw-runs': NUMBER_WORDS[runs] || String(runs) });
+  // A record that had no value in some runs says how many runs its numbers rest on.
+  const named = (name, score) => (score.runs < runs ? `${name} (${score.runs} of ${runs} runs)` : name);
+  rows(document.getElementById('sw-validation-rows'), WORLDS.filter((id) => checks.scenarios[id]?.planet_filled).map((id) => {
+    const score = checks.scenarios[id].planet_filled;
+    return [
+      named(checks.titles[id], score), degrees(score.rmse_mean), degrees(score.rmse_max),
+      degrees(score.trend_error_mean, true), degrees(score.trend_error_worst, true),
+    ];
+  }));
+  rows(document.getElementById('sw-ladder-rows'), RECORDS.filter(([id]) => checks.scenarios.canonical[id] && world.scores[id]).map(([id, name]) => {
+    const score = checks.scenarios.canonical[id];
+    return [named(name, score), degrees(world.scores[id].rmse), degrees(score.rmse_mean), degrees(score.rmse_max)];
+  }));
+}
+
 setUpTheme();
 quote();
+simpleWorld();

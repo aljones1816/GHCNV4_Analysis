@@ -1,62 +1,12 @@
-// Chapter 6, second and third figures. How alike the anomalies of two
-// stations are, first for one station and four others, then for thousands of
-// pairs against the distance between them.
+// How alike the anomalies of two real stations are, for thousands of pairs,
+// against the distance between them.
 
-import { createChart, svgElement } from '../../chart.js';
+import { svgElement } from '../../chart.js';
 import { isNumber } from '../../stats.js';
 import { axes, createPlot, pathThrough } from '../plot.js';
-import {
-  element, fill, readPalette, showKeys, signed, when, whole,
-} from '../stepper.js';
+import { fill, readPalette, showKeys, when, whole } from '../stepper.js';
 
 const INITIALS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** Four small charts: the hub station in grey, another station over it. */
-export async function neighbours(figure, { load }) {
-  const story = await load('story');
-  const data = story.correlation.example;
-  const stage = figure.querySelector('.stage');
-  stage.querySelector('.plot-message')?.remove();
-  const count = data.hub.anomaly.length;
-  const xs = Array.from({ length: count }, (_, i) => data.first_year + (i + 0.5) / 12);
-  const labels = xs.map((_, i) => `${INITIALS[i % 12]} ${data.first_year + Math.floor(i / 12)}`);
-  const everything = data.others.flatMap((other) => other.anomaly).concat(data.hub.anomaly).filter(isNumber);
-  const half = Math.ceil(Math.max(...everything.map(Math.abs)));
-
-  const panels = data.others.map((other) => {
-    const title = element('p', { className: 'panel-title' }, [
-      other.name,
-      element('span', { className: 'panel-detail', textContent: ` ${whole(other.km)} km · correlation ${other.correlation.toFixed(2)}` }),
-    ]);
-    const mount = element('div', { className: 'plot' });
-    stage.append(element('div', {}, [title, mount]));
-    return { other, chart: createChart(mount, { label: `Monthly anomalies at ${data.hub.name} and ${other.name}.`, shape: { ratio: 0.5, least: 150, most: 210 } }) };
-  });
-
-  const draw = () => {
-    const theme = readPalette();
-    for (const { other, chart } of panels) {
-      chart.update({
-        xs,
-        labels,
-        domain: [data.first_year, data.first_year + count / 12],
-        range: [-half, half],
-        pointNoun: 'month',
-        format: (value) => signed(value, 1),
-        layers: [
-          { id: 'hub', color: theme.context, kind: 'annual', values: data.hub.anomaly, thin: true },
-          { id: 'other', color: theme.series.raw, kind: 'annual', values: other.anomaly, thin: true },
-        ],
-        rows: [
-          { id: 'other', name: other.name, color: theme.series.raw, values: other.anomaly },
-          { id: 'hub', name: data.hub.name, color: theme.context, values: data.hub.anomaly },
-        ],
-      }, theme);
-    }
-  };
-  draw();
-  return { redraw: draw };
-}
 
 /** Correlation against distance, for a sample of pairs and the typical pair in each band of distance. */
 export async function correlation(figure, { load }) {

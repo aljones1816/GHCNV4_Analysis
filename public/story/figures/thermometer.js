@@ -1,13 +1,9 @@
-// Chapter 1. One station: a year of daily readings turned into twelve monthly
-// means, and one calendar month followed through the whole record.
+// One real station: a year of daily readings turned into twelve monthly means.
 
 import { svgElement } from '../../chart.js';
 import { isNumber, niceTicks } from '../../stats.js';
-import { centredMean, median } from '../estimate.js';
 import { axes, createPlot, pathThrough } from '../plot.js';
-import {
-  crossFade, fill, keyName, plain, plainChart, readPalette, showKeys, signed, stepper, yearsFrom,
-} from '../stepper.js';
+import { crossFade, fill, plain, readPalette, showKeys, stepper } from '../stepper.js';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MONTHS_PLURAL = ['Januaries', 'Februaries', 'Marches', 'Aprils', 'Mays', 'Junes', 'Julys', 'Augusts', 'Septembers', 'Octobers', 'Novembers', 'Decembers'];
@@ -112,60 +108,4 @@ export async function yearOfReadings(figure, { load }) {
   });
   steps.redraw();
   return { redraw: steps.redraw };
-}
-
-export async function oneMonth(figure, { load }) {
-  const story = await load('story');
-  const station = story.thermometer;
-  const chart = plainChart(figure, { shape: { ratio: 0.46, least: 240, most: 360 } });
-  const picker = figure.querySelector('#one-month-pick');
-  const output = figure.querySelector('#one-month-value');
-  const years = yearsFrom(station.first_year, station.first_year + Math.floor(station.monthly.length / 12) - 1);
-
-  const series = (month) => years.map((_, i) => {
-    const value = station.monthly[i * 12 + month];
-    return isNumber(value) ? value / 100 : null;
-  });
-
-  const draw = () => {
-    const theme = readPalette();
-    const month = Number(picker.value);
-    const values = series(month);
-    const climate = centredMean(values, 30, 25);
-    const present = values.map((value, i) => ({ value, year: years[i] })).filter((point) => isNumber(point.value));
-    const low = present.reduce((a, b) => (b.value < a.value ? b : a));
-    const high = present.reduce((a, b) => (b.value > a.value ? b : a));
-    const jumps = values.slice(1).map((value, i) => (isNumber(value) && isNumber(values[i]) ? Math.abs(value - values[i]) : null));
-    const smooth = climate.filter(isNumber);
-    output.textContent = MONTHS[month];
-    chart.update({
-      label: `Mean temperature of each ${MONTHS[month]} at ${station.name}.`,
-      xs: years,
-      labels: years.map(String),
-      domain: [years[0], years[years.length - 1]],
-      layers: [
-        { id: 'months', color: theme.series.raw, kind: 'annual', values, thin: true },
-        { id: 'climate', color: theme.mark, kind: 'smooth', values: climate },
-      ],
-      rows: [
-        { id: 'months', name: MONTHS[month], color: theme.series.raw, values },
-        { id: 'climate', name: keyName(figure, 'climate'), color: theme.mark, values: climate },
-      ],
-      format: (value) => plain(value),
-    }, theme);
-    fill(figure, {
-      first: station.first_year,
-      month: MONTHS[month],
-      months: MONTHS_PLURAL[month],
-      low: plain(low.value),
-      'low-year': low.year,
-      high: plain(high.value),
-      'high-year': high.year,
-      jump: plain(median(jumps)),
-      drift: smooth.length ? signed(smooth[smooth.length - 1] - smooth[0], 1) : '',
-    });
-  };
-  picker.addEventListener('input', draw);
-  draw();
-  return { redraw: draw };
 }

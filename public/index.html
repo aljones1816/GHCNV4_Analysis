@@ -41,6 +41,9 @@
         var old = location.hash.slice(1);
         if (/^(lab|q-|the-data)/.test(old)) location.replace('explorer.html' + location.search + location.hash);
         else if (/^(about|further-reading|reading)$/.test(old)) location.replace('methods.html');
+        // Chapters of the earlier story, sent to the chapter that now covers the same ground.
+        var moved = { thermometer: 'question', anomalies: 'average', network: 'crowded', homogenization: 'moved', weighting: 'crowded', interpolation: 'gaps', record: 'earth' };
+        if (moved[old]) location.replace('#' + moved[old]);
       })();
     </script>
   </head>
@@ -72,7 +75,7 @@
 
     <main id="content">
       <!-- ================= Opening ================= -->
-      <section class="opening flow" id="opening" data-section="opening" data-flow>
+      <section class="opening flow" id="opening" data-section="opening" data-flow="opening-flow">
         <h1 data-id="opening-title">How do you take the temperature of a planet?</h1>
         <p data-id="opening-p1">
           No instrument can. What exists is thousands of thermometers, standing where people
@@ -119,7 +122,7 @@
       </section>
 
       <!-- ================= 1 ================= -->
-      <section class="chapter flow" id="question" data-section="question" data-flow aria-labelledby="question-title">
+      <section class="chapter flow" id="question" data-section="question" data-flow="question-flow" aria-labelledby="question-title">
         <p class="chapter-number" data-id="question-kicker">Chapter 1</p>
         <h2 id="question-title" data-id="question-title">A question nobody thought to ask</h2>
 
@@ -253,7 +256,7 @@
       </section>
 
       <!-- ================= 2 ================= -->
-      <section class="chapter flow" id="average" data-section="average" data-flow aria-labelledby="average-title">
+      <section class="chapter flow" id="average" data-section="average" data-flow="average-flow" aria-labelledby="average-title">
         <p class="chapter-number" data-id="average-kicker">Chapter 2</p>
         <h2 id="average-title" data-id="average-title">A surprisingly misleading answer</h2>
 
@@ -469,7 +472,7 @@
       </section>
 
       <!-- ================= 3 ================= -->
-      <section class="chapter flow" id="moved" data-section="moved" data-flow aria-labelledby="moved-title">
+      <section class="chapter flow" id="moved" data-section="moved" data-flow="moved-flow" aria-labelledby="moved-title">
         <p class="chapter-number" data-id="moved-kicker">Chapter 3</p>
         <h2 id="moved-title" data-id="moved-title">The thermometer that moved</h2>
 
@@ -711,7 +714,7 @@
       </section>
 
       <!-- ================= 4 ================= -->
-      <section class="chapter flow" id="crowded" data-section="crowded" data-flow aria-labelledby="crowded-title">
+      <section class="chapter flow" id="crowded" data-section="crowded" data-flow="crowded-flow" aria-labelledby="crowded-title">
         <p class="chapter-number" data-id="crowded-kicker">Chapter 4</p>
         <h2 id="crowded-title" data-id="crowded-title">Too many thermometers in one place</h2>
 
@@ -869,7 +872,7 @@
       </section>
 
       <!-- ================= 5 ================= -->
-      <section class="chapter flow" id="gaps" data-section="gaps" data-flow aria-labelledby="gaps-title">
+      <section class="chapter flow" id="gaps" data-section="gaps" data-flow="gaps-flow" aria-labelledby="gaps-title">
         <p class="chapter-number" data-id="gaps-kicker">Chapter 5</p>
         <h2 id="gaps-title" data-id="gaps-title">The places nobody lives</h2>
 
@@ -1215,7 +1218,7 @@
       </section>
 
       <!-- ================= 6 ================= -->
-      <section class="chapter flow" id="ocean" data-section="ocean" data-flow aria-labelledby="ocean-title">
+      <section class="chapter flow" id="ocean" data-section="ocean" data-flow="ocean-flow" aria-labelledby="ocean-title">
         <p class="chapter-number" data-id="ocean-kicker">Chapter 6</p>
         <h2 id="ocean-title" data-id="ocean-title">The missing majority</h2>
 
@@ -1241,7 +1244,7 @@
           </div>
           <div class="legend">
             <span class="legend-item"><span class="legend-swatch" style="--key: var(--series-unadjusted)"></span><span data-id="ocean-fig-sea-key-ship">On a shipping lane</span></span>
-            <span class="legend-item"><span class="legend-swatch" style="--key: var(--series-published); opacity: 0.6"></span><span data-id="ocean-fig-sea-key-buoy">Reached only by a drifting buoy</span></span>
+            <span class="legend-item"><span class="legend-swatch" style="--key: var(--series-published); opacity: 0.6"></span><span data-id="ocean-fig-sea-key-buoy">Reached only by a buoy</span></span>
           </div>
           <div class="stage"><p class="plot-message">Drawing the planet…</p></div>
           <div class="controls" data-component="fig-sw-sea-controls" data-label="Year slider and play button">
@@ -1260,7 +1263,7 @@
 
         <p data-id="ocean-p3">
           Ships keep to their lanes. For a century, a fifth of the ocean is the most that is ever
-          measured in a year. Then drifting buoys are set loose, and within thirty years nine-tenths
+          measured in a year. Then buoys are moored across the open sea, and within thirty years nine-tenths
           of it is.
         </p>
         <p data-id="ocean-p4">
@@ -1373,7 +1376,7 @@
       </section>
 
       <!-- ================= 7 ================= -->
-      <section class="chapter flow" id="answer" data-section="answer" data-flow aria-labelledby="answer-title">
+      <section class="chapter flow" id="answer" data-section="answer" data-flow="answer-flow" aria-labelledby="answer-title">
         <p class="chapter-number" data-id="answer-kicker">Chapter 7</p>
         <h2 id="answer-title" data-id="answer-title">How close did we get?</h2>
 
@@ -1555,13 +1558,14 @@
           <span data-value="sw-flat-true-trend">+0.05 °C</span>. On the cooling world it shows
           <span data-value="sw-cooling-trend">−0.98 °C</span> against a true
           <span data-value="sw-cooling-true-trend">−0.89 °C</span>. The method follows the planet
-          it is given. Its errors are the same kind in every world: largest early, and largest
-          where the stations are fewest or worst.
+          it is given, and it does not invent a warming that is not there. It also has a
+          consistent fault. In every one of these worlds the early decades come out too warm, so
+          the trend comes out a little too low, whichever way the planet was heading.
         </p>
       </section>
 
       <!-- ================= Earth ================= -->
-      <section class="chapter flow" id="earth" data-section="earth" data-flow aria-labelledby="earth-title">
+      <section class="chapter flow" id="earth" data-section="earth" data-flow="earth-flow" aria-labelledby="earth-title">
         <p class="chapter-number" data-id="earth-kicker">Back to Earth</p>
         <h2 id="earth-title" data-id="earth-title">The planet with no answer key</h2>
 
@@ -1682,7 +1686,7 @@
       </section>
 
       <!-- ================= Coda ================= -->
-      <section class="coda flow" id="coda" data-section="coda" data-flow>
+      <section class="coda flow" id="coda" data-section="coda" data-flow="coda-flow">
         <p data-id="coda-p1">
           The line on the chart is not a measurement. No instrument has ever read the temperature
           of the Earth. It is a construction, made from millions of ordinary readings by a

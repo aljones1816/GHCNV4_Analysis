@@ -1297,6 +1297,52 @@ select {
   .doc td:not(:first-child) {
     color: var(--ink-secondary);
   }
+
+  /* A table of numbers stays a table: its columns mean nothing stacked. */
+  .doc table.figures {
+    font-size: 0.8125rem;
+  }
+
+  .doc table.figures thead {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .doc table.figures tr {
+    display: table-row;
+    padding: 0;
+    border: 0;
+  }
+
+  .doc table.figures th,
+  .doc table.figures td {
+    display: table-cell;
+    padding: 0.45rem 0.5rem 0.45rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .doc table.figures thead th {
+    font-size: 0.75rem;
+  }
+}
+
+.doc table.figures td,
+.doc table.figures thead th:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.doc table.figures thead th:not(:first-child) {
+  white-space: normal;
+}
+
+.doc table.figures tbody th {
+  color: var(--ink);
+  font-size: inherit;
+  font-weight: 500;
 }
 
 @media (max-width: 40rem) {

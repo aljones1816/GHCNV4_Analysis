@@ -10,7 +10,6 @@ import {
   MAX_NEIGHBOURS, RADIUS_KM, bestSplit, boxNeighbours, centredMean, estimateFromNeighbours, estimateSeries, fillField,
   greatCircleKm, meanOfSeries, median, rmse, splitAt, spread, taperWeight, yearlyMeans,
 } from '../public/story/estimate.js';
-import { correctedFleet, fleetShares, inventedOcean, measuredByFleet } from '../public/story/invented.js';
 import { equalEarth, fit, parseOutline, regional } from '../public/story/projection.js';
 
 const close = (actual, expected, tolerance = 1e-9) => assert.ok(
@@ -169,21 +168,6 @@ test('a map fits its frame, north at the top', () => {
   assert.deepEqual(parseOutline('M1,-2L3,-4ZM5,6L7,8'), [[[1, 2], [3, 4]], [[5, -6], [7, -8]]]);
 });
 
-/* ---------- the invented fleet ---------- */
-
-test('the invented fleet is biased as the story says, and correcting with the true biases recovers the ocean', () => {
-  const ocean = inventedOcean();
-  const measured = measuredByFleet(ocean);
-  const corrected = correctedFleet(ocean, measured);
-  ocean.truth.forEach((value, i) => close(corrected[i], value, 1e-9));
-  // Early on the fleet is all buckets, which read cold; at the end mostly buoys.
-  const first = fleetShares(ocean.years[0]);
-  close(first.bucket + first.intake + first.buoy, 1, 1e-9);
-  assert.ok(first.bucket > 0.9);
-  assert.ok(fleetShares(2020).buoy > 0.5);
-  assert.ok(measured[0] < ocean.truth[0]);
-});
-
 /* ---------- the browser against the pipeline ---------- */
 
 const have = (name) => existsSync(dataFile(name));
@@ -312,5 +296,55 @@ test('every figure on the story page has a function that draws it, and says whic
     assert.equal(classes.includes('sim'), simulated, `${name} has the wrong frame`);
     assert.ok(whole.includes(simulated ? 'class="origin sim"' : 'class="origin real"'), `${name} does not say which planet it shows`);
     assert.ok(whole.includes(simulated ? 'Simple World · simulated' : 'Earth · measured'));
+  }
+});
+
+test('the validation file belongs to this model and says how many runs each row rests on', { skip: !(haveWorld && have('simpleworld-validation')) }, () => {
+  const world = read('simpleworld');
+  const checks = read('simpleworld-validation');
+  assert.equal(checks.model_version, world.model_version);
+  assert.deepEqual(Object.keys(checks.scenarios).sort(), Object.keys(world.scenarios).sort());
+  for (const [name, records] of Object.entries(checks.scenarios)) {
+    assert.equal(records.planet_filled.runs, checks.seeds.length, `${name}: the full record is missing from a run`);
+    for (const [record, score] of Object.entries(records)) {
+      assert.ok(score.runs >= 1 && score.runs <= checks.seeds.length, `${name} ${record}`);
+      assert.ok(score.rmse_max >= score.rmse_mean - 1e-9, `${name} ${record}`);
+    }
+  }
+});
+
+test('the explorer’s Simple World view has every part its script fills, and says it is simulated', () => {
+  const page = readFileSync(new URL('../public/explorer.html', import.meta.url), 'utf8');
+  const script = readFileSync(new URL('../public/simple.js', import.meta.url), 'utf8');
+  const wanted = new Set([...script.matchAll(/byId\('([a-z-]+)'\)/g)].map((match) => match[1]));
+  assert.ok(wanted.size >= 15);
+  for (const id of wanted) assert.ok(page.includes(`id="${id}"`), `explorer.html has no #${id}`);
+  const view = page.slice(page.indexOf('<main id="simple"'));
+  assert.ok(view.includes('Simple World · simulated'));
+  // Every record the view offers is one the model writes, for every world.
+  if (!haveWorld) return;
+  const world = read('simpleworld');
+  const records = [...script.matchAll(/\['([a-z_]+)', '[^']+'\]/g)].map((match) => match[1]);
+  assert.ok(records.length >= 10);
+  for (const scenario of Object.values(world.scenarios)) {
+    for (const record of records) {
+      assert.ok(Array.isArray(scenario.series[record]) && scenario.series[record].length === world.years, record);
+      assert.ok(record in scenario.scores, record);
+    }
+  }
+});
+
+test('every data-id on each page is unique, and every link into the story names a chapter that exists', () => {
+  const html = (name) => readFileSync(new URL(`../public/${name}`, import.meta.url), 'utf8');
+  const story = html('index.html');
+  for (const name of ['index.html', 'explorer.html', 'methods.html']) {
+    const ids = [...html(name).matchAll(/data-id="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(new Set(ids).size, ids.length, `${name} repeats a data-id`);
+    for (const [, anchor] of html(name).matchAll(/href="\.\/#([a-z-]+)"/g)) {
+      assert.ok(story.includes(` id="${anchor}"`), `${name} links to ./#${anchor}, which the story does not have`);
+    }
+  }
+  for (const [, anchor] of story.matchAll(/href="(?:methods|explorer)\.html#([a-z-]+)"/g)) {
+    assert.ok(html('methods.html').includes(`id="${anchor}"`) || html('explorer.html').includes(`id="${anchor}"`), `the story links to #${anchor}, which no page has`);
   }
 });

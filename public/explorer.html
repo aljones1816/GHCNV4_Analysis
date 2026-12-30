@@ -51,12 +51,14 @@
         <p class="deck" data-id="explorer-deck">
           The record behind <a href="./">the story</a>, to take apart: by region and season,
           before and after corrections, box by box on a map, station by station, and under
-          experiments that change one choice at a time.
+          experiments that change one choice at a time. The story’s simulated planet,
+          Simple World, is here too, with its true record beside every estimate.
         </p>
         <nav class="views" aria-label="Parts of the explorer" data-component="explorer-views" data-label="Explorer sections">
           <a href="explorer.html" data-view="data" aria-current="page" data-id="explorer-view-data">The record</a>
           <a href="#stations" data-view="stations" data-id="explorer-view-stations">Stations</a>
           <a href="#lab" data-view="lab" data-id="explorer-view-lab">Experiments</a>
+          <a href="#simple" data-view="simple" data-id="explorer-view-simple">Simple World</a>
         </nav>
       </header>
 
@@ -221,7 +223,7 @@
           </p>
           <p data-id="q-adjustments-see-also" class="see-also">
             Why observations are adjusted at all:
-            <a href="./#homogenization">chapter 4 of the story</a>.
+            <a href="./#moved">chapter 3 of the story</a>.
             How the effect depends on the years chosen:
             <a href="#lab-adjustments">experiment 6</a>.
           </p>
@@ -274,7 +276,7 @@
             An anomaly is how much warmer or cooler a place was than is usual for it: here,
             than its own 1961–1990 average. The map shows one for each grid box, a square 5°
             of latitude by 5° of longitude.
-            <a href="./#anomalies">Why anomalies, and not temperatures</a>
+            <a href="./#average">Why anomalies, and not temperatures</a>
           </p>
           <figure class="figure" id="figure-map">
             <div class="figure-head">
@@ -576,7 +578,7 @@
               again from those alone. Then leave out a whole region and compare.
             </p>
             <p data-id="lab-sampling-see-also" class="see-also">
-              Background: <a href="./#interpolation">What happens between thermometers?</a>, chapter 6 of the story.
+              Background: <a href="./#gaps">The places nobody lives</a>, chapter 5 of the story.
             </p>
             <div class="predict" data-predict="sampling" hidden></div>
             <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
@@ -693,7 +695,7 @@
               land only, where there are stations to count.
             </p>
             <p data-id="lab-weighting-see-also" class="see-also">
-              Background: <a href="./#weighting">Not every thermometer gets an equal vote</a>, chapter 5 of the story.
+              Background: <a href="./#crowded">Too many thermometers in one place</a>, chapter 4 of the story.
             </p>
             <div class="predict" data-predict="weighting" hidden></div>
             <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
@@ -753,7 +755,7 @@
               changes which stations can be used. Both are shown here.
             </p>
             <p data-id="lab-baseline-see-also" class="see-also">
-              Background: <a href="./#anomalies">Temperature is relative</a>, chapter 2 of the story.
+              Background: <a href="./#average">A surprisingly misleading answer</a>, chapter 2 of the story.
             </p>
             <div class="predict" data-predict="baseline" hidden></div>
             <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
@@ -805,7 +807,7 @@
               typical yours is.
             </p>
             <p data-id="lab-interval-see-also" class="see-also">
-              Background: <a href="./#record">Three things that are easy to confuse</a>, at the end of the story.
+              Background: <a href="./#earth">Three things that are easy to confuse</a>, at the end of the story.
             </p>
             <div class="predict" data-predict="interval" hidden></div>
             <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
@@ -867,8 +869,8 @@
               it off.
             </p>
             <p data-id="lab-adjustments-see-also" class="see-also">
-              Background: <a href="./#homogenization">Thermometers aren’t perfect</a> and
-              <a href="./#ocean">Most of Earth is water</a>, chapters 4 and 7 of the story.
+              Background: <a href="./#moved">The thermometer that moved</a> and
+              <a href="./#ocean">The missing majority</a>, chapters 3 and 6 of the story.
             </p>
             <div class="predict" data-predict="adjustments" hidden></div>
             <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
@@ -932,6 +934,123 @@
             </div>
           </section>
         </div>
+      </main>
+
+      <!-- ================= Simple World ================= -->
+      <main id="simple" class="simple" hidden>
+        <header class="lede">
+          <p class="origin sim" data-id="simple-origin">Simple World · simulated</p>
+          <h2 class="view-title" data-id="simple-title">The planet with a known answer</h2>
+          <p data-id="simple-deck" class="deck">
+            Simple World is the simulated planet of <a href="./">the story</a>. Its temperature
+            was generated by a program, so the true average is known exactly, and every way of
+            estimating it from thermometers can be marked. Nothing on this part of the page
+            was measured on Earth.
+          </p>
+          <p class="plot-message" id="simple-status" role="status">Loading Simple World…</p>
+        </header>
+
+        <section class="question" id="simple-record" data-section="simple-record" aria-labelledby="simple-record-title" data-waits hidden>
+          <h2 data-id="simple-record-title" id="simple-record-title">How close does each step get to the truth?</h2>
+          <p data-id="simple-record-lead" class="q-lead">
+            Seven worlds share one geography and one way of generating weather. They differ in
+            their long-term change, their stations or their weather. The same method, with the
+            same settings, was run once on each.
+          </p>
+          <p data-id="simple-record-see-also" class="see-also">
+            What each step does: <a href="./#answer">chapter 7 of the story</a>. How the worlds
+            are made, and the same comparison over other random worlds:
+            <a href="methods.html#simple-world">Methods &amp; sources</a>.
+          </p>
+          <div class="bench">
+            <div class="bench-main">
+              <div class="bench-controls">
+                <div class="control">
+                  <span class="control-label" id="simple-scenarios-label">World</span>
+                  <div class="control-row choices" id="simple-scenarios" role="group" aria-labelledby="simple-scenarios-label"></div>
+                </div>
+                <div class="control">
+                  <span class="control-label" id="simple-surfaces-label">Average over</span>
+                  <div class="control-row choices" id="simple-surfaces" role="group" aria-labelledby="simple-surfaces-label"></div>
+                </div>
+              </div>
+              <figure class="figure" id="simple-fig-record" data-component="simple-record" data-label="Simple World: records against the truth">
+                <p class="figure-sub" id="simple-record-sub"></p>
+                <div class="legend" id="simple-record-legend"></div>
+                <div class="plot" id="simple-record-plot"></div>
+              </figure>
+              <p class="bench-note" id="simple-record-note" role="status"></p>
+              <div class="bench-controls">
+                <fieldset class="control">
+                  <legend>Records shown</legend>
+                  <div class="control-row" id="simple-methods"></div>
+                </fieldset>
+                <div class="control">
+                  <span class="control-label">Draw as</span>
+                  <div class="control-row">
+                    <label class="check"><input type="checkbox" id="simple-difference" /> Each record minus the truth</label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <details class="fold evidence" open>
+            <summary><h3>Every step for this world, in numbers</h3></summary>
+            <div class="table-scroll" id="simple-record-table" tabindex="0" role="region" aria-label="Table of how close each record comes to the truth"></div>
+            <p data-id="simple-record-table-note" class="bench-note">
+              Typical miss is the root-mean-square difference from the true average, over the
+              years the record covers. Average miss is the mean difference, record minus truth.
+              Each record is compared with the truth of what it measures, over its own years,
+              so true trends differ between rows.
+            </p>
+          </details>
+          <p data-id="simple-record-limits" class="limit">
+            <strong>Limits.</strong> A method that does well here has passed a test it could
+            have failed. That is all. Simple World’s weather is simpler than Earth’s and its
+            instrument faults are tidier, so these numbers say nothing about the size of the
+            errors in any record of Earth.
+          </p>
+          <div class="bench-foot">
+            <button type="button" class="text-button" id="simple-record-csv">Download this world’s records as CSV</button>
+          </div>
+        </section>
+
+        <section class="question" id="simple-stations" data-section="simple-stations" aria-labelledby="simple-stations-title" data-waits hidden>
+          <h2 data-id="simple-stations-title" id="simple-stations-title">What did one thermometer record, and what was true?</h2>
+          <p data-id="simple-stations-lead" class="q-lead">
+            Every station in the story’s world, with three things kept apart: the temperature
+            that was really there, what the thermometer wrote down, and the record after the
+            reconstruction has removed the shifts it found. The table lists every change that
+            was made to the station, including those its logbook never mentions.
+          </p>
+          <div class="bench">
+            <div class="bench-main">
+              <div class="bench-controls">
+                <div class="control">
+                  <label for="simple-station">Station</label>
+                  <select id="simple-station"></select>
+                </div>
+              </div>
+              <figure class="figure" id="simple-fig-station" data-component="simple-station" data-label="Simple World: one station">
+                <p class="figure-sub" id="simple-station-sub"></p>
+                <div class="legend" id="simple-station-legend"></div>
+                <div class="plot" id="simple-station-plot"></div>
+              </figure>
+              <p class="bench-note" id="simple-station-note" role="status"></p>
+            </div>
+          </div>
+          <details class="fold evidence" open>
+            <summary><h3>Changes at this station</h3></summary>
+            <div class="table-scroll" id="simple-station-events" tabindex="0" role="region" aria-label="Table of changes at this station"></div>
+            <p data-id="simple-stations-table-note" class="bench-note">
+              The effect is what the change added to every later reading. The reconstruction is
+              never shown this table; it sees the readings and, where there is one, the logbook.
+            </p>
+          </details>
+          <div class="bench-foot">
+            <button type="button" class="text-button" id="simple-station-csv">Download this station as CSV</button>
+          </div>
+        </section>
       </main>
       </div>
 

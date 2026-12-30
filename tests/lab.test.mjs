@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { FLEET_BIASES, correctedFleet, fleetBias, fleetShares, inventedOcean, measuredByFleet } from '../public/story/invented.js';
 import {
   coverageOf, coveragePercent, outsideAreas, parseRow, percentiles, randomBoxes, regionParts, regionalMean, regionalSeries,
   seededRandom, weightedMean,
@@ -111,49 +110,4 @@ test('rolling trends cover every complete run of the given length', () => {
   const gappy = values.slice();
   gappy[7] = null;
   assert.equal(rollingTrends(years, gappy, 5).length, 11);
-});
-
-/* ---------- The invented ocean ---------- */
-
-test('the fleet\'s shares add up to one in every year', () => {
-  for (let year = 1900; year <= 2020; year++) {
-    const { bucket, intake, buoy } = fleetShares(year);
-    close(bucket + intake + buoy, 1);
-    assert.ok(bucket >= 0 && intake >= 0 && buoy >= 0);
-  }
-  assert.ok(fleetShares(1920).bucket > 0.9);
-  assert.ok(fleetShares(1943).intake > 0.7);
-  assert.equal(fleetShares(1979).buoy, 0);
-  assert.ok(fleetShares(2020).buoy > 0.8);
-});
-
-test('the invented ocean warms at exactly the stated rate, overall and recently', () => {
-  const ocean = inventedOcean();
-  const whole = linearTrend(ocean.years, ocean.truth);
-  close(whole.perDecade, 0.08, 1e-9);
-  const from = ocean.recent - ocean.years[0];
-  close(linearTrend(ocean.years.slice(from), ocean.truth.slice(from)).perDecade, 0.08, 1e-9);
-});
-
-test('a changing fleet exaggerates the long trend and mutes the recent one', () => {
-  const ocean = inventedOcean();
-  const measured = measuredByFleet(ocean);
-  const from = ocean.recent - ocean.years[0];
-  assert.ok(linearTrend(ocean.years, measured).perDecade > 0.1);
-  assert.ok(linearTrend(ocean.years.slice(from), measured.slice(from)).perDecade < 0.07);
-  // Early on the fleet reads cold by nearly the whole bucket bias.
-  close(fleetBias(ocean.shares)[0], 0.97 * FLEET_BIASES.bucket + 0.03 * FLEET_BIASES.intake);
-});
-
-test('correcting with the right biases recovers the truth; with the wrong ones it does not', () => {
-  const ocean = inventedOcean();
-  const measured = measuredByFleet(ocean);
-  correctedFleet(ocean, measured).forEach((value, i) => close(value, ocean.truth[i]));
-  const wrong = correctedFleet(ocean, measured, { bucket: -0.1, intake: 0.2, buoy: 0 });
-  close(wrong[0] - ocean.truth[0], 0.97 * -0.1);
-});
-
-test('a fleet with no biases measures the truth however its mix changes', () => {
-  const ocean = inventedOcean();
-  measuredByFleet(ocean, { bucket: 0, intake: 0, buoy: 0 }).forEach((value, i) => close(value, ocean.truth[i]));
 });

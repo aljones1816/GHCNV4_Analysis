@@ -3769,4 +3769,56 @@ html:has(dialog[open]) {
   .explorer-head .views a {
     margin-bottom: 0;
   }
+
+  /* Four parts on one line, however narrow the phone. */
+  .explorer-head .views {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+
+  .explorer-head .views a {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 0.125rem;
+    font-size: 0.8125rem;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.15;
+  }
+}
+
+/* ---------- Simple World ---------- */
+
+/* Anything simulated says so in words and with an open diamond, the same mark the story uses. */
+.origin {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.45rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--sw-accent);
+}
+
+.origin::before {
+  content: "";
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 1.5px solid var(--sw-accent);
+  transform: rotate(45deg) scale(0.85);
+}
+
+.simple .lede {
+  border-top: 3px double var(--sw-accent);
+}
+
+.simple .bench-controls + .figure {
+  margin-top: 1rem;
+}
+
+.simple .figure-sub {
+  max-width: 44rem;
 }

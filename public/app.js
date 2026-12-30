@@ -127,6 +127,7 @@ let data = null;
 let dataFailed = false;
 let lab = null;       // the experiments, once they have been opened
 let stationsView = null; // the station map, once it has been opened
+let simpleView = null;   // Simple World, once it has been opened
 let grid = null;      // the map data of the surface on show, once it has loaded
 let land = null;
 const grids = {};     // surface -> its map data, or 'loading' or 'failed'
@@ -1525,6 +1526,7 @@ function setUpTheme() {
     render();
     if (lab) lab.render();
     if (stationsView) stationsView.render();
+    if (simpleView) simpleView.render();
   };
   button.addEventListener('click', () => {
     const next = isDark() ? 'light' : 'dark';
@@ -1540,16 +1542,17 @@ function setUpTheme() {
   label();
 }
 
-/* ---------- The three parts of the explorer: the record, the stations and the experiments ---------- */
+/* ---------- The parts of the explorer: the record, the stations, the experiments and Simple World ---------- */
 
 // Which part is on show is held in the address, after the #. "#lab" opens the
 // experiments and "#lab-baseline" opens them at one; "#stations" opens the
-// station map. Anything else is the record, whose own sections ("#q-map")
+// station map and "#simple" the simulated planet. Anything else is the record, whose own sections ("#q-map")
 // scroll into view.
 const VIEWS = {
   data: { id: 'the-data', title: null },
   stations: { id: 'stations', title: 'Stations | SimpleTemp data explorer' },
   lab: { id: 'lab', title: 'Experiments on the temperature record | SimpleTemp data explorer' },
+  simple: { id: 'simple', title: 'Simple World | SimpleTemp data explorer' },
 };
 
 /** What the experiments and the station map need from the page that hosts them. */
@@ -1575,7 +1578,7 @@ function setUpViews() {
   const links = [...document.querySelectorAll('.views a')];
   VIEWS.data.title = document.title;
   const roots = Object.fromEntries(Object.entries(VIEWS).map(([name, view]) => [name, byId(view.id)]));
-  let building = { lab: null, stations: null };
+  let building = { lab: null, stations: null, simple: null };
   let chapters = {};
   let showing = null;
 
@@ -1617,6 +1620,14 @@ function setUpViews() {
       });
       building.lab.then(() => {
         lab.render();
+        settle();
+      }).catch((error) => console.error(error));
+    } else if (name === 'simple') {
+      building.simple ??= import('./simple.js').then((module) => module.createSimple(roots.simple)).then((view) => {
+        simpleView = view;
+      });
+      building.simple.then(() => {
+        simpleView.render();
         settle();
       }).catch((error) => console.error(error));
     } else {
