@@ -1,0 +1,24 @@
+{
+  "_note": "Text shared by every page. Keys are stable: the review tool and its exports refer to them.",
+
+  "site.brand": "simpletemp.",
+  "site.brand.label": "SimpleTemp: the story",
+  "site.skip": "Skip to the content",
+  "nav.label": "Main",
+  "nav.story": "The story",
+  "nav.explore": "Explorer",
+  "nav.methods": "Methods",
+
+  "footer.left": "simpletemp. · Interactive climate science",
+  "footer.right": "Simple World is simulated. Earth data are real observations. · [Methods & sources](/methods/) · [Code on GitHub](https://github.com/aljones1816/GHCNV4_Analysis)",
+
+  "status.loading": "Loading the data…",
+  "status.failed": "This figure's data could not be loaded. Reload the page to try again.",
+  "status.noscript": "This site draws its figures with JavaScript. Turn it on to see them.",
+
+  "data.table": "Show the numbers",
+  "data.hidden": "Hidden",
+  "data.noValue": "No value",
+  "data.noEstimate": "No estimate",
+  "data.insufficient": "Insufficient coverage"
+}

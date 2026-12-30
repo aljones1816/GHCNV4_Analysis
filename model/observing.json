@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "note": "Observation settings that world.json leaves open. world.json fixes the geography, the land stations and the Hilltown move; this file adds the instrument noise, the missing months and the ocean observing sites, which the design kit asked the model to simulate.",
+  "land": {
+    "noiseSdC": 0.25,
+    "recordResolutionC": 0.1,
+    "missingProbability": 0.02,
+    "outages": [
+      {"station": "CW", "from": "1968-03", "to": "1969-08", "reason": "station closed for repairs"},
+      {"station": "FR", "from": "1987-05", "to": "1988-02", "reason": "observer post vacant"}
+    ]
+  },
+  "ocean": {
+    "waypointSpacingKm": 1100,
+    "ship": {
+      "noiseSdC": 0.4,
+      "recordResolutionC": 0.1,
+      "reportProbability": [
+        {"from": 1900, "p": 0.86},
+        {"from": 1940, "p": 0.92},
+        {"from": 1980, "p": 0.95}
+      ]
+    },
+    "buoy": {"noiseSdC": 0.15, "recordResolutionC": 0.1, "reportProbability": [{"from": 1900, "p": 0.98}]},
+    "lanes": [
+      {"id": "NS", "name": "Narrow Sea crossing", "open": 1900, "from": [-56, 36], "to": [11, 36]},
+      {"id": "EQ", "name": "Equatorial crossing", "open": 1900, "from": [-81, 4], "to": [11, 9]},
+      {"id": "SR", "name": "Southland run", "open": 1900, "from": [52, 1], "to": [12, -31]},
+      {"id": "WO", "name": "Wide Ocean route", "open": 1925, "from": [154, 12], "to": [-154, 22]},
+      {"id": "SW", "name": "Southwest passage", "open": 1935, "from": [-28, -31], "to": [-112, -19]},
+      {"id": "IS", "name": "Isle packet", "open": 1950, "from": [126, -19], "to": [129, -41]},
+      {"id": "SO", "name": "Southern route", "open": 1962, "from": [49, -52], "to": [111, -56]}
+    ],
+    "buoys": [
+      {"id": "B01", "lon": 0, "lat": 15, "start": 1980},
+      {"id": "B02", "lon": -176, "lat": 25, "start": 1982},
+      {"id": "B03", "lon": -20, "lat": 45, "start": 1984},
+      {"id": "B04", "lon": 165, "lat": 48, "start": 1986},
+      {"id": "B05", "lon": -75, "lat": -30, "start": 1988},
+      {"id": "B06", "lon": 70, "lat": -33, "start": 1990},
+      {"id": "B07", "lon": 147, "lat": -30, "start": 1992},
+      {"id": "B08", "lon": -110, "lat": -55, "start": 1995},
+      {"id": "B09", "lon": 80, "lat": 76, "start": 1998},
+      {"id": "B10", "lon": -15, "lat": -78, "start": 2001}
+    ]
+  }
+}

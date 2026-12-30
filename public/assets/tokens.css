@@ -1,0 +1,13 @@
+/* SimpleTemp design kit v1 — authoritative tokens. */
+@font-face{font-family:Lora;src:url('fonts/Lora-Regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:Plex;src:url('fonts/IBMPlexSans-Regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:Plex;src:url('fonts/IBMPlexSans-Bold.woff') format('woff');font-weight:700;font-display:swap}
+:root{
+  --paper:#f7f4eb;--paper-white:#fffcf5;--ink:#233833;--muted:#59716a;--rule:#c9d0c4;
+  --ocean:#cfe0df;--land:#d9d7b2;--coast:#727e5f;--station:#264b47;--accent:#a8502d;--accent-soft:#f0d7c3;
+  --cold:#477caa;--neutral:#f4efe2;--warm:#b4442c;--missing:#dedfd6;--estimate:#946043;--earth-paper:#f0f3ee;
+  --line-truth:#2d5149;--line-recon:#b14d2e;--line-naive:#778682;
+  --serif:Lora,Georgia,serif;--sans:Plex,Arial,sans-serif;
+  --max:1256px;--reading:620px;--gutter:48px;--measure:67ch;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:48px;--space-8:72px;--space-9:96px;
+}

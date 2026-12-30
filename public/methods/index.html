@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Methods and sources · SimpleTemp</title>
+<meta name="description" content="How Simple World is generated and validated, how the Earth record is built, what each leaves out, and where the data and the ideas come from.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SimpleTemp">
+<meta property="og:title" content="Methods and sources · SimpleTemp">
+<meta property="og:url" content="https://simpletemp.alanjones.dev/methods/">
+<meta property="og:image" content="https://simpletemp.alanjones.dev/share.png">
+<link rel="canonical" href="https://simpletemp.alanjones.dev/methods/">
+<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/IBMPlexSans-Regular.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="/assets/fonts/Lora-Regular.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="/site.css">
+</head>
+<body data-route="/methods">
+<a class="skip" href="#methods" data-copy="site.skip"></a>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="/" data-copy-attr="aria-label:site.brand.label"><span class="brand-mark" aria-hidden="true"></span><span data-copy="site.brand"></span></a>
+  <nav data-copy-attr="aria-label:nav.label"><a href="/" data-copy="nav.story"></a><a href="/explore/" data-copy="nav.explore"></a><a href="/methods/" class="active" aria-current="page" data-copy="nav.methods"></a></nav>
+</div></header>
+
+<main id="methods" class="aux"><div class="wrap">
+  <h1 data-copy="methods.title"></h1>
+  <p class="lede" data-copy="methods.lede"></p>
+  <div class="methods-layout">
+    <nav class="side" aria-labelledby="contents-title">
+      <h3 id="contents-title" data-copy="methods.contents"></h3>
+      <a href="#method-model" data-copy="method-model.title"></a><a href="#method-earth" data-copy="method-earth.title"></a><a href="#method-differences" data-copy="method-differences.title"></a><a href="#method-limit" data-copy="method-limit.title"></a><a href="#method-credit" data-copy="method-credit.title"></a><a href="#method-reproduce" data-copy="method-reproduce.title"></a><a href="#method-data" data-copy="method-data.title"></a><a href="#method-references" data-copy="method-references.title"></a>
+    </nav>
+    <article>
+<section id="method-model">
+<h2 data-copy="method-model.title"></h2>
+<p data-copy="method-model.p1"></p>
+<p data-copy="method-model.p2"></p>
+<h3 data-copy="method-model.how.title"></h3>
+<ul>
+<li data-copy="method-model.how.1"></li>
+<li data-copy="method-model.how.2"></li>
+<li data-copy="method-model.how.3"></li>
+<li data-copy="method-model.how.4"></li>
+</ul>
+<h3 data-copy="method-model.rebuild.title"></h3>
+<ol>
+<li data-copy="method-model.rebuild.1"></li>
+<li data-copy="method-model.rebuild.2"></li>
+<li data-copy="method-model.rebuild.3"></li>
+<li data-copy="method-model.rebuild.4"></li>
+<li data-copy="method-model.rebuild.5"></li>
+</ol>
+<p data-copy="method-model.simple"></p>
+<h3 data-copy="method-model.version.title"></h3>
+<p data-copy="method-model.version.p1"></p>
+<pre class="command"><code>python -m model.build          # rebuild the data, run the validation, write the report
+python -m model.build --check  # confirm the published files match the code</code></pre>
+<p data-copy="method-model.version.p2"></p>
+<h3 data-copy="method-model.checks.title"></h3>
+<p data-copy="method-model.checks.p1"></p>
+<div class="table-scroll wide-table" tabindex="0" role="region" aria-labelledby="checks-caption"><table class="simple-table" id="checks-table"><caption id="checks-caption" data-copy="method-model.checks.caption"></caption></table></div>
+<h3 data-copy="method-model.steps.title"></h3>
+<p data-copy="method-model.steps.p1"></p>
+<div class="table-scroll wide-table" tabindex="0" role="region" aria-labelledby="steps-caption"><table class="simple-table" id="steps-table"><caption id="steps-caption" data-copy="method-model.steps.caption"></caption></table></div>
+<h3 data-copy="method-model.scenarios.title"></h3>
+<p data-copy="method-model.scenarios.p1"></p>
+<div class="table-scroll wide-table" tabindex="0" role="region" aria-labelledby="scenarios-caption"><table class="simple-table" id="scenarios-table"><caption id="scenarios-caption" data-copy="method-model.scenarios.caption"></caption></table></div>
+<p data-copy="method-model.scenarios.p2"></p>
+</section>
+<section id="method-earth">
+<h2 data-copy="method-earth.title"></h2>
+<p data-copy="method-earth.p1"></p>
+<p data-copy="method-earth.p2"></p>
+<h3 data-copy="method-earth.combined.title"></h3>
+<ol>
+<li data-copy="method-earth.combined.1"></li>
+<li data-copy="method-earth.combined.2"></li>
+<li data-copy="method-earth.combined.3"></li>
+<li data-copy="method-earth.combined.4"></li>
+<li data-copy="method-earth.combined.5"></li>
+</ol>
+<h3 data-copy="method-earth.land.title"></h3>
+<p data-copy="method-earth.land.p1"></p>
+<h3 data-copy="method-earth.ocean.title"></h3>
+<p data-copy="method-earth.ocean.p1"></p>
+<p data-copy="method-earth.ocean.p2"></p>
+<h3 data-copy="method-earth.matched.title"></h3>
+<p data-copy="method-earth.matched.p1"></p>
+<h3 data-copy="method-earth.unadjusted.title"></h3>
+<p data-copy="method-earth.unadjusted.p1"></p>
+<p data-copy="method-earth.unadjusted.p2"></p>
+<h3 data-copy="method-earth.published.title"></h3>
+<p data-copy="method-earth.published.p1"></p>
+<h3 data-copy="method-earth.insets.title"></h3>
+<p data-copy="method-earth.insets.p1"></p>
+<h3 data-copy="method-earth.uncertainty.title"></h3>
+<ul>
+<li data-copy="method-earth.uncertainty.1"></li>
+<li data-copy="method-earth.uncertainty.2"></li>
+<li data-copy="method-earth.uncertainty.3"></li>
+<li data-copy="method-earth.uncertainty.4"></li>
+</ul>
+<p data-copy="method-earth.uncertainty.p1"></p>
+</section>
+<section id="method-differences">
+<h2 data-copy="method-differences.title"></h2>
+<p data-copy="method-differences.p1"></p>
+<div class="table-scroll wide-table" tabindex="0" role="region" aria-labelledby="differences-caption"><table class="simple-table wrap-table"><caption id="differences-caption" data-copy="method-differences.caption"></caption><thead><tr><th scope="col" data-copy="method-differences.col.step"></th><th scope="col" data-copy="method-differences.col.world"></th><th scope="col" data-copy="method-differences.col.earth"></th></tr></thead><tbody>
+<tr><th scope="row" data-copy="method-differences.row1.step"></th><td data-copy="method-differences.row1.world"></td><td data-copy="method-differences.row1.earth"></td></tr>
+<tr><th scope="row" data-copy="method-differences.row2.step"></th><td data-copy="method-differences.row2.world"></td><td data-copy="method-differences.row2.earth"></td></tr>
+<tr><th scope="row" data-copy="method-differences.row3.step"></th><td data-copy="method-differences.row3.world"></td><td data-copy="method-differences.row3.earth"></td></tr>
+<tr><th scope="row" data-copy="method-differences.row4.step"></th><td data-copy="method-differences.row4.world"></td><td data-copy="method-differences.row4.earth"></td></tr>
+<tr><th scope="row" data-copy="method-differences.row5.step"></th><td data-copy="method-differences.row5.world"></td><td data-copy="method-differences.row5.earth"></td></tr>
+<tr><th scope="row" data-copy="method-differences.row6.step"></th><td data-copy="method-differences.row6.world"></td><td data-copy="method-differences.row6.earth"></td></tr>
+<tr><th scope="row" data-copy="method-differences.row7.step"></th><td data-copy="method-differences.row7.world"></td><td data-copy="method-differences.row7.earth"></td></tr>
+</tbody></table></div>
+<p data-copy="method-differences.p2"></p>
+</section>
+<section id="method-limit">
+<h2 data-copy="method-limit.title"></h2>
+<h3 data-copy="method-limit.earth.title"></h3>
+<ul>
+<li data-copy="method-limit.earth.1"></li>
+<li data-copy="method-limit.earth.2"></li>
+<li data-copy="method-limit.earth.3"></li>
+<li data-copy="method-limit.earth.4"></li>
+</ul>
+<h3 data-copy="method-limit.world.title"></h3>
+<ul>
+<li data-copy="method-limit.world.1"></li>
+<li data-copy="method-limit.world.2"></li>
+<li data-copy="method-limit.world.3"></li>
+<li data-copy="method-limit.world.4"></li>
+<li data-copy="method-limit.world.5"></li>
+</ul>
+</section>
+<section id="method-credit">
+<h2 data-copy="method-credit.title"></h2>
+<h3 data-copy="method-credit.thanks.title"></h3>
+<p data-copy="method-credit.thanks.p1"></p>
+<p data-copy="method-credit.thanks.p2"></p>
+<h3 data-copy="method-credit.origin.title"></h3>
+<p data-copy="method-credit.origin.p1"></p>
+<h3 data-copy="method-credit.author.title"></h3>
+<p data-copy="method-credit.author.p1"></p>
+<h3 data-copy="method-credit.type.title"></h3>
+<p data-copy="method-credit.type.p1"></p>
+</section>
+<section id="method-reproduce">
+<h2 data-copy="method-reproduce.title"></h2>
+<p data-copy="method-reproduce.p1"></p>
+<pre class="command"><code>python main.py          # download the archives and rebuild the Earth record
+python -m model.build   # rebuild Simple World and its validation report</code></pre>
+<ul>
+<li data-copy="method-reproduce.links.1"></li>
+<li data-copy="method-reproduce.links.2"></li>
+<li data-copy="method-reproduce.links.3"></li>
+</ul>
+</section>
+<section id="method-data">
+<h2 data-copy="method-data.title"></h2>
+<ul>
+<li data-copy="method-data.sources.1"></li>
+<li data-copy="method-data.sources.2"></li>
+<li data-copy="method-data.sources.3"></li>
+<li data-copy="method-data.sources.4"></li>
+<li data-copy="method-data.sources.5"></li>
+<li data-copy="method-data.sources.6"></li>
+</ul>
+<p data-copy="method-data.p1"></p>
+</section>
+<section id="method-references">
+<h2 data-copy="method-references.title"></h2>
+<p data-copy="method-references.p1"></p>
+<h3 data-copy="method-references.datasets.title"></h3>
+<ul>
+<li data-copy="method-references.datasets.1"></li>
+<li data-copy="method-references.datasets.2"></li>
+<li data-copy="method-references.datasets.3"></li>
+<li data-copy="method-references.datasets.4"></li>
+<li data-copy="method-references.datasets.5"></li>
+<li data-copy="method-references.datasets.6"></li>
+<li data-copy="method-references.datasets.7"></li>
+</ul>
+<h3 data-copy="method-references.biases.title"></h3>
+<ul>
+<li data-copy="method-references.biases.1"></li>
+<li data-copy="method-references.biases.2"></li>
+<li data-copy="method-references.biases.3"></li>
+<li data-copy="method-references.biases.4"></li>
+<li data-copy="method-references.biases.5"></li>
+<li data-copy="method-references.biases.6"></li>
+<li data-copy="method-references.biases.7"></li>
+<li data-copy="method-references.biases.8"></li>
+<li data-copy="method-references.biases.9"></li>
+</ul>
+<h3 data-copy="method-references.coverage.title"></h3>
+<ul>
+<li data-copy="method-references.coverage.1"></li>
+<li data-copy="method-references.coverage.2"></li>
+<li data-copy="method-references.coverage.3"></li>
+<li data-copy="method-references.coverage.4"></li>
+<li data-copy="method-references.coverage.5"></li>
+</ul>
+<h3 data-copy="method-references.others.title"></h3>
+<p data-copy="method-references.others.p1"></p>
+<ul>
+<li data-copy="method-references.others.1"></li>
+<li data-copy="method-references.others.2"></li>
+<li data-copy="method-references.others.3"></li>
+<li data-copy="method-references.others.4"></li>
+</ul>
+</section>
+</article>
+  </div>
+</div></main>
+
+<footer class="footer"><div class="wrap"><span data-copy="footer.left"></span><span data-copy="footer.right"></span></div></footer>
+<noscript><p class="noscript">This page fills in its text with JavaScript. Turn it on to read it, or read the README in the repository.</p></noscript>
+<script type="module" src="/js/methods.js"></script>
+</body>
+</html>

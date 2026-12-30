@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from scripts.earth_story import EARTH_STORY_PATH, earth_story_file
 from scripts.ghcn_grid import BASELINE, GRID_SIZE, MIN_BASELINE_YEARS, cell_centres, station_anomalies
 from scripts.lab_data import (BAND_NAMES, agreement, annual, baseline_variants, shares_by_band,
                               weighting_methods)
@@ -422,6 +423,8 @@ def build_site_data():
     write(OCEAN_GRID_PATH, grid_file(ocean['raw'], ocean['adjusted'], n_years))
     write(COMBINED_GRID_PATH, grid_file(combined['raw'], combined['adjusted'], n_years))
     write(LAB_PATH, lab_file(releases, ghcn, ocean, combined, icoads, n_years))
+    # Real stations for the story's two "On Earth" insets, from the same release.
+    write(EARTH_STORY_PATH, earth_story_file(releases['raw'], last_complete_year))
     return output
 
 

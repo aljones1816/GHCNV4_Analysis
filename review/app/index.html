@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Private review · SimpleTemp</title>
+<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/review/review.css">
+</head>
+<body>
+<header class="rv-bar">
+  <strong class="rv-tag">Private review</strong>
+  <div class="rv-group" role="group" aria-label="Mode">
+    <button type="button" data-mode="preview" aria-pressed="true">Preview</button>
+    <button type="button" data-mode="edit" aria-pressed="false">Edit copy</button>
+    <button type="button" data-mode="annotate" aria-pressed="false">Annotate</button>
+  </div>
+  <div class="rv-group" role="group" aria-label="Preview width">
+    <button type="button" data-viewport="actual" aria-pressed="true">Actual</button>
+    <button type="button" data-viewport="desktop" aria-pressed="false">Desktop 1440</button>
+    <button type="button" data-viewport="mobile" aria-pressed="false">Mobile 390</button>
+  </div>
+  <label class="rv-route">Page
+    <select id="rv-route">
+      <option value="/">The story</option>
+      <option value="/explore/">Explorer</option>
+      <option value="/methods/">Methods</option>
+    </select>
+  </label>
+  <button type="button" id="rv-toggle" aria-expanded="true" aria-controls="rv-panel">Feedback <span id="rv-count">0</span></button>
+  <button type="button" id="rv-export" class="rv-primary">Export</button>
+</header>
+
+<div class="rv-stage" id="rv-stage">
+  <div class="rv-fit" id="rv-fit"><iframe id="rv-frame" title="The site under review" src="about:blank"></iframe></div>
+</div>
+
+<aside class="rv-panel" id="rv-panel" aria-label="Feedback">
+  <div class="rv-panel-head"><h1>Feedback</h1><button type="button" id="rv-hide" aria-label="Hide the feedback panel">Hide</button></div>
+  <p class="rv-meta" id="rv-baseline"></p>
+  <div id="rv-notices" role="status"></div>
+  <p class="rv-hint" id="rv-hint"></p>
+
+  <section id="rv-editor" hidden aria-live="polite"></section>
+
+  <section id="rv-list-section">
+    <h2>Saved feedback</h2>
+    <div id="rv-list"></div>
+  </section>
+
+  <section id="rv-find-section">
+    <h2>Find text on this page</h2>
+    <label class="rv-visually-hidden" for="rv-find">Search the page's text and content keys</label>
+    <input id="rv-find" type="search" placeholder="Search words or a content key" autocomplete="off">
+    <div id="rv-find-results"></div>
+  </section>
+
+  <section id="rv-export-section">
+    <h2>Export and import</h2>
+    <div class="rv-actions">
+      <button type="button" id="rv-download-json">Download JSON</button>
+      <button type="button" id="rv-download-md">Download Markdown</button>
+      <button type="button" id="rv-copy-md">Copy Markdown</button>
+    </div>
+    <label class="rv-file">Import a saved packet <input type="file" id="rv-import" accept="application/json,.json"></label>
+    <button type="button" id="rv-clear" class="rv-danger">Delete all feedback…</button>
+    <p class="rv-meta" id="rv-export-status" role="status"></p>
+  </section>
+</aside>
+
+<script type="module" src="/review/review.js"></script>
+</body>
+</html>

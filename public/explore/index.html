@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Explorer · SimpleTemp</title>
+<meta name="description" content="Inspect Simple World's simulated observations and reconstructions, and the real land and ocean temperature record, year by year.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SimpleTemp">
+<meta property="og:title" content="Explore the records · SimpleTemp">
+<meta property="og:url" content="https://simpletemp.alanjones.dev/explore/">
+<meta property="og:image" content="https://simpletemp.alanjones.dev/share.png">
+<link rel="canonical" href="https://simpletemp.alanjones.dev/explore/">
+<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/IBMPlexSans-Regular.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="/assets/fonts/Lora-Regular.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="/site.css">
+</head>
+<body data-route="/explore">
+<a class="skip" href="#explorer" data-copy="site.skip"></a>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="/" data-copy-attr="aria-label:site.brand.label"><span class="brand-mark" aria-hidden="true"></span><span data-copy="site.brand"></span></a>
+  <nav data-copy-attr="aria-label:nav.label"><a href="/" data-copy="nav.story"></a><a href="/explore/" class="active" aria-current="page" data-copy="nav.explore"></a><a href="/methods/" data-copy="nav.methods"></a></nav>
+</div></header>
+
+<main id="explorer" class="aux"><div class="wrap">
+  <h1 data-copy="explore.title"></h1>
+  <p class="lede" data-copy="explore.lede"></p>
+  <div class="explorer-layout">
+    <aside class="side" aria-labelledby="filters-title">
+      <h3 id="filters-title" data-copy="explore.filters"></h3>
+      <label for="dataset" data-copy="explore.dataset"></label>
+      <select id="dataset">
+        <option value="world" data-copy="explore.dataset.world"></option>
+        <option value="earth" data-copy="explore.dataset.earth"></option>
+      </select>
+
+      <div id="world-filters">
+        <label for="world-year" data-copy="explore.year"></label>
+        <div class="range-line"><input id="world-year" type="range" min="1900" max="2020" value="1995"><output id="world-year-out" for="world-year">1995</output></div>
+        <label for="world-domain" data-copy="explore.world.domain"></label>
+        <select id="world-domain">
+          <option value="land" data-copy="explore.world.domain.land"></option>
+          <option value="ocean" data-copy="explore.world.domain.ocean"></option>
+          <option value="global" data-copy="explore.world.domain.global"></option>
+        </select>
+        <label for="world-layer" data-copy="explore.world.layer"></label>
+        <select id="world-layer">
+          <option value="network" data-copy="explore.world.layer.network"></option>
+          <option value="estimate" data-copy="explore.world.layer.estimate"></option>
+          <option value="truth" data-copy="explore.world.layer.truth"></option>
+          <option value="error" data-copy="explore.world.layer.error"></option>
+        </select>
+        <label for="world-scenario" data-copy="explore.world.scenario"></label>
+        <select id="world-scenario"></select>
+        <p class="figure-caption" data-copy="explore.world.note"></p>
+      </div>
+
+      <div id="earth-filters" hidden>
+        <label for="earth-year" data-copy="explore.year"></label>
+        <div class="range-line"><input id="earth-year" type="range" min="1900" max="2025" value="2025"><output id="earth-year-out" for="earth-year"></output></div>
+        <label for="earth-surface" data-copy="explore.earth.surface"></label>
+        <select id="earth-surface">
+          <option value="combined" data-copy="explore.earth.surface.combined"></option>
+          <option value="land" data-copy="explore.earth.surface.land"></option>
+          <option value="ocean" data-copy="explore.earth.surface.ocean"></option>
+        </select>
+        <label for="earth-region" data-copy="explore.earth.region"></label>
+        <select id="earth-region"></select>
+        <label for="earth-treatment" data-copy="explore.earth.treatment"></label>
+        <select id="earth-treatment">
+          <option value="adjusted" data-copy="explore.earth.treatment.adjusted"></option>
+          <option value="raw" data-copy="explore.earth.treatment.raw"></option>
+        </select>
+        <p class="figure-caption" data-copy="explore.earth.note"></p>
+      </div>
+    </aside>
+
+    <div class="explorer-results">
+      <p class="figure-caption" id="explore-status" role="status" data-copy="explore.loading"></p>
+
+      <figure data-target="explorer.map">
+        <div class="plate">
+          <div class="plate-header"><strong id="map-title"></strong><span id="map-year"></span></div>
+          <canvas id="explorer-map" width="850" height="410" data-ratio-narrow="0.56" role="img"></canvas>
+          <div class="legend" id="map-legend"></div>
+          <div class="metric-line"><span id="map-metric-label"></span><b id="map-metric"></b></div>
+        </div>
+        <figcaption class="figure-caption" id="map-caption"></figcaption>
+      </figure>
+
+      <figure data-target="explorer.series">
+        <div class="plate">
+          <div class="plate-header"><strong id="series-title"></strong><span id="series-context"></span></div>
+          <canvas id="explorer-series" width="850" height="360" data-ratio-narrow="0.72" role="img"></canvas>
+          <div class="legend" id="series-legend"></div>
+          <div class="controls" id="series-buttons"></div>
+          <div class="controls" id="trend-controls" hidden><label for="trend-from" data-copy="explore.earth.trend.from"></label><select id="trend-from"></select></div>
+          <div class="metric-line" id="series-metric-line"><span id="series-metric-label"></span><b id="series-metric"></b></div>
+        </div>
+        <figcaption class="figure-caption" id="series-caption"></figcaption>
+      </figure>
+
+      <figure data-target="explorer.table">
+        <div class="plate">
+          <div class="plate-header"><strong id="table-title"></strong><span id="table-context"></span></div>
+          <div class="table-scroll" tabindex="0" role="region" aria-labelledby="table-title"><table class="simple-table" id="explorer-table"></table></div>
+        </div>
+        <figcaption class="figure-caption" id="table-caption"></figcaption>
+      </figure>
+
+      <section id="sensitivity" hidden aria-labelledby="sens-title">
+        <h2 id="sens-title" data-copy="explore.sens.title"></h2>
+        <p class="feature-note" data-copy="explore.sens.lede"></p>
+        <figure data-target="explorer.weighting">
+          <div class="plate">
+            <div class="plate-header"><strong data-copy="explore.sens.weighting.title"></strong><span data-copy="explore.sens.weighting.context"></span></div>
+            <canvas id="weighting-chart" width="850" height="330" data-ratio-narrow="0.72" role="img" data-copy-attr="aria-label:explore.sens.weighting.alt"></canvas>
+            <div class="legend" id="weighting-legend"></div>
+          </div>
+          <figcaption class="figure-caption" data-copy="explore.sens.weighting.caption"></figcaption>
+        </figure>
+        <figure data-target="explorer.baseline">
+          <div class="plate">
+            <div class="plate-header"><strong data-copy="explore.sens.baseline.title"></strong><span data-copy="explore.sens.baseline.context"></span></div>
+            <div class="controls"><label for="baseline-surface" data-copy="explore.sens.baseline.surface"></label><select id="baseline-surface"><option value="land" data-copy="explore.sens.baseline.land"></option><option value="ocean" data-copy="explore.sens.baseline.ocean"></option></select></div>
+            <canvas id="baseline-chart" width="850" height="330" data-ratio-narrow="0.72" role="img"></canvas>
+            <div class="legend" id="baseline-legend"></div>
+            <details class="figure-data"><summary data-copy="data.table"></summary><div class="table-scroll" tabindex="0"><table class="simple-table" id="baseline-table"></table></div></details>
+          </div>
+          <figcaption class="figure-caption" data-copy="explore.sens.baseline.caption"></figcaption>
+        </figure>
+      </section>
+    </div>
+  </div>
+</div></main>
+
+<footer class="footer"><div class="wrap"><span data-copy="footer.left"></span><span data-copy="footer.right"></span></div></footer>
+<noscript><p class="noscript">The Explorer draws its maps and tables with JavaScript. Turn it on to use it.</p></noscript>
+<script type="module" src="/js/explore.js"></script>
+</body>
+</html>

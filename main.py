@@ -8,6 +8,7 @@ import argparse
 
 from scripts.build_site_data import (COMBINED_GRID_PATH, GRID_PATH, LAB_PATH, OCEAN_GRID_PATH, OUTPUT_PATH,
                                      build_site_data)
+from scripts.earth_story import EARTH_STORY_PATH
 from scripts.raw_data_extract import download_all_data
 
 MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -47,7 +48,7 @@ def main():
     for surface, found in output['validation'].items():
         print(f"  {surface}: ICOADS reconstruction against HadSST4 unadjusted, annual global means: "
               f"rms {found['all_boxes']['rms']:.3f} deg C, correlation {found['all_boxes']['correlation']:.3f}")
-    print(f'Wrote {OUTPUT_PATH}, {COMBINED_GRID_PATH}, {GRID_PATH}, {OCEAN_GRID_PATH} and {LAB_PATH}')
+    print(f'Wrote {OUTPUT_PATH}, {COMBINED_GRID_PATH}, {GRID_PATH}, {OCEAN_GRID_PATH}, {LAB_PATH} and {EARTH_STORY_PATH}')
 
 
 if __name__ == '__main__':
