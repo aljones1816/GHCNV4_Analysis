@@ -114,14 +114,16 @@ def contiguous_us_stations(release):
     return is_us & in_box
 
 
-def region_parts(region, weights, occupied=None):
+def region_parts(region, weights, occupied=None, lat=None):
     """Split a region into the weight vectors that are averaged separately.
 
     Returns a list of (cell weights, share of the regional mean). Most regions
     are one part; the global mean is two hemispheres weighted by land area.
     `occupied` limits the region to some boxes (those the US stations sit in).
+    `lat` is the latitude of each box's centre, for a grid other than Earth's.
     """
-    lat, _ = cell_centres()
+    if lat is None:
+        lat, _ = cell_centres()
     inside = (lat > region.south) & (lat < region.north)
     if occupied is not None:
         inside &= occupied
@@ -144,6 +146,20 @@ def _weighted_mean(anomalies, cell_weights):
 def regional_mean(anomalies, parts):
     """Monthly regional mean anomaly; NaN where any part has no data."""
     return sum(share * _weighted_mean(anomalies, cell_weights) for cell_weights, share in parts)
+
+
+def blend_by_area(land, ocean, land_area, ocean_area):
+    """One value per box from a land and an ocean value (any shape ending in boxes).
+
+    Where a box has both, each counts by the area it covers; where it has only
+    one, that one stands for the whole box; a box with neither stays empty.
+    """
+    land_weight = np.where(np.isfinite(land), land_area, 0.0)
+    ocean_weight = np.where(np.isfinite(ocean), ocean_area, 0.0)
+    total = land_weight + ocean_weight
+    with np.errstate(invalid='ignore', divide='ignore'):
+        blended = (land_weight * np.nan_to_num(land) + ocean_weight * np.nan_to_num(ocean)) / total
+    return np.where(total > 0, blended, np.nan)
 
 
 def coverage_fraction(anomalies, parts):

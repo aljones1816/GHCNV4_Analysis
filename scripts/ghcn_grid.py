@@ -126,18 +126,32 @@ def read_release(kind):
     )
 
 
-def cell_index(lat, lon):
-    """Index of the grid box containing each point; boxes run south to north, west to east."""
-    lat_i = np.clip(np.floor((lat + 90) / GRID_SIZE), 0, N_LAT - 1)
-    lon_i = np.clip(np.floor((lon + 180) / GRID_SIZE), 0, N_LON - 1)
-    return (lat_i * N_LON + lon_i).astype(int)
+def cell_index(lat, lon, size=GRID_SIZE):
+    """Index of the grid box containing each point; boxes run south to north, west to east.
+
+    `size` is the width of a box in degrees. Earth's record uses GRID_SIZE;
+    Simple World (see simpleworld/) passes its own.
+    """
+    n_lat, n_lon = round(180 / size), round(360 / size)
+    lat_i = np.clip(np.floor((lat + 90) / size), 0, n_lat - 1)
+    lon_i = np.clip(np.floor((lon + 180) / size), 0, n_lon - 1)
+    return (lat_i * n_lon + lon_i).astype(int)
 
 
-def cell_centres():
+def cell_centres(size=GRID_SIZE):
     """Latitude and longitude of the centre of every grid box."""
-    lat = -90 + GRID_SIZE / 2 + GRID_SIZE * (np.arange(N_CELLS) // N_LON)
-    lon = -180 + GRID_SIZE / 2 + GRID_SIZE * (np.arange(N_CELLS) % N_LON)
+    n_lat, n_lon = round(180 / size), round(360 / size)
+    cells = np.arange(n_lat * n_lon)
+    lat = -90 + size / 2 + size * (cells // n_lon)
+    lon = -180 + size / 2 + size * (cells % n_lon)
     return lat, lon
+
+
+def cell_areas(size=GRID_SIZE):
+    """Relative area of every grid box on the sphere: boxes of equal width in degrees shrink towards the poles."""
+    lat, _ = cell_centres(size)
+    half = size / 2
+    return np.sin(np.radians(lat + half)) - np.sin(np.radians(lat - half))
 
 
 def land_area_weights():
@@ -151,10 +165,7 @@ def land_area_weights():
     land = np.zeros(N_CELLS)
     land[cell_index(parts[0].to_numpy(), parts[1].to_numpy())] = mask['land_percent'].to_numpy(float)
 
-    lat, _ = cell_centres()
-    half = GRID_SIZE / 2
-    area = np.sin(np.radians(lat + half)) - np.sin(np.radians(lat - half))
-    return area * land
+    return cell_areas() * land
 
 
 def match_releases(unadjusted, adjusted):
@@ -204,34 +215,37 @@ def station_anomalies(release, baseline=BASELINE):
     return release.values - normals[release.station]
 
 
-def grid_release(release, anomalies, last_year, station_filter=None):
-    """Average station anomalies into grid boxes for every month from FIRST_YEAR to last_year.
+def grid_release(release, anomalies, last_year, station_filter=None, first_year=FIRST_YEAR, grid_size=GRID_SIZE):
+    """Average station anomalies into grid boxes for every month from first_year to last_year.
 
     `anomalies` is what station_anomalies returned for this release.
     station_filter is an optional boolean array over release.station_ids that
     limits the grid to some stations (used for the contiguous US).
+    first_year and grid_size are Earth's unless given: Simple World has its
+    own calendar and a coarser grid, and is gridded by this same function.
     """
-    n_months = (last_year - FIRST_YEAR + 1) * 12
+    n_cells = round(180 / grid_size) * round(360 / grid_size)
+    n_months = (last_year - first_year + 1) * 12
     n_stations = len(release.station_ids)
 
     usable = np.isfinite(release.lat) & np.isfinite(release.lon)
     if station_filter is not None:
         usable &= station_filter
-    cells = np.where(usable, cell_index(np.nan_to_num(release.lat), np.nan_to_num(release.lon)), -1)
+    cells = np.where(usable, cell_index(np.nan_to_num(release.lat), np.nan_to_num(release.lon), grid_size), -1)
 
-    rows = (release.year >= FIRST_YEAR) & (release.year <= last_year) & usable[release.station]
+    rows = (release.year >= first_year) & (release.year <= last_year) & usable[release.station]
     row_anomalies = anomalies[rows]
-    month_index = (release.year[rows] - FIRST_YEAR)[:, None] * 12 + np.arange(12)[None, :]
-    flat = month_index * N_CELLS + cells[release.station[rows]][:, None]
+    month_index = (release.year[rows] - first_year)[:, None] * 12 + np.arange(12)[None, :]
+    flat = month_index * n_cells + cells[release.station[rows]][:, None]
     valid = np.isfinite(row_anomalies)
 
-    totals = np.bincount(flat[valid], weights=row_anomalies[valid], minlength=n_months * N_CELLS)
-    counts = np.bincount(flat[valid], minlength=n_months * N_CELLS)
+    totals = np.bincount(flat[valid], weights=row_anomalies[valid], minlength=n_months * n_cells)
+    counts = np.bincount(flat[valid], minlength=n_months * n_cells)
     with np.errstate(invalid='ignore', divide='ignore'):
-        gridded = np.where(counts > 0, totals / counts, np.nan).reshape(n_months, N_CELLS)
+        gridded = np.where(counts > 0, totals / counts, np.nan).reshape(n_months, n_cells)
 
-    reported = np.zeros((last_year - FIRST_YEAR + 1, n_stations), dtype=bool)
-    reported[release.year[rows] - FIRST_YEAR, release.station[rows]] = valid.any(axis=1)
+    reported = np.zeros((last_year - first_year + 1, n_stations), dtype=bool)
+    reported[release.year[rows] - first_year, release.station[rows]] = valid.any(axis=1)
     has_baseline = np.zeros(n_stations, dtype=bool)
     has_baseline[release.station[np.isfinite(anomalies).any(axis=1)]] = True
 
