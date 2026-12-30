@@ -253,20 +253,23 @@ export function drawWorld(canvas, options) {
     }
   }
 
-  if (options.cells) {
-    const { degrees, list, scale } = options.cells;
-    // Cells are clipped to the coast, so a cell that is half sea is drawn half.
+  // One layer or several. A land layer is clipped to the coast, so a cell that is half sea is drawn
+  // half; a sea layer is drawn whole and the land is laid back over it.
+  for (const layer of [options.cells ?? []].flat()) {
+    const { degrees, list, scale, over = 'land' } = layer;
     c.save();
-    c.beginPath();
-    for (const region of regions) {
-      region.polygon.forEach(([lon, lat], index) => {
-        const [x, y] = project(lon, lat);
-        if (index) c.lineTo(x, y);
-        else c.moveTo(x, y);
-      });
-      c.closePath();
+    if (over === 'land') {
+      c.beginPath();
+      for (const region of regions) {
+        region.polygon.forEach(([lon, lat], index) => {
+          const [x, y] = project(lon, lat);
+          if (index) c.lineTo(x, y);
+          else c.moveTo(x, y);
+        });
+        c.closePath();
+      }
+      c.clip();
     }
-    c.clip();
     for (const cell of list) {
       const [x, y, dx, dy] = box(cell.lonWest, cell.latSouth, degrees, degrees);
       if (cell.value === null || cell.value === undefined) hatch(c, x, y, dx, dy);
@@ -278,6 +281,10 @@ export function drawWorld(canvas, options) {
     c.restore();
     for (const region of regions) {
       polygonPath(c, region.polygon, project);
+      if (over === 'ocean') {
+        c.fillStyle = C.land;
+        c.fill();
+      }
       stroke(c, C.coast, 1);
       c.stroke();
     }

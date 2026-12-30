@@ -86,6 +86,7 @@ export function format(value, how = '') {
     case 'pct100': return `${Math.round(value)}%`;
     case 'int': return grouped(value);
     case 'km': return `${grouped(value)} km`;
+    case 'hash': return String(value).slice(0, 12);
     case 'month': return MONTHS[value - 1];
     case 'lat': return `${Math.abs(value).toFixed(0)}\u00b0 ${value < 0 ? 'S' : 'N'}`;
     case 'list': return value.join(', ');

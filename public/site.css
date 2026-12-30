@@ -273,3 +273,52 @@ html{scroll-padding-top:14px}
   .controls button,.controls select,.secondary-btn{padding:9px 10px;font-size:13px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Explorer and Methods. */
+.aux h2{font-size:32px;margin:14px 0 8px}
+.side select,.side input{min-height:44px}
+.side select{font-size:14px;color:var(--ink)}
+.side .figure-caption{margin-top:18px}
+.range-line{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+.range-line input{accent-color:var(--accent)}
+.range-line output{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.explorer-results{min-width:0}
+.explorer-results figure{margin:0 0 30px}
+.explorer-results .plate{margin-bottom:0}
+.explorer-results canvas{display:block;width:100%;height:auto}
+.explorer-results .table-scroll{max-height:420px;border:0}
+.explorer-results .controls{margin-top:12px}
+.explorer-results .controls label{font-size:14px}
+.scale-entry{display:inline-flex;align-items:center;gap:8px}
+.chip-blank{background:#e9eeea}
+#sensitivity{border-top:1px solid var(--rule);padding-top:22px;margin-top:8px}
+#sensitivity .feature-note{margin-bottom:20px}
+body.earth-data .explorer-results .plate{background:#f8faf5}
+.methods-layout{align-items:start}
+.methods-layout nav.side{display:block;gap:0}
+.methods-layout nav.side a{padding-bottom:6px;font-weight:400}
+.methods-layout nav.side a::after{content:none}
+.methods-layout .side{position:sticky;top:18px}
+.methods-layout .side h3{margin-bottom:14px}
+.methods-layout .side a{padding:6px 0;margin-bottom:2px}
+.methods-layout article{min-width:0}
+.methods-layout article section{scroll-margin-top:16px}
+.methods-layout article h2{margin-top:0}
+.methods-layout article h3{font-size:17px;margin:26px 0 8px}
+.methods-layout article p{margin-bottom:12px}
+.methods-layout article ul,.methods-layout article ol{max-width:68ch;margin:0 0 14px;padding-left:22px}
+.methods-layout article li{font-size:16px;line-height:1.6;margin-bottom:9px}
+.methods-layout article a{text-decoration:underline;overflow-wrap:anywhere}
+.methods-layout .table-scroll{max-height:none;margin:14px 0 18px}
+.methods-layout .simple-table td,.methods-layout .simple-table tbody th{white-space:normal;vertical-align:top;font-size:14px}
+.methods-layout .simple-table tbody th{font-weight:700;color:var(--ink);min-width:150px}
+.methods-layout .simple-table thead th{position:static}
+pre.command{max-width:78ch;overflow:auto;margin:6px 0 16px;padding:14px 16px;border:1px solid var(--rule);background:var(--paper-white);font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink)}
+@media (max-width:760px){
+  .methods-layout nav.side{position:static;display:flex;flex-wrap:wrap;gap:0 18px}
+  .methods-layout .side h3{flex-basis:100%;margin-bottom:6px}
+  .methods-layout .side a{padding:10px 0;margin:0}
+  .aux h2{font-size:26px}
+  .methods-layout article h2{font-size:27px}
+}
+.methods-layout>*,.explorer-layout>*{min-width:0}

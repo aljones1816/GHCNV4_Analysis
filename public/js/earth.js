@@ -4,49 +4,11 @@
 import { format, onCopyChange, refresh, render, setData, text } from './content.js';
 import { failed, load } from './data.js';
 import { colours, drawEarth, plot, register } from './draw.js';
+import { $, fillTable, lineLegend, pressed } from './parts.js';
 import { changeAlong, linearTrend, periodMeans, rebaselineMonthly } from '../stats.js';
 
-const $ = (id) => document.getElementById(id);
-const pressed = (button, yes) => button.setAttribute('aria-pressed', String(yes));
 const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const EARTH_PLATE = '#f8faf5';
-
-function lineLegend(container, items) {
-  container.replaceChildren(...items.map((item) => {
-    const entry = document.createElement('span');
-    const symbol = document.createElement('i');
-    symbol.className = item.dashed ? 'line-symbol dashed' : 'line-symbol';
-    if (item.dashed) symbol.style.borderTopColor = item.colour;
-    else symbol.style.background = item.colour;
-    const name = document.createElement('span');
-    if (item.key) render(name, item.key);
-    else name.textContent = item.name;
-    entry.append(symbol, name);
-    return entry;
-  }));
-}
-
-function fillTable(element, caption, head, rows) {
-  const cell = (tag, value, scope) => {
-    const made = document.createElement(tag);
-    made.textContent = value;
-    if (scope) made.scope = scope;
-    return made;
-  };
-  const title = document.createElement('caption');
-  title.textContent = caption;
-  const thead = document.createElement('thead');
-  const header = document.createElement('tr');
-  header.append(...head.map((value) => cell('th', value, 'col')));
-  thead.append(header);
-  const tbody = document.createElement('tbody');
-  for (const row of rows) {
-    const line = document.createElement('tr');
-    line.append(...row.map((value, index) => (index ? cell('td', value) : cell('th', value, 'row'))));
-    tbody.append(line);
-  }
-  element.replaceChildren(title, thead, tbody);
-}
 
 // ---------------------------------------------------------------- two stations, two climates
 

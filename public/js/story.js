@@ -6,9 +6,7 @@ import { applyCopy, format, loadContent, onCopyChange, refresh, render, review, 
 import { load } from './data.js';
 import { colours, drawWorld, plot, redrawAll, register, scatter } from './draw.js';
 import { initEarth } from './earth.js';
-
-const $ = (id) => document.getElementById(id);
-const pressed = (button, yes) => button.setAttribute('aria-pressed', String(yes));
+import { $, fillTable as table, lineLegend as legend, pressed } from './parts.js';
 
 // Where each landmass's name sits on the map, in degrees (from the design reference).
 const LABEL_AT = { Westland: [-114, 25], Eastland: [74, 53], Southland: [-4, -49], 'Outer Isle': [130, -58] };
@@ -27,49 +25,6 @@ function stationsIn(year) {
     const { lat, lon } = positionIn(station, year);
     return { id: station.id, name: station.name, lat, lon, baseline: station.baseline };
   });
-}
-
-function legend(container, items) {
-  container.replaceChildren(...items.map((item) => {
-    const entry = document.createElement('span');
-    const symbol = document.createElement('i');
-    symbol.className = item.dashed ? 'line-symbol dashed' : 'line-symbol';
-    if (item.dashed) symbol.style.borderTopColor = item.colour;
-    else symbol.style.background = item.colour;
-    const name = document.createElement('span');
-    render(name, item.key);
-    entry.append(symbol, name);
-    return entry;
-  }));
-}
-
-function table(element, caption, head, rows) {
-  const make = (tag, value) => {
-    const cell = document.createElement(tag);
-    cell.textContent = value;
-    return cell;
-  };
-  const title = document.createElement('caption');
-  title.textContent = caption;
-  const header = document.createElement('tr');
-  header.append(...head.map((value) => {
-    const cell = make('th', value);
-    cell.scope = 'col';
-    return cell;
-  }));
-  const thead = document.createElement('thead');
-  thead.append(header);
-  const tbody = document.createElement('tbody');
-  for (const row of rows) {
-    const line = document.createElement('tr');
-    line.append(...row.map((value, index) => {
-      const cell = make(index === 0 ? 'th' : 'td', value);
-      if (index === 0) cell.scope = 'row';
-      return cell;
-    }));
-    tbody.append(line);
-  }
-  element.replaceChildren(title, thead, tbody);
 }
 
 // ---------------------------------------------------------------- opening map
