@@ -108,6 +108,13 @@ const ANOMALY_BEATS = [
   { newcomer: true, mode: 'anomaly', usual: false },
   { newcomer: true, mode: 'anomaly', usual: false },
 ];
+// On a narrow screen: the map event, then the bars against their ticks, then the bars re-measured, which
+// is the working figure. See scene.js for what a group is.
+const ANOMALY_GROUPS = [
+  { last: 1, crop: 'no-bars' },
+  { last: 2, crop: 'no-map no-metric' },
+  { last: 4, slot: 3, crop: 'no-map' },
+];
 const ANOMALY_VIEW = { lonWest: -180, lonEast: 180, latSouth: -30, latNorth: 78 };
 const ABSOLUTE_TOP = 30;     // °C at the right-hand end of the recorded scale
 const ANOMALY_SPAN = 1.2;    // °C either side of zero on the anomaly scale
@@ -136,6 +143,7 @@ function anomalyScene(root, { control, live }) {
   let swap = null;
 
   const drawMap = (state, pulse) => {
+    if (!at('map').offsetParent) return;      // left out of this copy of the figure
     const shown = figure.stations.filter((station) => state.newcomer || station.id !== figure.newcomer);
     drawWorld(at('map'), {
       regions: anomalyRegions, window: ANOMALY_VIEW, regionLabels: true,
@@ -219,12 +227,18 @@ function anomalyScene(root, { control, live }) {
 const ALL_THREE = ['HL', 'BM', 'FR'];
 const HOMOGENIZATION_BEATS = [
   { view: 'recorded', shown: ['HL'], found: false, revealed: false },
-  { view: 'recorded', shown: ['HL', 'BM'], found: false, revealed: false },
   { view: 'recorded', shown: ALL_THREE, found: false, revealed: false },
   { view: 'differences', shown: ALL_THREE, found: false, revealed: false },
   { view: 'differences', shown: ALL_THREE, found: true, revealed: false },
   { view: 'differences', shown: ALL_THREE, found: true, revealed: true },
   { view: 'adjusted', shown: ALL_THREE, found: true, revealed: true },
+];
+// On a narrow screen, the three events: the neighbours arrive, the differences show the step (and the
+// sentence under the chart marks where it was found), and the record is adjusted.
+const HOMOGENIZATION_GROUPS = [
+  { last: 1, crop: 'no-metric' },
+  { last: 3, slot: 2, auto: 2, crop: 'no-truth' },
+  { last: 5 },
 ];
 
 function homogenizationScene(root, { control, live }) {
@@ -265,17 +279,21 @@ function homogenizationScene(root, { control, live }) {
       return;
     }
     const adjusted = state.view === 'adjusted';
-    // Adjusting Hilltown slides its earlier years up to meet the later ones.
-    const slide = adjusted && before?.view === 'recorded' ? t : 1;
+    // Adjusting Hilltown slides its earlier years up to meet the later ones. Coming from the
+    // differences, the records are drawn back in first, so the slide is seen from where it starts.
+    const fromDifferences = adjusted && before?.view === 'differences';
+    const enter = fromDifferences ? Math.min(1, t / 0.4) : t;
+    const slide = !adjusted || !before || before.view === 'adjusted' ? 1
+      : fromDifferences ? Math.max(0, (t - 0.45) / 0.55) : before.view === 'recorded' ? t : 1;
     const hilltown = adjusted
       ? figure.recorded.HL.map((value, i) => (value === null ? null : value + (figure.adjusted.HL[i] - value) * slide))
       : figure.recorded.HL;
     const entering = (id) => (fresh && before?.view !== (adjusted ? 'recorded' : 'adjusted')) || !before?.shown.includes(id);
     const series = ['BM', 'FR'].map((id) => ({
-      values: figure.recorded[id], ...look[id], hidden: !state.shown.includes(id), reveal: entering(id) ? t : 1,
+      values: figure.recorded[id], ...look[id], hidden: !state.shown.includes(id), reveal: entering(id) ? enter : 1,
     }));
-    if (adjusted) series.push({ values: figure.recorded.HL, colour: C.recon, width: 1.2, alpha: 0.32 });
-    series.push({ values: hilltown, ...look.HL, reveal: entering('HL') ? t : 1 });
+    if (adjusted && slide > 0) series.push({ values: figure.recorded.HL, colour: C.recon, width: 1.2, alpha: 0.32 });
+    series.push({ values: hilltown, ...look.HL, reveal: entering('HL') ? enter : 1 });
     plot(canvas, series, {
       first: firstYear, ...recordedRange, unit: text('figures.homogenization.unit'),
       events: [{ year: figure.documented.year, label: text('figures.homogenization.move') }],
@@ -285,7 +303,8 @@ function homogenizationScene(root, { control, live }) {
   const renderScene = (animate, before) => {
     const state = control.state();
     stop();
-    if (animate && before) stop = tween(650, (t) => draw(state, t, before));
+    const twoParts = animate && before && state.view === 'adjusted' && before.view === 'differences';
+    if (animate && before) stop = tween(twoParts ? 1400 : 650, (t) => draw(state, t, before));
     else draw(state, 1, state);
     if (state.view === 'differences') {
       legend(at('legend'), [...pairs].reverse().map((pair) => ({ key: pair.key, colour: pair.colour, dashed: pair.dashed })));
@@ -332,6 +351,12 @@ const WEIGHTING_BEATS = [
   { mode: 'area', shares: true, empty: false },
   { mode: 'area', shares: true, empty: true },
 ];
+// On a narrow screen: who has the say, then the grid and the two averages, then the cells left out.
+const WEIGHTING_GROUPS = [
+  { last: 1, crop: 'no-metric' },
+  { last: 2, crop: 'no-shares' },
+  { last: 3 },
+];
 const WEIGHTING_VIEW = { lonWest: -180, lonEast: 180, latSouth: -78, latNorth: 80 };
 
 function weightingScene(root, { control, live }) {
@@ -377,11 +402,14 @@ function weightingScene(root, { control, live }) {
   const draw = (state, t, before) => {
     const area = state.mode === 'area';
     const turned = before && before.mode !== state.mode;
-    const weight = turned ? (area ? t : 1 - t) : (area ? 1 : 0);      // 0: one vote each, 1: weighted by area
+    // The grid settles over the stations first; only then do the dots change size. Going back, the reverse.
+    const part = (from, to) => Math.min(1, Math.max(0, (t - from) / (to - from)));
+    const grid = !turned ? (area ? 1 : 0) : area ? part(0, 0.5) : 1 - part(0.5, 1);
+    const weight = !turned ? (area ? 1 : 0) : area ? part(0.45, 1) : 1 - part(0, 0.55);   // 0: one vote each, 1: by area
     const hatch = state.empty ? (before && !before.empty ? t : 1) : 0;
     drawWorld(canvas, {
-      regions, window: WEIGHTING_VIEW, regionLabels: weight === 0,
-      ...(weight > 0 ? { shading: { degrees: size, occupied, alpha: weight } } : {}),
+      regions, window: WEIGHTING_VIEW, regionLabels: grid === 0,
+      ...(grid > 0 ? { shading: { degrees: size, occupied, alpha: grid } } : {}),
       ...(hatch > 0 ? { cells: { degrees: size, list: emptyCells, alpha: hatch } } : {}),
       stations: stations.map((station) => ({
         ...station, kind: station.baseline === 'none' ? 'ring' : 'dot',
@@ -394,7 +422,7 @@ function weightingScene(root, { control, live }) {
     const state = control.state();
     const area = state.mode === 'area';
     stop();
-    if (animate && before) stop = tween(550, (t) => draw(state, t, before));
+    if (animate && before) stop = tween(before.mode !== state.mode ? 950 : 550, (t) => draw(state, t, before));
     else draw(state, 1, null);
     canvas.setAttribute('aria-label', text(area ? 'figures.weighting.altArea' : 'figures.weighting.altPlain'));
     shares.toggleAttribute('data-off', !state.shares);
@@ -407,6 +435,7 @@ function weightingScene(root, { control, live }) {
       render(count, 'figures.weighting.stationCount', { count: region.stations });
     }
     at('legend-cell').toggleAttribute('data-off', !area);
+    at('legend-size').toggleAttribute('data-off', !area);
     at('station-mean').textContent = format(figure.stationMeanC, 'd2');
     at('area-mean').textContent = area ? format(figure.areaWeightedC, 'd2') : text('figures.weighting.pending');
     at('area-line').toggleAttribute('data-off', !area);
@@ -520,11 +549,16 @@ function gridShiftFigure() {
 
 const WITHHELD_BEATS = [
   { id: 'HL', links: false, estimate: false, revealed: false },
-  { id: 'HL', links: true, estimate: false, revealed: false },
   { id: 'HL', links: true, estimate: true, revealed: false },
   { id: 'HL', links: true, estimate: true, revealed: true },
   { id: 'WP', links: true, estimate: true, revealed: false },
-  { id: 'HL', links: true, estimate: true, revealed: false },
+  { id: 'WP', links: true, estimate: true, revealed: false },
+];
+// On a narrow screen: the prediction, with the sentence under the map putting the reading back; then
+// the working figure, opening on a station that cannot be estimated.
+const WITHHELD_GROUPS = [
+  { last: 2, slot: 1, place: 'end', auto: 1 },
+  { last: 4, slot: 3, fresh: true },
 ];
 
 function withheldScene(root, { control, live }) {
@@ -534,6 +568,7 @@ function withheldScene(root, { control, live }) {
   const zoom = world.gridShift.window;
   const canvas = at('map');
   let stop = () => {};
+  let view = null;      // the map as last drawn, to tell which station a tap is on
 
   const draw = (state, t, before) => {
     const target = byId[state.id];
@@ -541,7 +576,7 @@ function withheldScene(root, { control, live }) {
     const used = estimated && state.links ? target.neighbours : [];
     const usedIds = new Set(used.map((each) => each.id));
     const growing = before && (before.id !== state.id || !before.links) ? t : 1;
-    drawWorld(canvas, {
+    view = drawWorld(canvas, {
       regions,
       window: target.region === 'east' ? zoom : undefined,
       links: used.map((each) => [target.lon, target.lat, byId[each.id].lon, byId[each.id].lat, each.weight, growing]),
@@ -627,6 +662,24 @@ function withheldScene(root, { control, live }) {
       });
     };
     select.addEventListener('change', () => choose({ id: select.value, links: true, estimate: true, revealed: false }));
+    // A station can also be chosen where it stands. A tap takes the nearest mark within a fingertip.
+    canvas.classList.add('pickable');
+    canvas.addEventListener('click', (event) => {
+      if (!view) return;
+      const box = canvas.getBoundingClientRect();
+      const x = event.clientX - box.left;
+      const y = event.clientY - box.top;
+      let nearest = null;
+      for (const station of figure.stations) {
+        const [sx, sy] = view.project(station.lon, station.lat);
+        if (sx < 0 || sx > view.w || sy < 0 || sy > view.h) continue;
+        const distance = Math.hypot(sx - x, sy - y);
+        if (distance <= 24 && (!nearest || distance < nearest.distance)) nearest = { id: station.id, distance };
+      }
+      if (!nearest || nearest.id === control.state().id) return;
+      select.value = nearest.id;
+      choose({ id: nearest.id, links: true, estimate: true, revealed: false });
+    });
     at('reveal').addEventListener('click', () => choose({ links: true, estimate: true, revealed: !control.state().revealed }));
   }
   return renderScene;
@@ -767,6 +820,30 @@ function recordPanels() {
     }
   };
 
+  // How much of the land a record describes, year by year: the compact form of a step whose line
+  // barely moves. The lines themselves are a tap away, in the panels below.
+  const cover = (id, lines, alt) => {
+    const canvas = $(id);
+    let progress = 1;
+    const draw = register(() => {
+      plot(canvas, lines.map((line) => ({
+        ...line, values: line.values.map((share) => (share === null ? null : share * 100)), reveal: line.arrives ? progress : 1,
+      })), { first, min: 0, max: 100, unit: text('record.coverUnit') });
+      canvas.setAttribute('aria-label', text(alt));
+    });
+    legend($(`${id}-legend`), lines.map((line) => ({ key: line.key, colour: line.colour, dashed: line.dashed })));
+    if (lines.some((line) => line.arrives) && !reducedMotion()) {
+      onFirstView(canvas, () => tween(1100, (t) => { progress = t; draw(); }));
+    }
+  };
+  cover('record-weighting-cover', [
+    { key: 'record.coverOccupied', values: land.gridded.coverage, colour: C.recon, width: 2.3, arrives: true },
+  ], 'record.weighting.coverAlt');
+  cover('record-interpolation-cover', [
+    { key: 'record.coverOccupied', values: land.gridded.coverage, colour: C.naive, dashed: true },
+    { key: 'record.coverSpatial', values: land.spatial.coverage, colour: C.recon, width: 2.3, arrives: true },
+  ], 'record.interpolation.coverAlt');
+
   panel('record-absolute', [{ values: world.absoluteMean.meanC, colour: C.naive, width: 2.2 }],
     { min: undefined, max: undefined, unit: text('record.unitAbsolute'), events: [newcomer], alt: 'record.anomaly.absoluteAlt' });
   panel('record-anomaly', [{ values: land.stationsUnadjusted.estimate, colour: C.recon, width: 2.2 }],
@@ -862,6 +939,9 @@ function reconstructionFigure() {
     pressed($('final-error'), error);
     pressed($('final-reveal'), state.revealed);
     render($('final-reveal'), state.revealed ? 'figures.reconstruction.conceal' : 'figures.reconstruction.reveal');
+    $('final-miss').textContent = state.revealed
+      ? format(figure.metrics[domain].spatial.late.againstWholeDomain.rmseC, 'a2') : text('data.hidden');
+    $('final-miss-line').classList.toggle('current', state.revealed);
     render($('final-coverage'), 'figures.reconstruction.coverage',
       { first: coverage[0], mid: coverage[1950 - firstYear], last: coverage[coverage.length - 1] });
 
@@ -1012,8 +1092,12 @@ async function start() {
 
   for (const figure of [heroFigure, weightingCompare, gridShiftFigure, correlationFigure, fillFigure, seaFigure,
     oceanFigure, recordPanels, fieldFigure, reconstructionFigure, ablationTable]) figure();
-  const scenes = { anomaly: [ANOMALY_BEATS, anomalyScene], homogenization: [HOMOGENIZATION_BEATS, homogenizationScene],
-    weighting: [WEIGHTING_BEATS, weightingScene], withheld: [WITHHELD_BEATS, withheldScene] };
+  const scenes = {
+    anomaly: [ANOMALY_BEATS, anomalyScene, ANOMALY_GROUPS],
+    homogenization: [HOMOGENIZATION_BEATS, homogenizationScene, HOMOGENIZATION_GROUPS],
+    weighting: [WEIGHTING_BEATS, weightingScene, WEIGHTING_GROUPS],
+    withheld: [WITHHELD_BEATS, withheldScene, WITHHELD_GROUPS],
+  };
   for (const root of document.querySelectorAll('.scene')) scene(root, ...scenes[root.dataset.scene]);
   for (const details of document.querySelectorAll('details.more')) details.addEventListener('toggle', redrawAll);
   onCopyChange(redrawAll);
