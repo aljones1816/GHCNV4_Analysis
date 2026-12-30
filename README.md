@@ -4,24 +4,25 @@ simpleTemp rebuilds a record of global temperature change from public archives o
 
 The site is at https://simpletemp.alanjones.dev. This repository holds everything behind it: the pipeline that builds the data, the website, and the tests.
 
-The site has four views:
+The site has three pages:
 
-- **Data.** Five questions in order: what the observations show, how the adjusted and unadjusted records differ, where the anomalies are, how complete the coverage is, and how the results are calculated. Land and ocean together, land only or ocean only; by region and period; with the published records from NASA and from the Met Office and the Climatic Research Unit to compare.
-- **Lab.** Six experiments on the real data. Each changes one choice (how many places are measured, which regions are missing, how stations are weighted, the reference period, the years a trend is fitted to, the adjustments) and works the record out again.
-- **Walkthrough.** A lesson in four parts, from one thermometer to a global record, with a figure to step through for each idea. Invented examples are labelled as invented.
-- **About.** Where the project came from, the data it uses, and the literature behind it.
+- **The story** (`/`). One continuous narrative. It begins on Simple World, a simulated planet whose climate is known because it was generated, and works through the problems of measuring a planet one at a time: anomalies, a thermometer that moved, crowded stations, the places nobody measures, and the ocean. Each method is then checked against Simple World's known answer. The story ends on Earth, with this repository's reconstruction of the real record beside the published ones. Simulated and real data are labelled wherever they appear.
+- **Explorer** (`/explore/`). The same records laid out for inspection. Simple World by year, domain, map layer and scenario, with its station table; Earth by surface, region and year, with the gridded map, the published records, the trend from a chosen year, and two comparisons on real data (four ways of weighting the land stations, and six reference periods).
+- **Methods** (`/methods/`). How Simple World is generated and validated, how the Earth record is built, how the two differ, what each leaves out, attribution, data and references.
 
-Every setting is kept in the address, so a copied link reopens the same view.
+Addresses from the earlier site (`#lab`, `#how-it-works`, `#about` and their sections) are sent to where each subject now lives.
+
+There is also a private review tool for editing the site's text in place and commenting on its figures. It runs only on your own computer and is not deployed; see [review/README.md](review/README.md).
 
 ## Acknowledgments
 
 The original simpleTemp analysis, from 2021, was adapted from an earlier analysis by the climate scientist Zeke Hausfather, written in R, which rebuilt a temperature record from unadjusted observations. I no longer have access to that original code, so I cannot say precisely how much of the 2021 analysis was adapted from it and how much was changed in the move to Python.
 
-That reconstruction is the starting point for everything else here. The Lab, the walkthrough and the rest of the site were built around it later.
+That reconstruction is the starting point for everything else here. Simple World, the story and the rest of the site were built around it later.
 
 ## History
 
-The project began in April 2021 as a Python script that rebuilt a global land record from the GHCN station file; the commit history of this repository records it from there. The method was written up later in 2021, a first dashboard followed in 2024, and in 2026 the sea surface, the combined land and ocean record, the matched comparison of adjusted and unadjusted data, the Lab and the walkthrough were added.
+The project began in April 2021 as a Python script that rebuilt a global land record from the GHCN station file; the commit history of this repository records it from there. The method was written up later in 2021, a first dashboard followed in 2024, and in 2026 the sea surface, the combined land and ocean record, the matched comparison of adjusted and unadjusted data, a Lab of experiments and a walkthrough were added. Later in 2026 the site was rebuilt as one story told through Simple World, with the Lab's real-data comparisons moved to the Explorer.
 
 ## What "unadjusted" means
 
@@ -82,7 +83,7 @@ Yearly values are in data/clean/replication_combined_annual.csv
 
 The difference is taken before rounding, which is why it prints as −0.16 and not as the −0.17 that the two rounded figures above it would give. The site says so wherever a difference sits beside the two numbers it comes from and the last digits disagree.
 
-The first three are the numbers beside the first chart on the site. They shift slightly from month to month as the source files are updated. The third is worked out before rounding, so it can differ by one in the last digit from the difference of the two numbers above it. The site computes the same numbers in the browser from monthly values rounded to four decimals, so its last digit can also differ by one.
+The first three are the numbers the closing chapter of the story and the Explorer quote. They shift slightly from month to month as the source files are updated. The third is worked out before rounding, so it can differ by one in the last digit from the difference of the two numbers above it. The site computes the same numbers in the browser from monthly values rounded to four decimals, so its last digit can also differ by one.
 
 The difference is negative because, over the whole record, the corrections at sea remove more warming than the corrections on land add. From 1950 or 1980 the corrections add warming, as the site shows when you choose those years.
 
@@ -152,7 +153,7 @@ The Python tests run the same functions on small made-up inputs where the right 
 python3 -m unittest discover tests
 ```
 
-The page's own arithmetic has tests too: baselines, averages and trends; the Lab's grid averages, which are also checked against the published land series; and the invented examples in the walkthrough.
+The page's own arithmetic has tests too: baselines, averages and trends, and the grid averages, which are also checked against the published land series. Simple World has its own tests and a validation run; see the Simple World section below.
 
 ```bash
 node --test tests/*.mjs
@@ -206,21 +207,41 @@ A month is shown once both the land and the ocean have published it. NASA's GIST
 Several different things are called uncertainty, and the site shows two of them.
 
 - **The trend fit.** Each trend comes with a two-sigma interval from the least-squares fit, widened for the fact that one year resembles the next (an AR(1) correction using the lag-one autocorrelation of the residuals). It says how well a straight line is pinned down by scattered values. It says nothing about whether the values are right.
-- **Coverage** (`coverage_uncertainty` in `scripts/regions.py`). For each year, that year's pattern of boxes with data is laid over every year of 1961–1990, the best-observed period, and the average of what is left is compared with the average of the whole field. The root mean square of those differences is the one-sigma error for a year with that coverage. It is a lower bound: the 1961–1990 fields have gaps of their own. The Lab's second experiment does the same thing interactively.
+- **Coverage** (`coverage_uncertainty` in `scripts/regions.py`). For each year, that year's pattern of boxes with data is laid over every year of 1961–1990, the best-observed period, and the average of what is left is compared with the average of the whole field. The root mean square of those differences is the one-sigma error for a year with that coverage. It is a lower bound: the 1961–1990 fields have gaps of their own.
 - **Measurement**, random and systematic: not estimated here.
-- **Method and bias correction**: not estimated here. The published records in the first chart and the Lab's experiments give a sense of its size.
+- **Method and bias correction**: not estimated here. The published records drawn beside this one, and the Explorer's comparisons, give a sense of its size.
 
 None of these is the whole uncertainty, and they do not add up to one number.
 
-### Data made for the Lab
+### Data made for the Explorer's comparisons
 
-`scripts/lab_data.py` precomputes what the Lab cannot work out in a browser, because it needs the stations themselves:
+`scripts/lab_data.py` precomputes what cannot be worked out in a browser, because it needs the stations themselves:
 
 - the global land average by four methods (a plain mean of stations, a mean of grid boxes, area-weighted boxes, and hemispheres averaged separately), with the share of stations and of land in each 30° band of latitude;
 - the land and the ICOADS ocean record with station anomalies recomputed from six reference periods, with the number of stations that qualify for each;
-- the share of area with data in each 5° band of latitude, for the heat map on the Data view.
+- the share of area with data in each 5° band of latitude.
 
-These are written to `public/data/lab.json`. The first two Lab experiments redo the final area-weighted average in the browser (`public/gridmath.js`) from the yearly box values the map uses. Because those are yearly and the site's series are monthly, Lab totals can differ from the Data view by a few hundredths of a degree; each experiment compares like with like.
+These are written to `public/data/lab.json`. The Explorer draws the first two.
+
+### Real stations in the story
+
+`scripts/earth_story.py` writes `public/data/earth-story.json` for the story's two "On Earth" figures, from the same GHCN-Monthly release as the land record:
+
+- annual temperatures and anomalies for Key West, Florida and Tromsø, Norway, from the unadjusted file, as means of twelve monthly values and departures from each station's own 1961–1990 monthly averages;
+- for each year from 1900, the one-degree squares that hold at least one station with a usable baseline that reported that year: the stations of the land record.
+
+## Simple World
+
+The story's simulated planet is built by `model/`, separately from the Earth pipeline and with no data from Earth.
+
+```bash
+python3 -m model.build          # generate the world, rebuild the record, validate, write the files and the report
+python3 -m model.build --check  # confirm the published files are what the code produces
+```
+
+The model generates a monthly climate for 1900–2020 on a sphere with four landmasses, samples it with 22 land stations and 55 ship and buoy sites that open over time, and then rebuilds the record from those observations alone: pairwise homogenization, anomalies from 1951–1980, a correlation distance fitted from the records, estimates between stations within that distance, and area-weighted land, ocean and global averages. The known climate is used only to score the result.
+
+It writes `public/data/world/` (`story.json` for the story's figures, `explorer.json`, `observations.json`, `validation.json`, `manifest.json`) and `model/REPORT.md`, which gives every number the story quotes with the check behind it. The same seed always gives the same files. [model/README.md](model/README.md) describes the formulation, what is computed and what is only illustrated, and the six scenarios the methods were tried on.
 
 ## What changed in the 2026 revision
 
@@ -244,14 +265,16 @@ Two other things changed at the same time. The sign convention for differences i
 
 ## The parts of the repository
 
-- **The pipeline** (`main.py` and `scripts/`), in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region, and the agreement between the two unadjusted ocean versions), `grid-combined.json`, `grid.json` and `grid-ocean.json` (yearly values per grid box, for the maps and the Lab), and `lab.json`. The monthly series are also saved as CSV files in `data/clean/`.
-- **The website** (`public/`), a static page with no server and no build step. `app.js` is the Data view and the routing between views, `lab.js` the Lab, `explain.js` and `explain-data.js` the walkthrough, `chart.js`, `map.js` and `heat.js` the drawing, `stats.js` and `gridmath.js` the arithmetic, `nav.js` the chapter list of the Lab and the walkthrough, and `ui.js` the pieces the phone layout shares (the settings sheet, the full-screen chart, the stepping buttons on sliders). All the words are in `index.html`.
-
-`#lab`, `#how-it-works` and `#about` in the address open those views; `#lab-baseline`, `#part-3`, `#idea-trend` and the like open them at one section.
+- **The pipeline** (`main.py` and `scripts/`), in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region, and the agreement between the two unadjusted ocean versions), `grid-combined.json`, `grid.json` and `grid-ocean.json` (yearly values per grid box, for the Explorer's map), `lab.json` and `earth-story.json`. The monthly series are also saved as CSV files in `data/clean/`.
+- **Simple World** (`model/`), in Python with numpy. `python3 -m model.build` writes `public/data/world/` and `model/REPORT.md`. See the section above.
+- **The website** (`public/`), static pages with no server and no build step: `index.html` (the story), `explore/` and `methods/`. In `public/js/`, `story.js` draws the Simple World figures, `earth.js` the story's real-data figures, `explore.js` the Explorer and `methods.js` the tables on Methods; `draw.js` holds the maps and charts, `content.js` the text, `data.js` the loading. `stats.js` and `gridmath.js` are the arithmetic. `site.css` follows the design kit's reference stylesheet, with its tokens and fonts in `public/assets/`.
+- **The words** (`public/content/*.json`). Every piece of text on the site has a key there, and the pages fill themselves in from those files. A number in the prose is written as a token, such as `{{world.weighting.stationMeanC|d2}}`, and filled from the data, so the text cannot quote a figure the data no longer supports. `**bold**` and `[words](address)` are the only markup.
+- **The review tool** (`review/`), which is not deployed. See [review/README.md](review/README.md).
+- **The tests** (`tests/`). `python3 -m unittest discover tests` checks the pipeline and the model on made-up inputs; `node --test tests/*.mjs` checks the browser arithmetic, that every content key and every number token resolves against the published data, the names the design fixes, and the review tool's export.
 
 ## To rebuild the site's data
 
-`replicate.py` covers the three global results. `main.py` builds everything the site shows: every region, the monthly series, the coverage figures, the maps, the Lab's data and the published records for comparison.
+`replicate.py` covers the three global results. `main.py` builds everything the site shows: every region, the monthly series, the coverage figures, the maps, the Explorer's comparisons, the real stations in the story and the published records for comparison.
 
 ```bash
 python3 main.py
@@ -274,6 +297,14 @@ python3 -m http.server 8000 --directory public
 ```
 
 Then open http://localhost:8000 in your browser.
+
+To review and edit the text, start the review tool instead. It serves the same site and adds `/review/`:
+
+```bash
+python3 review/serve.py
+```
+
+Then open http://127.0.0.1:8788/review/.
 
 ## Deployment
 

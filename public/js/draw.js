@@ -308,10 +308,18 @@ export function drawWorld(canvas, options) {
   }
 
   if (options.regionLabels && w >= 400) {
+    // A landmass's name sits where the reference puts it, unless a station is there: then it moves up or
+    // down to clear the marks, and is left out if nowhere nearby is clear.
+    const marks = (options.stations ?? []).map((station) => project(station.lon, station.lat));
+    c.font = `700 11px ${FONT}`;
     for (const region of regions) {
       if (!region.label) continue;
       const [x, y] = project(...region.label);
-      label(c, region.name.toUpperCase(), x, y, { size: 11, colour: C.landLabel, align: 'center', bold: true });
+      const name = region.name.toUpperCase();
+      const half = c.measureText(name).width / 2 + 7;
+      const clear = (at) => marks.every(([mx, my]) => Math.abs(mx - x) > half || Math.abs(my - at) > 13);
+      const at = [0, -15, 15, -28, 28, -42, 42].map((shift) => y + shift).find(clear);
+      if (at !== undefined) label(c, name, x, at, { size: 11, colour: C.landLabel, align: 'center', bold: true });
     }
     if (options.equatorLabel) {
       const [x, y] = project(-3, 0);

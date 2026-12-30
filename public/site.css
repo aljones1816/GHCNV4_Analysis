@@ -322,3 +322,10 @@ pre.command{max-width:78ch;overflow:auto;margin:6px 0 16px;padding:14px 16px;bor
   .methods-layout article h2{font-size:27px}
 }
 .methods-layout>*,.explorer-layout>*{min-width:0}
+
+/* Touch and keyboard. */
+summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--cold);outline-offset:4px}
+.brand{min-height:44px}
+@media (max-width:760px){
+  .topbar nav a{padding-block:12px}
+}
