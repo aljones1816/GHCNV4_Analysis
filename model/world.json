@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "worldName": "Simple World",
+  "seed": 44173,
+  "years": [1900, 2020],
+  "referencePeriod": [1951, 1980],
+  "gridDegrees": 10,
+  "projection": "equirectangular",
+  "regions": [
+    {"id":"west","name":"Westland","polygon":[[-150,50],[-60,50],[-60,20],[-85,20],[-85,-15],[-150,-15]]},
+    {"id":"east","name":"Eastland","polygon":[[15,65],[120,65],[120,25],[150,25],[150,-15],[95,-15],[95,5],[15,5]]},
+    {"id":"south","name":"Southland","polygon":[[-55,-35],[45,-35],[45,-70],[-55,-70]]},
+    {"id":"isle","name":"Outer Isle","polygon":[[115,-45],[145,-45],[145,-65],[115,-65]]}
+  ],
+  "stations": [
+    {"id":"WP","name":"Westport","lat":9,"lon":-132,"start":1900},
+    {"id":"EP","name":"Eastport","lat":16,"lon":110,"start":1900},
+    {"id":"LF","name":"Lowfield","lat":8,"lon":42,"start":1900},
+    {"id":"NH","name":"Northhaven","lat":59,"lon":55,"start":1931},
+    {"id":"HL","name":"Hilltown","lat":37,"lon":61,"start":1935,"relocation":{"year":1966,"offsetC":-1.8,"newLat":38,"newLon":63}},
+    {"id":"BM","name":"Bramble","lat":36,"lon":45,"start":1940},
+    {"id":"FR","name":"Farreach","lat":24,"lon":86,"start":1942},
+    {"id":"CW","name":"Coldwater","lat":-48,"lon":-27,"start":1946},
+    {"id":"NW","name":"Northwest","lat":38,"lon":-139,"start":1949},
+    {"id":"WS","name":"West Shelf","lat":34,"lon":-96,"start":1950},
+    {"id":"ML","name":"Milltown","lat":49,"lon":77,"start":1952},
+    {"id":"BW","name":"Baywatch","lat":11,"lon":125,"start":1954},
+    {"id":"CR","name":"Crossroads","lat":28,"lon":28,"start":1956},
+    {"id":"SP","name":"Southport","lat":-53,"lon":25,"start":1957},
+    {"id":"OT","name":"Oldtown","lat":38,"lon":100,"start":1959},
+    {"id":"RB","name":"Riverbend","lat":15,"lon":66,"start":1960},
+    {"id":"OP","name":"Outer Point","lat":-53,"lon":130,"start":1962},
+    {"id":"GL","name":"Greenlane","lat":53,"lon":103,"start":1965},
+    {"id":"SR","name":"Southridge","lat":-4,"lon":133,"start":1968},
+    {"id":"NT","name":"Newtown","lat":33,"lon":75,"start":1971},
+    {"id":"EC","name":"East Cape","lat":-4,"lon":111,"start":1975},
+    {"id":"PR","name":"Prairie","lat":24,"lon":-116,"start":1978}
+  ],
+  "oceanSites":[[-176,25],[-20,45],[165,48],[-75,-30],[70,-33],[-110,-55],[0,15],[147,-30],[80,76],[-15,-78]]
+}
