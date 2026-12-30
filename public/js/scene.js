@@ -10,13 +10,17 @@
 //     <div class="scene-stage"> <figure>…</figure> </div>
 //   </div>
 //
-// and is shown in one of two ways, chosen by measuring the window:
+// and is shown in one of three ways, chosen by measuring the window:
 //
 //   anchored  On a wide window in which the figure fits, the figure stays in view beside the text and
 //             shows the state of the beat at the reading line. Scrolling back restores earlier states.
-//   frames    Otherwise (phones, short windows) every beat gets its own copy of the figure, fixed in
-//             that beat's state and placed between the beat's text and its observation, so nothing is
-//             pinned over the page. The last beat holds the working figure with its controls.
+//   pinned    On a phone, a compact form of the figure stays at the top of the screen, edge to edge,
+//             and the beats scroll beneath it. Its controls move into the last beat, under the thumb,
+//             where the scene opens up for exploring; its caption and table of numbers follow that
+//             beat. Used only when enough of the screen is left under the figure to read in.
+//   frames    Otherwise (tablets, short windows) every beat gets its own copy of the figure, fixed in
+//             that beat's state and placed between the beat's text and its observation. The last
+//             beat holds the working figure with its controls.
 //
 // All the text is always on the page: a scene never hides a sentence, so nothing shifts as it plays
 // and nothing waits on the reader.
@@ -36,8 +40,11 @@
 
 import { redrawAll, register, unregister } from './draw.js';
 
-const WIDE = 1001;          // px: below this the page is one column and scenes use frames
+const WIDE = 1001;          // px: below this the page is one column
+const PHONE = 760;          // px: at or below this a scene's figure is pinned above its text
 const READING_LINE = 0.5;   // share of the window's height: the beat crossing it is the current one
+const PINNED_LINE = 0.55;   // the same, as a share of the space left under a pinned figure
+const ROOM_TO_READ = 190;   // px that must remain under a pinned figure, or the scene uses frames
 
 export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -168,6 +175,13 @@ function controller(authored, saved) {
 }
 
 const scenes = [];
+let cramped = false;        // one figure too tall to pin on this screen: every scene uses frames
+
+/** Lay every scene out, deciding afresh whether this screen has room for pinned figures. */
+function layoutAll() {
+  cramped = false;
+  for (const each of scenes) each.layout();
+}
 
 /**
  * Set up a scene.
@@ -191,6 +205,18 @@ export function scene(root, authored, build) {
   live.draw = register(() => live.render(false));
   let copies = [];
   let mode = null;
+  let line = 0;                               // px from the top of the window: the reading line when pinned
+  // What leaves a pinned figure for the last beat, and where each piece came from.
+  const loose = [...figure.querySelectorAll('.controls[data-live-only], figcaption, details.figure-data')]
+    .map((node) => ({ node, parent: node.parentNode, next: node.nextSibling }));
+  const tray = document.createElement('div');       // the controls, after the last beat's sentence
+  tray.className = 'scene-tray';
+  const notes = document.createElement('div');      // the caption and the numbers, at the scene's end
+  notes.className = 'scene-tray notes';
+  const progress = document.createElement('div');
+  progress.className = 'scene-progress';
+  progress.setAttribute('aria-hidden', 'true');
+  progress.append(...beats.map(() => document.createElement('i')));
 
   const show = (instance, stage, animate) => {
     const before = instance.control.state();
@@ -199,18 +225,21 @@ export function scene(root, authored, build) {
   };
 
   const current = () => {
-    const line = window.innerHeight * READING_LINE;
+    const at = mode === 'pinned' ? line : window.innerHeight * READING_LINE;
     let active = 0;
     beats.forEach((beat, index) => {
-      if (beat.getBoundingClientRect().top <= line) active = index;
+      if (beat.getBoundingClientRect().top <= at) active = index;
     });
     return active;
   };
 
-  const mark = (active) => beats.forEach((beat, index) => beat.classList.toggle('current', index === active));
+  const mark = (active) => {
+    beats.forEach((beat, index) => beat.classList.toggle('current', index === active));
+    [...progress.children].forEach((tick, index) => tick.classList.toggle('on', index <= active));
+  };
 
   const follow = () => {
-    if (mode !== 'anchored') return;
+    if (mode !== 'anchored' && mode !== 'pinned') return;
     const active = current();
     if (active === live.control.stage && beats[active].classList.contains('current')) return;
     mark(active);
@@ -223,8 +252,35 @@ export function scene(root, authored, build) {
       copy.element.remove();
     }
     copies = [];
+    for (const { node, parent, next } of [...loose].reverse()) parent.insertBefore(node, next);
+    tray.remove();
+    notes.remove();
+    progress.remove();
+    root.style.removeProperty('--beat-room');
     stageBox.append(figure);
     beats.forEach((beat) => beat.classList.remove('current'));
+  };
+
+  /** The figure pinned above the text. Returns false, leaving the scene unset, if too little room is left. */
+  const pinned = () => {
+    clear();
+    mode = 'pinned';
+    root.dataset.mode = mode;
+    for (const { node } of loose) (node.matches('.controls') ? tray : notes).append(node);
+    const last = beats[beats.length - 1];
+    last.querySelector('.beat-frame').append(tray);
+    last.append(notes);
+    stageBox.append(progress);
+    show(live, 0, false);
+    const top = parseFloat(getComputedStyle(stageBox).top) || 0;
+    const room = window.innerHeight - top - stageBox.getBoundingClientRect().height;
+    if (room < ROOM_TO_READ) return false;
+    line = window.innerHeight - room * (1 - PINNED_LINE);
+    root.style.setProperty('--beat-room', `${Math.round(room)}px`);
+    const active = current();
+    mark(active);
+    show(live, active, false);
+    return true;
   };
 
   const anchored = () => {
@@ -280,8 +336,18 @@ export function scene(root, authored, build) {
   };
 
   const layout = () => {
+    if (window.innerWidth <= PHONE) {
+      if (cramped) {
+        frames();
+      } else if (!pinned()) {
+        // The page reads one way throughout, so the scenes laid out before this one follow it.
+        cramped = true;
+        for (const each of scenes) each.layout();
+      }
+      return;
+    }
     if (window.innerWidth < WIDE) {
-      if (mode !== 'frames') frames();
+      frames();
       return;
     }
     anchored();
@@ -316,12 +382,12 @@ window.addEventListener('resize', () => {
     if (!widthChanged && !heightChanged) return;
     width = window.innerWidth;
     height = window.innerHeight;
-    for (const each of scenes) each.layout();
+    layoutAll();
     redrawAll();
   }, 160);
 });
 
 /** Lay every scene out again: used once the web fonts have arrived and heights are final. */
 export function relayoutScenes() {
-  for (const each of scenes) each.layout();
+  layoutAll();
 }

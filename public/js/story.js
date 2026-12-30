@@ -18,7 +18,11 @@ const LABEL_AT = { Westland: [-118, -5], Eastland: [82, 62], Southland: [-4, -58
 let world;
 let regions;
 
-const part = (root, role) => root.querySelector(`[data-role="${role}"]`);
+/** The named parts of a figure, found once: a layout may later move some of them out of the figure. */
+const parts = (root) => {
+  const found = new Map([...root.querySelectorAll('[data-role]')].map((element) => [element.dataset.role, element]));
+  return (role) => found.get(role);
+};
 const make = (tag, className, content) => {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -109,12 +113,13 @@ const ABSOLUTE_TOP = 30;     // °C at the right-hand end of the recorded scale
 const ANOMALY_SPAN = 1.2;    // °C either side of zero on the anomaly scale
 
 function anomalyScene(root, { control, live }) {
+  const at = parts(root);
   const figure = world.anomaly;
   const year = figure.year;
   const places = Object.fromEntries(stationsIn(year).map((station) => [station.id, station]));
   // Eastland's name moves south here: Northhaven is labelled where it usually sits.
   const anomalyRegions = regions.map((region) => (region.name === 'Eastland' ? { ...region, label: [64, 38] } : region));
-  const bars = part(root, 'bars');
+  const bars = at('bars');
   const rows = figure.stations.map((station) => {
     const row = make('div', 'bar-row');
     const track = make('div', 'bar-track');
@@ -132,12 +137,12 @@ function anomalyScene(root, { control, live }) {
 
   const drawMap = (state, pulse) => {
     const shown = figure.stations.filter((station) => state.newcomer || station.id !== figure.newcomer);
-    drawWorld(part(root, 'map'), {
+    drawWorld(at('map'), {
       regions: anomalyRegions, window: ANOMALY_VIEW, regionLabels: true,
       stations: shown.map((station) => ({ ...places[station.id], labelled: true })),
       pulses: pulse === null ? [] : [{ ...places[figure.newcomer], t: pulse }],
     });
-    part(root, 'map').setAttribute('aria-label', text('figures.anomaly.alt', {
+    at('map').setAttribute('aria-label', text('figures.anomaly.alt', {
       count: shown.length, names: shown.map((station) => station.name).join(', '),
     }));
   };
@@ -145,7 +150,7 @@ function anomalyScene(root, { control, live }) {
   const fillBars = (state) => {
     const absolute = state.mode === 'absolute';
     bars.classList.toggle('show-usual', absolute && state.usual);
-    part(root, 'usual-key').toggleAttribute('data-off', !(absolute && state.usual));
+    at('usual-key').toggleAttribute('data-off', !(absolute && state.usual));
     for (const { station, row, zero, usual, fill, value } of rows) {
       const left = station.id === figure.newcomer && !state.newcomer;
       const shown = absolute ? station.absoluteC : station.anomalyC;
@@ -158,14 +163,14 @@ function anomalyScene(root, { control, live }) {
       fill.style.left = `${absolute || shown >= 0 ? (absolute ? 0 : 50) : 50 - (left ? 0 : share)}%`;
       value.textContent = left ? '\u2014' : format(shown, absolute ? 'c1' : 'd2');
     }
-    render(part(root, 'scale'), absolute ? 'figures.anomaly.scaleAbsolute' : 'figures.anomaly.scaleAnomaly');
+    render(at('scale'), absolute ? 'figures.anomaly.scaleAbsolute' : 'figures.anomaly.scaleAnomaly');
     const mean = state.newcomer ? figure.withAll : figure.withoutNewcomer;
-    render(part(root, 'mean-label'), state.newcomer ? 'figures.anomaly.mean4' : 'figures.anomaly.mean3');
-    part(root, 'mean').textContent = absolute ? format(mean.absoluteC, 'c1') : format(mean.anomalyC, 'd2');
+    render(at('mean-label'), state.newcomer ? 'figures.anomaly.mean4' : 'figures.anomaly.mean3');
+    at('mean').textContent = absolute ? format(mean.absoluteC, 'c1') : format(mean.anomalyC, 'd2');
     if (!live) return;
-    part(root, 'include').checked = state.newcomer;
-    pressed(part(root, 'absolute'), absolute);
-    pressed(part(root, 'anomaly'), !absolute);
+    at('include').checked = state.newcomer;
+    pressed(at('absolute'), absolute);
+    pressed(at('anomaly'), !absolute);
   };
 
   const renderScene = (animate, before) => {
@@ -191,7 +196,7 @@ function anomalyScene(root, { control, live }) {
     const announce = () => {
       const state = control.state();
       const mean = state.newcomer ? figure.withAll : figure.withoutNewcomer;
-      part(root, 'status').textContent = text('figures.anomaly.status', {
+      at('status').textContent = text('figures.anomaly.status', {
         label: text(state.newcomer ? 'figures.anomaly.mean4' : 'figures.anomaly.mean3'),
         value: state.mode === 'absolute' ? format(mean.absoluteC, 'c1') : format(mean.anomalyC, 'd2'),
       });
@@ -202,9 +207,9 @@ function anomalyScene(root, { control, live }) {
       renderScene(true, before);
       announce();
     };
-    part(root, 'include').addEventListener('change', (event) => choose({ newcomer: event.target.checked }));
-    part(root, 'absolute').addEventListener('click', () => choose({ mode: 'absolute' }));
-    part(root, 'anomaly').addEventListener('click', () => choose({ mode: 'anomaly', usual: false }));
+    at('include').addEventListener('change', (event) => choose({ newcomer: event.target.checked }));
+    at('absolute').addEventListener('click', () => choose({ mode: 'absolute' }));
+    at('anomaly').addEventListener('click', () => choose({ mode: 'anomaly', usual: false }));
   }
   return renderScene;
 }
@@ -223,11 +228,13 @@ const HOMOGENIZATION_BEATS = [
 ];
 
 function homogenizationScene(root, { control, live }) {
+  const at = parts(root);
   const C = colours();
   const figure = world.homogenization;
   const firstYear = figure.years[0];
-  const canvas = part(root, 'chart');
+  const canvas = at('chart');
   const buttons = [...root.querySelectorAll('[data-view]')];
+  const metrics = root.querySelector('.metric-pair');
   const look = { HL: { colour: C.recon, width: 2.3 }, BM: { colour: C.truth }, FR: { colour: C.naive, dashed: true } };
   const key = { HL: 'figures.homogenization.hl', BM: 'figures.homogenization.bm', FR: 'figures.homogenization.fr' };
   const pairs = [
@@ -281,19 +288,19 @@ function homogenizationScene(root, { control, live }) {
     if (animate && before) stop = tween(650, (t) => draw(state, t, before));
     else draw(state, 1, state);
     if (state.view === 'differences') {
-      legend(part(root, 'legend'), [...pairs].reverse().map((pair) => ({ key: pair.key, colour: pair.colour, dashed: pair.dashed })));
+      legend(at('legend'), [...pairs].reverse().map((pair) => ({ key: pair.key, colour: pair.colour, dashed: pair.dashed })));
       canvas.setAttribute('aria-label', text('figures.homogenization.altDifferences'));
     } else {
-      legend(part(root, 'legend'), state.shown.map((id) => ({
+      legend(at('legend'), state.shown.map((id) => ({
         key: id === 'HL' && state.view === 'adjusted' ? 'figures.homogenization.hlAdjusted' : key[id],
         colour: look[id].colour, dashed: look[id].dashed,
       })));
       canvas.setAttribute('aria-label', state.view === 'adjusted' ? text('figures.homogenization.altAdjusted')
         : text('figures.homogenization.altRecorded', { names: state.shown.map((id) => text(key[id])).join(', ') }));
     }
-    root.querySelector('.metric-pair').toggleAttribute('data-off', !state.found);
-    part(root, 'estimate').textContent = state.found ? format(figure.detection.stepC, 'd2') : text('figures.homogenization.notYet');
-    part(root, 'truth').textContent = state.revealed ? format(figure.evaluation.trueStepC, 'd2') : text('data.hidden');
+    metrics.toggleAttribute('data-off', !state.found);
+    at('estimate').textContent = state.found ? format(figure.detection.stepC, 'd2') : text('figures.homogenization.notYet');
+    at('truth').textContent = state.revealed ? format(figure.evaluation.trueStepC, 'd2') : text('data.hidden');
     for (const button of buttons) pressed(button, button.dataset.view === state.view);
   };
 
@@ -303,10 +310,10 @@ function homogenizationScene(root, { control, live }) {
         const before = control.state();
         control.choose({ view: button.dataset.view, shown: ALL_THREE });
         renderScene(true, before);
-        part(root, 'status').textContent = text('figures.homogenization.status', { view: button.textContent.toLowerCase() });
+        at('status').textContent = text('figures.homogenization.status', { view: button.textContent.toLowerCase() });
       });
     }
-    const fillTable = () => table(part(root, 'table'), text('figures.homogenization.unit'),
+    const fillTable = () => table(at('table'), text('figures.homogenization.unit'),
       ['', text('figures.homogenization.hl'), text('figures.homogenization.bm'), text('figures.homogenization.fr'),
         text('figures.homogenization.hlAdjusted')],
       figure.years.map((year, i) => [year, format(figure.recorded.HL[i], 's2'), format(figure.recorded.BM[i], 's2'),
@@ -328,6 +335,7 @@ const WEIGHTING_BEATS = [
 const WEIGHTING_VIEW = { lonWest: -180, lonEast: 180, latSouth: -78, latNorth: 80 };
 
 function weightingScene(root, { control, live }) {
+  const at = parts(root);
   const figure = world.weighting;
   const { influence } = figure;
   const size = figure.gridDegrees;
@@ -342,8 +350,9 @@ function weightingScene(root, { control, live }) {
   // A dot's area follows its station's share of the average: equal shares, equal dots.
   const areaScale = (id) => (say[id] ? Math.sqrt(say[id].areaWeightedShare / say[id].plainShare) : 1);
   const stations = figure.stations.filter((station) => station.reporting);
-  const canvas = part(root, 'map');
-  const shares = part(root, 'shares');
+  const canvas = at('map');
+  const shares = at('shares');
+  const modeButtons = [...root.querySelectorAll('[data-mode]')];
   const heading = make('div', 'shares-head');
   const headLabel = make('span');
   const headKey = make('span', 'usual-key');
@@ -397,30 +406,30 @@ function weightingScene(root, { control, live }) {
       value.textContent = format(share, 'pct');
       render(count, 'figures.weighting.stationCount', { count: region.stations });
     }
-    part(root, 'legend-cell').toggleAttribute('data-off', !area);
-    part(root, 'station-mean').textContent = format(figure.stationMeanC, 'd2');
-    part(root, 'area-mean').textContent = area ? format(figure.areaWeightedC, 'd2') : text('figures.weighting.pending');
-    part(root, 'area-line').toggleAttribute('data-off', !area);
-    part(root, 'station-line').classList.toggle('current', !area);
-    part(root, 'area-line').classList.toggle('current', area);
-    for (const button of root.querySelectorAll('[data-mode]')) pressed(button, button.dataset.mode === state.mode);
+    at('legend-cell').toggleAttribute('data-off', !area);
+    at('station-mean').textContent = format(figure.stationMeanC, 'd2');
+    at('area-mean').textContent = area ? format(figure.areaWeightedC, 'd2') : text('figures.weighting.pending');
+    at('area-line').toggleAttribute('data-off', !area);
+    at('station-line').classList.toggle('current', !area);
+    at('area-line').classList.toggle('current', area);
+    for (const button of modeButtons) pressed(button, button.dataset.mode === state.mode);
   };
 
   if (live) {
-    for (const button of root.querySelectorAll('[data-mode]')) {
+    for (const button of modeButtons) {
       button.addEventListener('click', () => {
         const before = control.state();
         const area = button.dataset.mode === 'area';
         control.choose({ mode: button.dataset.mode, shares: true, empty: area && before.empty });
         renderScene(true, before);
-        part(root, 'status').textContent = text('figures.weighting.status', {
+        at('status').textContent = text('figures.weighting.status', {
           label: text(area ? 'figures.weighting.areaLabel' : 'figures.weighting.stationLabel'),
           value: format(area ? figure.areaWeightedC : figure.stationMeanC, 'd2'),
         });
       });
     }
     const names = Object.fromEntries(world.stations.map((station) => [station.id, station.name]));
-    const fillTable = () => table(part(root, 'table'), text('figures.weighting.areaLabel'),
+    const fillTable = () => table(at('table'), text('figures.weighting.areaLabel'),
       [text('figures.weighting.tableCell'), text('figures.weighting.tableStations'), text('figures.weighting.tableMean'),
         text('figures.weighting.tableArea')],
       figure.grid.cells.map((cell) => [
@@ -519,10 +528,11 @@ const WITHHELD_BEATS = [
 ];
 
 function withheldScene(root, { control, live }) {
+  const at = parts(root);
   const figure = world.withheld;
   const byId = Object.fromEntries(figure.stations.map((station) => [station.id, station]));
   const zoom = world.gridShift.window;
-  const canvas = part(root, 'map');
+  const canvas = at('map');
   let stop = () => {};
 
   const draw = (state, t, before) => {
@@ -553,12 +563,12 @@ function withheldScene(root, { control, live }) {
         : text('figures.withheld.altNone', { name: target.name }));
 
     const count = estimated ? target.neighbours.length : 0;
-    render(part(root, 'estimate-label'), estimated && state.links ? 'figures.withheld.estimate' : 'figures.withheld.estimateNone', { count });
-    part(root, 'estimate').textContent = !state.estimate ? '\u2014' : estimated ? format(target.estimateC, 'd2') : text('data.noEstimate');
+    render(at('estimate-label'), estimated && state.links ? 'figures.withheld.estimate' : 'figures.withheld.estimateNone', { count });
+    at('estimate').textContent = !state.estimate ? '\u2014' : estimated ? format(target.estimateC, 'd2') : text('data.noEstimate');
     const noBaseline = target.recordedC === null;
-    part(root, 'observed').textContent = !state.revealed ? text('data.hidden')
+    at('observed').textContent = !state.revealed ? text('data.hidden')
       : noBaseline ? text('data.noValue') : format(target.recordedC, 'd2');
-    const why = part(root, 'why');
+    const why = at('why');
     if (state.estimate && !estimated) {
       render(why, target.status === 'too-few-neighbours' ? 'figures.withheld.tooFew' : 'figures.withheld.incomplete',
         { found: target.neighboursInRadius, needed: figure.minNeighbours, radius: target.radiusKm });
@@ -570,10 +580,10 @@ function withheldScene(root, { control, live }) {
     }
 
     if (!live) return;
-    part(root, 'select').value = state.id;
-    pressed(part(root, 'reveal'), state.revealed);
-    render(part(root, 'reveal'), state.revealed ? 'figures.withheld.conceal' : 'figures.withheld.reveal');
-    table(part(root, 'table'), `${target.name}: ${text('figures.withheld.estimateNone').toLowerCase()}`,
+    at('select').value = state.id;
+    pressed(at('reveal'), state.revealed);
+    render(at('reveal'), state.revealed ? 'figures.withheld.conceal' : 'figures.withheld.reveal');
+    table(at('table'), `${target.name}: ${text('figures.withheld.estimateNone').toLowerCase()}`,
       [text('figures.withheld.tableNeighbour'), text('figures.withheld.tableDistance'), text('figures.withheld.tableAnomaly'),
         text('figures.withheld.tableWeight')],
       estimated ? target.neighbours.map((each) => [byId[each.id].name, format(each.distanceKm, 'int'),
@@ -581,9 +591,9 @@ function withheldScene(root, { control, live }) {
   };
 
   if (live) {
-    const select = part(root, 'select');
+    const select = at('select');
     select.id = 'withheld-select';
-    part(root, 'select-label').htmlFor = select.id;
+    at('select-label').htmlFor = select.id;
     const fillSelect = () => {
       const group = (groupKey, members) => {
         const element = document.createElement('optgroup');
@@ -610,14 +620,14 @@ function withheldScene(root, { control, live }) {
       renderScene(true, before);
       const state = control.state();
       const target = byId[state.id];
-      part(root, 'status').textContent = text('figures.withheld.status', {
+      at('status').textContent = text('figures.withheld.status', {
         name: target.name,
         estimate: target.status === 'estimated' ? format(target.estimateC, 'd2') : text('data.noEstimate'),
         reading: !state.revealed ? text('data.hidden') : format(target.recordedC, 'd2'),
       });
     };
     select.addEventListener('change', () => choose({ id: select.value, links: true, estimate: true, revealed: false }));
-    part(root, 'reveal').addEventListener('click', () => choose({ links: true, estimate: true, revealed: !control.state().revealed }));
+    at('reveal').addEventListener('click', () => choose({ links: true, estimate: true, revealed: !control.state().revealed }));
   }
   return renderScene;
 }

@@ -52,8 +52,11 @@ export function prepare(canvas) {
   const box = canvas.getBoundingClientRect().width || canvas.parentElement.clientWidth || 600;
   const w = Math.max(200, Math.floor(box));
   if (!canvas.dataset.ratio) canvas.dataset.ratio = canvas.getAttribute('height') / canvas.getAttribute('width');
-  const ratio = Number(w < 480 && canvas.dataset.ratioNarrow ? canvas.dataset.ratioNarrow : canvas.dataset.ratio);
-  const h = Math.max(160, Math.round(w * ratio));
+  // A figure pinned above the text on a phone is drawn shorter, to leave room to read under it.
+  const pinned = canvas.dataset.ratioPinned && canvas.closest('[data-mode="pinned"] .scene-stage');
+  const ratio = Number(pinned ? canvas.dataset.ratioPinned
+    : w < 480 && canvas.dataset.ratioNarrow ? canvas.dataset.ratioNarrow : canvas.dataset.ratio);
+  const h = Math.max(pinned ? 96 : 160, Math.round(w * ratio));
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.style.height = `${h}px`;
   canvas.width = Math.round(w * dpr);
@@ -504,9 +507,18 @@ export function plot(canvas, series, options = {}) {
   const to = options.to ?? first + Math.max(...series.map((each) => each.values.length)) - 1;
   const left = 46;
   const right = 14;
-  const top = 24;
-  const bottom = options.strip ? 60 : 30;
   const pw = w - left - right;
+  // An event's label shares the line above the plot with the unit. Where the two would meet, as on
+  // a narrow screen, the unit takes a line of its own.
+  c.font = `11px ${FONT}`;
+  const unitEnd = options.unit ? 4 + c.measureText(options.unit).width + 8 : 0;
+  const crowded = (options.events ?? []).some((event) => {
+    const x = left + ((event.year - from) / (to - from)) * pw;
+    const width = c.measureText(event.label).width;
+    return (x + 8 + event.label.length * 6.2 < w - right ? x + 6 : x - 6 - width) < unitEnd;
+  });
+  const top = crowded ? 40 : 24;
+  const bottom = options.strip ? 60 : 30;
   const ph = h - top - bottom;
 
   const visible = series.filter((each) => !each.hidden);
