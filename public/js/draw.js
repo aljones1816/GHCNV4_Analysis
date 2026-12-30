@@ -46,17 +46,14 @@ const FONT = 'Plex, Arial, sans-serif';
 /**
  * Size a canvas to its box at the device's resolution and return a context scaled to CSS pixels.
  * The height follows the width through the ratio of the canvas's width and height attributes,
- * or data-ratio-narrow below 480 px when a figure needs to be taller on a phone.
+ * or data-ratio-narrow below 480 px when a figure needs a different shape on a phone.
  */
 export function prepare(canvas) {
   const box = canvas.getBoundingClientRect().width || canvas.parentElement.clientWidth || 600;
   const w = Math.max(200, Math.floor(box));
   if (!canvas.dataset.ratio) canvas.dataset.ratio = canvas.getAttribute('height') / canvas.getAttribute('width');
-  // A figure pinned above the text on a phone is drawn shorter, to leave room to read under it.
-  const pinned = canvas.dataset.ratioPinned && canvas.closest('[data-mode="pinned"] .scene-stage');
-  const ratio = Number(pinned ? canvas.dataset.ratioPinned
-    : w < 480 && canvas.dataset.ratioNarrow ? canvas.dataset.ratioNarrow : canvas.dataset.ratio);
-  const h = Math.max(pinned ? 96 : 160, Math.round(w * ratio));
+  const ratio = Number(w < 480 && canvas.dataset.ratioNarrow ? canvas.dataset.ratioNarrow : canvas.dataset.ratio);
+  const h = Math.max(Number(canvas.dataset.minHeight ?? 160), Math.round(w * ratio) - Number(canvas.dataset.trim ?? 0));
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.style.height = `${h}px`;
   canvas.width = Math.round(w * dpr);

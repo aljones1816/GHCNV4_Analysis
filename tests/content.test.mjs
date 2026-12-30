@@ -129,14 +129,22 @@ test('a scene has one authored state for each beat, and no part of the story wai
     const from = page.indexOf(`data-scene="${name}"`);
     const beats = page.slice(from, page.indexOf('class="scene-stage"', from));
     const count = (mark) => beats.split(mark).length - 1;
+    const beatCount = [...beats.matchAll(/class="beat(?: [a-z-]+)*"/g)].length;
     const states = script.match(new RegExp(`const ${name.toUpperCase()}_BEATS = \\[([\\s\\S]*?)\\n\\];`));
     assert.ok(states, `story.js has no states for the ${name} scene`);
-    assert.equal(count('class="beat"'), states[1].split('\n').filter((line) => /^\s*\{/.test(line)).length, `${name}: beats and states`);
-    // Every beat has its sentence and a place for its own copy of the figure on a narrow screen.
-    assert.equal(count('class="beat-text"'), count('class="beat"'), `${name}: a beat without text`);
-    assert.equal(count('class="beat-frame"'), count('class="beat"'), `${name}: a beat without a frame`);
+    assert.equal(beatCount, states[1].split('\n').filter((line) => /^\s*\{/.test(line)).length, `${name}: beats and states`);
+    // Every beat has its sentence and a place for a figure when the scene is laid out inline.
+    assert.equal(count('class="beat-text"'), beatCount, `${name}: a beat without text`);
+    assert.equal(count('class="beat-frame"'), beatCount, `${name}: a beat without a frame`);
+    // Inline, the beats are gathered into events, one figure each; the last one holds the live figure.
+    const groups = script.match(new RegExp(`const ${name.toUpperCase()}_GROUPS = \\[([\\s\\S]*?)\\n\\];`));
+    assert.ok(groups, `story.js has no inline groups for the ${name} scene`);
+    const lasts = [...groups[1].matchAll(/\blast: (\d+)/g)].map((match) => Number(match[1]));
+    assert.ok(lasts.length >= 2 && lasts.length < beatCount, `${name}: one figure per event, not one per sentence`);
+    assert.deepEqual(lasts, [...lasts].sort((a, b) => a - b), `${name}: groups out of order`);
+    assert.equal(lasts.at(-1), beatCount - 1, `${name}: the groups do not reach the last beat`);
   }
-  // Controls belong to the live figure only, so a frame copy never offers a control that does nothing.
+  // Controls belong to the live figure only, so a copy made for one event never offers a control that does nothing.
   for (const [control] of page.matchAll(/<(?:button|select|input)[^>]*data-role="[^"]+"[^>]*>/g)) {
     const at = page.indexOf(control);
     const holder = page.lastIndexOf('data-live-only', at);
@@ -155,7 +163,7 @@ test('the record so far returns after each chapter, and the known climate waits 
   // Before the last chapter the prose may quote estimates only. The two places that look behind the
   // curtain early say so: the step put into Hilltown, and the pattern put into the alternate runs.
   const early = /^(intro|anomaly|homogenization|weighting|interpolation|oceans|record)\.|^figures\.(anomaly|homogenization|weighting|grid-shift|withheld|field-fill|ocean)\./;
-  const allowed = new Set(['homogenization.b6.after']);
+  const allowed = new Set(['homogenization.b5.after']);
   for (const [key, value] of Object.entries(CONTENT.story)) {
     if (!early.test(key) || allowed.has(key)) continue;
     for (const [, path] of value.matchAll(TOKEN)) {
