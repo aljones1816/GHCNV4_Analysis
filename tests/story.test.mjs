@@ -232,3 +232,85 @@ test('the break example’s step is the one the page quotes', { skip: !have('sto
   const largest = noaa.reduce((most, value) => (Math.abs(value) > Math.abs(most) ? value : most), 0);
   assert.ok(Math.abs(Math.abs(largest) - Math.abs(found.step)) < 0.5, `NOAA ${largest}, here ${found.step}`);
 });
+
+/* ---------- Simple World: the browser against the model ---------- */
+
+const haveWorld = have('simpleworld') && have('simpleworld-fields');
+
+test('Simple World’s chart keeps its frame and, at full blend, draws every box at its true share', async () => {
+  const { chartProjection } = await import('../public/story/sw/world.js');
+  const chart = chartProjection();
+  const height = (south, north) => chart.point(0, north)[1] - chart.point(0, south)[1];
+  close(height(-90, 90), Math.PI);
+  close(height(0, 10), height(80, 90));
+  chart.blend = 1;
+  close(height(-90, 90), Math.PI);
+  const sine = (degrees) => Math.sin((degrees * Math.PI) / 180);
+  // On the sphere a band's area goes as the difference of the sines of its edges.
+  close(height(80, 90) / height(0, 10), (sine(90) - sine(80)) / (sine(10) - sine(0)));
+});
+
+test('every station falls in exactly one box however the grid is shifted', async () => {
+  const { occupiedBoxes } = await import('../public/story/sw/faults.js');
+  const stations = { lat: [0.5, 9.9, -45, 89.9, -89.9, 10.1], lon: [-179.9, 179.9, 0, 5, -5, 9.9] };
+  const all = stations.lat.map((_, i) => i);
+  for (let shift = 0; shift < 10; shift += 1) {
+    const boxes = occupiedBoxes(stations, all, 10, shift);
+    assert.equal(boxes.reduce((sum, box) => sum + box.count, 0), all.length);
+    for (const box of boxes) assert.ok(box.count >= 1);
+  }
+  // Two stations either side of the date line share a box when the grid is not shifted.
+  assert.equal(occupiedBoxes({ lat: [5, 5], lon: [-179, -171] }, [0, 1], 10, 0).length, 1);
+  assert.equal(occupiedBoxes({ lat: [5, 5], lon: [-179, -171] }, [0, 1], 10, 5).length, 2);
+});
+
+test('the browser repeats the model’s gap filling and area averages on Simple World', { skip: !haveWorld }, () => {
+  const world = read('simpleworld');
+  const fields = read('simpleworld-fields');
+  assert.equal(fields.fingerprint, world.fingerprint);
+  const neighbours = boxNeighbours(fields.lat, fields.lon);
+  const parts = regionParts(fields.lat, fields.land_weight, { byHemisphere: true });
+  for (const year of [14, 40, 75, 110, 150]) {
+    const observed = parseRow(fields.observed.land[year - 1]);
+    const { field } = fillField(observed, fields.land_weight, neighbours);
+    // The file holds boxes rounded to hundredths; the model averaged them unrounded.
+    close(regionalMean(observed, parts), world.series.land_homogenized[year - 1], 0.01);
+    close(regionalMean(field, parts), world.series.land_filled[year - 1], 0.01);
+    close(regionalMean(parseRow(fields.truth.land[year - 1]), parts), world.truth.land[year - 1], 0.01);
+  }
+});
+
+test('the browser repeats the model’s estimate for every hidden Simple World station', { skip: !haveWorld }, () => {
+  const data = read('simpleworld').story.withheld;
+  const degrees = (list) => list.map((value) => (value === null ? null : value / 100));
+  for (const station of data.sample) {
+    const near = station.neighbours.map((each) => ({ km: each.km, anomaly: degrees(each.anomaly) })).sort((a, b) => a.km - b.km);
+    const estimate = estimateSeries(near, data.months, { radiusKm: data.method.radius_km, most: data.method.max_neighbours });
+    close(rmse(estimate, degrees(station.anomaly)), station.rmse_shown, 0.01);
+  }
+});
+
+test('every Simple World number the story quotes comes from the model’s file', { skip: !haveWorld }, async () => {
+  const { quotes } = await import('../public/story/sw/quote.js');
+  const values = quotes(read('simpleworld'));
+  for (const [name, value] of Object.entries(values)) {
+    assert.ok(value !== undefined && value !== null && !String(value).includes('NaN') && !String(value).includes('undefined'), `${name} has no value`);
+  }
+  const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const wanted = new Set([...page.matchAll(/data-value="(sw-[a-z-]+)"/g)].map((match) => match[1]));
+  for (const name of wanted) assert.ok(name in values, `the page quotes ${name}, which nothing fills`);
+});
+
+test('every figure on the story page has a function that draws it, and says which planet it shows', () => {
+  const page = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const script = readFileSync(new URL('../public/story/story.js', import.meta.url), 'utf8');
+  const figures = [...page.matchAll(/<figure class="fig ([a-z ]+)" id="[^"]+" data-figure="([^"]+)"[\s\S]*?<\/figure>/g)];
+  assert.ok(figures.length >= 20);
+  for (const [whole, classes, name] of figures) {
+    assert.ok(new RegExp(`(^|\\s)'?${name}'?[:,]`, 'm').test(script), `${name} is not registered`);
+    const simulated = name.startsWith('sw-');
+    assert.equal(classes.includes('sim'), simulated, `${name} has the wrong frame`);
+    assert.ok(whole.includes(simulated ? 'class="origin sim"' : 'class="origin real"'), `${name} does not say which planet it shows`);
+    assert.ok(whole.includes(simulated ? 'Simple World · simulated' : 'Earth · measured'));
+  }
+});

@@ -86,6 +86,14 @@
   --map-warm-3: #e94d4a;
   --map-warm-4: #b8262a;
   --map-warm-5: #790e14;
+  /* Simple World. Its maps are drawn in warm paper colours so that they are
+     not taken for Earth's, and the true record is always in the ink colour. */
+  --truth: #13212c;
+  --sw-sea: #dfe7ec;
+  --sw-land: #f4ead6;
+  --sw-coast: #6b5d45;
+  --sw-lines: rgba(19, 33, 44, 0.3);
+  --sw-accent: #8a5d14;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -108,6 +116,12 @@
     --estimate-wash: rgba(177, 151, 245, 0.2);
     --context: #6f7d88;
     --mark: #e9eef2;
+    --truth: #e9eef2;
+    --sw-sea: #17232d;
+    --sw-land: #3b372d;
+    --sw-coast: #c9b995;
+    --sw-lines: rgba(233, 238, 242, 0.28);
+    --sw-accent: #d9b36a;
     --place-1: #4a9bf0;
     --place-2: #ec6fa3;
     --place-3: #c9aa2e;
@@ -152,6 +166,12 @@
   --estimate-wash: rgba(177, 151, 245, 0.2);
   --context: #6f7d88;
   --mark: #e9eef2;
+    --truth: #e9eef2;
+    --sw-sea: #17232d;
+    --sw-land: #3b372d;
+    --sw-coast: #c9b995;
+    --sw-lines: rgba(233, 238, 242, 0.28);
+    --sw-accent: #d9b36a;
   --place-1: #4a9bf0;
   --place-2: #ec6fa3;
   --place-3: #c9aa2e;

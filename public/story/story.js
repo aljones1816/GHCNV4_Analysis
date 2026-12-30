@@ -3,40 +3,64 @@
 // who has just arrived is not made to wait for the last chapter's data.
 
 import { loader } from './data.js';
-import { yearOfReadings, oneMonth } from './figures/thermometer.js';
+import { yearOfReadings } from './figures/thermometer.js';
 import { threeClimates } from './figures/anomalies.js';
 import { network } from './figures/network.js';
 import { breakFigure } from './figures/homogenization.js';
-import { twoRegions, gridArea, weighting } from './figures/weighting.js';
-import { gridShift } from './figures/gridshift.js';
-import { neighbours, correlation } from './figures/correlation.js';
+import { correlation } from './figures/correlation.js';
 import { withheld } from './figures/withheld.js';
-import { fillGaps } from './figures/fill.js';
-import { oceanCoverage, fleet, seaSurface } from './figures/ocean.js';
+import { seaSurface } from './figures/ocean.js';
 import { record } from './figures/record.js';
+import { fill } from './stepper.js';
+import {
+  swAnomaly, swAverage, swFirst, swWorld,
+} from './sw/beginnings.js';
+import {
+  swBreaks, swGrid, swMove, swRegions,
+} from './sw/faults.js';
+import {
+  swCorrelation, swHide, swReveal, swShift,
+} from './sw/gaps.js';
+import {
+  swAnswer, swFleet, swLadder, swScenarios, swSea,
+} from './sw/answer.js';
+import { quotes } from './sw/quote.js';
 
 const FIGURES = {
+  // Simple World: drawn from the model's output in data/simpleworld*.json.
+  'sw-world': swWorld,
+  'sw-first': swFirst,
+  'sw-average': swAverage,
+  'sw-anomaly': swAnomaly,
+  'sw-move': swMove,
+  'sw-breaks': swBreaks,
+  'sw-regions': swRegions,
+  'sw-grid': swGrid,
+  'sw-shift': swShift,
+  'sw-correlation': swCorrelation,
+  'sw-hide': swHide,
+  'sw-reveal': swReveal,
+  'sw-sea': swSea,
+  'sw-fleet': swFleet,
+  'sw-answer': swAnswer,
+  'sw-ladder': swLadder,
+  'sw-scenarios': swScenarios,
+  // Earth: drawn from the measurements.
   'year-of-readings': yearOfReadings,
-  'one-month': oneMonth,
   'three-climates': threeClimates,
   network,
   break: breakFigure,
-  'two-regions': twoRegions,
-  'grid-area': gridArea,
-  weighting,
-  'grid-shift': gridShift,
-  neighbours,
   correlation,
   withheld,
-  fill: fillGaps,
-  'ocean-coverage': oceanCoverage,
-  fleet,
   sst: seaSurface,
   record,
 };
 
 const load = loader('data/');
 const mounted = [];
+
+// The numbers the prose quotes about Simple World.
+load('simpleworld').then((world) => fill(document.getElementById('content'), quotes(world))).catch((error) => console.error(error));
 
 function mount(figure) {
   const draw = FIGURES[figure.dataset.figure];

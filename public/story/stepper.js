@@ -63,6 +63,7 @@ export function readPalette() {
   const role = (name) => style.getPropertyValue(name).trim();
   return {
     ...readTheme(),
+    truth: role('--truth'),
     estimate: role('--estimate'),
     estimateWash: role('--estimate-wash'),
     context: role('--context'),
