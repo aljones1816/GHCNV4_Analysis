@@ -329,3 +329,143 @@ summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--cold);out
 @media (max-width:760px){
   .topbar nav a{padding-block:12px}
 }
+
+/* ---------- Experiments: a problem, something to try, what it shows ---------- */
+[data-waiting]{display:none!important}
+
+/* Text beside a figure: the problem first, the findings as they are made. On a phone the findings
+   come after the figure, where the reader has just been working. */
+.chapter-grid.steps{grid-template-rows:auto 1fr}
+.chapter-grid.steps>.lead{grid-column:1;grid-row:1}
+.chapter-grid.steps>.visual{grid-column:2;grid-row:1/3}
+.chapter-grid.steps>.findings{grid-column:1;grid-row:2}
+.chapter-grid.reverse.steps>.lead{grid-column:2}
+.chapter-grid.reverse.steps>.visual{grid-column:1;grid-row:1/3}
+.chapter-grid.reverse.steps>.findings{grid-column:2}
+.lead h3{margin-bottom:12px}
+.lead-wide{font-size:17px;max-width:67ch;margin-bottom:26px}
+.findings>*+*{margin-top:18px}
+.finding>*+*{margin-top:18px}
+.finding{animation:arrive .4s ease-out}
+@keyframes arrive{from{opacity:0;transform:translateY(8px)}}
+.findings.pair,.earth-after.pair{display:grid;grid-template-columns:1fr 1fr;gap:20px 42px;align-items:start;margin-top:26px}
+.findings.pair>*{margin-top:0;max-width:60ch}
+.findings.pair p{font-size:17px}
+.earth-after.pair p{max-width:none}
+
+/* The invitation sits in the figure, beside the controls it talks about. */
+.invite{border:1px solid var(--accent);border-radius:3px;background:var(--paper);padding:11px 14px 4px;margin:0 0 14px;font-size:15px;line-height:1.5}
+.invite p{max-width:none}
+.invite .tag{display:inline-block;font-size:11px;letter-spacing:.105em;text-transform:uppercase;color:var(--accent);margin-right:6px}
+.invite strong{font-weight:700}
+.skip-step{display:block;min-height:44px;padding:8px 0;border:0;background:none;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-align:left}
+.skip-step:hover{color:var(--ink)}
+.subsection>.invite{max-width:760px;margin-top:16px}
+.reveal-btn{display:inline-flex;align-items:center;min-height:44px;margin:10px 0 9px;padding:9px 16px;border:1px solid var(--ink);border-radius:3px;background:var(--ink);color:var(--paper-white);font-size:14px;font-weight:700}
+
+/* More detail for the reader who wants it. */
+details.more{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font-size:15px}
+details.more summary{display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer;font-weight:700;font-size:14px;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::before{content:'+';flex:none;width:12px;font-size:18px;font-weight:400;line-height:1;color:var(--accent)}
+details.more[open] summary::before{content:'\2212'}
+.more-body{padding:2px 0 16px}
+.more-body p{max-width:62ch;line-height:1.55}
+.more-body .side-figure{margin:16px 0 0}
+
+/* A finding worth stopping on. */
+.takeaway{margin-top:52px;padding-top:22px;border-top:1px solid var(--accent);max-width:900px;animation:arrive .5s ease-out}
+.takeaway .eyebrow{margin-bottom:10px}
+.takeaway p{font-family:var(--serif);font-size:clamp(27px,3.1vw,40px);line-height:1.18;letter-spacing:-.025em;max-width:24ch}
+.takeaway+.evidence{margin-top:52px}
+
+/* The weighting experiment takes the full width: map on one side, controls and readings on the other. */
+.lab-grid{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:26px;align-items:start}
+.lab-panel .controls:first-of-type{margin-top:6px}
+.control-label{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-top:14px}
+.control-label:first-child{margin-top:0}
+.lab-panel .controls{margin:8px 0 4px}
+.lab-panel .metric-line span{max-width:17ch;line-height:1.35}
+.metric-line.current span{color:var(--ink);font-weight:700}
+.metric-line.minor b{font-size:19px}
+.warm-ramp{background:linear-gradient(90deg,var(--neutral),var(--warm))}
+
+/* Three worlds side by side. */
+.compare{margin-top:34px}
+.compare .table-scroll{max-height:none;border:0;background:none}
+.compare-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.compare-table caption{caption-side:top;text-align:left;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding-bottom:10px}
+.compare-table th,.compare-table td{padding:11px 16px;text-align:right;border-bottom:1px solid var(--rule)}
+.compare-table tbody th{text-align:left;font-weight:400;font-size:15px;padding-left:0}
+.compare-table thead th{font-size:14px;font-weight:700;vertical-align:bottom;border-bottom:1px solid var(--ink)}
+.compare-table thead td{border-bottom:1px solid var(--ink)}
+.compare-table td{font-size:24px;white-space:nowrap}
+.compare-table tr.group th{font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--muted);padding:18px 0 6px;border-bottom:0}
+.compare-table tr.known td,.compare-table tr.known th{color:var(--line-truth);font-weight:700}
+.compare-table .chosen{background:var(--paper-white)}
+.compare-table thead .chosen{border-top:3px solid var(--accent)}
+.compare .figure-caption{font-size:14px;color:var(--ink);max-width:67ch;margin-top:14px}
+
+/* Between the land and the sea: a pause, the full width of the page. */
+.interlude{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:48px;align-items:center;padding:64px 0;background:var(--ocean);box-shadow:0 0 0 100vmax var(--ocean);clip-path:inset(0 -100vmax)}
+.interlude .big-number{font-family:var(--serif);font-size:clamp(96px,13vw,176px);line-height:.9;letter-spacing:-.05em;color:var(--ink)}
+.interlude h2{margin:10px 0 14px}
+.interlude p{font-size:19px;max-width:30ch}
+.interlude canvas{display:block;width:100%;height:auto}
+.chapter.after-interlude{border-top:0}
+
+/* The ending. */
+.closing{padding:88px 0 96px;background:var(--paper);border-top:1px solid var(--rule)}
+.closing h2{max-width:780px;margin-bottom:26px}
+.closing .statement{font-family:var(--serif);font-size:clamp(28px,3.6vw,46px);line-height:1.16;letter-spacing:-.028em;max-width:26ch;color:var(--accent)}
+.closing-lead{margin-top:44px;font-size:19px;max-width:60ch}
+.journey{list-style:none;counter-reset:step;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px;margin:26px 0 0;padding:0}
+.journey li{counter-increment:step;border-top:1px solid var(--ink);padding-top:12px;font-size:15px;line-height:1.5}
+.journey li::before{content:counter(step);display:block;font-family:var(--serif);font-size:34px;line-height:1;margin-bottom:10px;color:var(--accent)}
+.journey a{font-weight:700;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:4px}
+.closing-end{margin-top:44px;font-size:19px;line-height:1.55;max-width:62ch}
+.closing .controls{margin-top:30px;gap:22px}
+
+@media (max-width:1000px){
+  .lab-grid{grid-template-columns:1fr;gap:6px}
+  .journey{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .interlude{gap:32px}
+}
+@media (max-width:760px){
+  .chapter-grid.steps>.lead,.chapter-grid.steps>.visual,.chapter-grid.steps>.findings{grid-column:auto;grid-row:auto}
+  .chapter-grid.steps{grid-template-rows:none}
+  .lead-wide{font-size:16px;margin-bottom:18px}
+  .findings.pair,.earth-after.pair{grid-template-columns:1fr;gap:16px}
+  .findings.pair p{font-size:16px}
+  .invite{padding:10px 11px 2px;font-size:14px}
+  .takeaway{margin-top:34px}
+  .takeaway+.evidence{margin-top:34px}
+  .compare-table th,.compare-table td{padding:9px 8px}
+  .compare-table td{font-size:18px}
+  .compare-table thead th{font-size:12px}
+  .compare-table tbody th{font-size:13px}
+  .interlude{grid-template-columns:1fr;gap:20px;padding:40px 0}
+  .interlude p{font-size:17px}
+  .closing{padding:52px 0 60px}
+  .closing-lead,.closing-end{font-size:17px;margin-top:30px}
+  .journey{grid-template-columns:1fr;gap:0}
+  .journey li{position:relative;padding:12px 0 12px 34px;border-top:1px solid var(--rule)}
+  .journey li::before{position:absolute;left:0;top:9px;font-size:24px;margin:0}
+}
+.chapter-grid.steps{row-gap:20px}
+details.more{margin-top:18px}
+.findings.pair>div>*+*{margin-top:16px}
+@media (max-width:760px){
+  .chapter-grid.steps>.lead,.chapter-grid.steps>.visual,.chapter-grid.steps>.findings,
+  .chapter-grid.reverse.steps>.lead,.chapter-grid.reverse.steps>.visual,.chapter-grid.reverse.steps>.findings{grid-column:auto;grid-row:auto}
+  .lab-panel .metric-line span{max-width:none}
+}
+.next-step{font-size:15px;padding:10px 0 0;border-top:1px dashed var(--accent)}
+.next-step .tag{font-size:11px;letter-spacing:.105em;text-transform:uppercase;color:var(--accent);margin-right:6px}
+@media (max-width:420px){
+  .compare-table th,.compare-table td{padding:9px 4px}
+  .compare-table td{font-size:15px}
+  .compare-table thead th{font-size:11px}
+  .compare-table tbody th{font-size:12px}
+}
+@media (max-width:1000px){.lab-panel .metric-line span{max-width:none}}

@@ -365,17 +365,20 @@ def array_hash(*arrays):
 
 
 def polygon_area_km2(polygon):
-    """Exact area of a polygon whose edges run along parallels and meridians.
+    """Exact area on the sphere of a polygon whose edges are straight in longitude and latitude.
 
-    Sums, over the edges that run along a meridian, the area between that
-    meridian and longitude zero (signed by direction): Green's theorem on the
-    sphere for this kind of outline.
+    Green's theorem: the area is the integral of sin(latitude) around the
+    outline with respect to longitude. Along an edge latitude is linear in
+    longitude, so each edge's integral has a closed form.
     """
     from model.config import EARTH_RADIUS_KM
     total = 0.0
     for (x1, y1), (x2, y2) in zip(polygon, polygon[1:] + polygon[:1]):
-        if x1 == x2:
-            total += np.radians(x1) * (np.sin(np.radians(y2)) - np.sin(np.radians(y1)))
+        lam1, lam2, phi1, phi2 = (np.radians(value) for value in (x1, x2, y1, y2))
+        if phi1 == phi2:
+            total += np.sin(phi1) * (lam2 - lam1)
+        else:
+            total += (lam2 - lam1) * (np.cos(phi1) - np.cos(phi2)) / (phi2 - phi1)
     return abs(total) * EARTH_RADIUS_KM ** 2
 
 
@@ -391,13 +394,14 @@ def checks(world, zero=None, cooling=None, sparse=None):
         np.isclose(grid.area.sum(), SPHERE_AREA_KM2, rtol=1e-12),
         f'{grid.area.sum():.6e} km2 against 4 pi R^2 = {SPHERE_AREA_KM2:.6e} km2')
     outline = sum(polygon_area_km2(region['polygon']) for region in WORLD['regions'])
-    add('land-mask', 'Land mask area equals the area inside the coastlines',
-        np.isclose(grid.land_area.sum(), outline, rtol=1e-9) and np.isclose(TOTAL_LAND_KM2, outline, rtol=1e-9),
-        f'mask {grid.land_area.sum():.6e} km2, outlines {outline:.6e} km2 ({100 * outline / SPHERE_AREA_KM2:.2f}% of the surface)')
+    add('land-mask', 'The grid holds exactly the land of the mask, and the mask matches the drawn coastlines',
+        np.isclose(grid.land_area.sum(), TOTAL_LAND_KM2, rtol=1e-9) and abs(TOTAL_LAND_KM2 / outline - 1) < 0.005,
+        f'grid {grid.land_area.sum():.6e} km2, mask {TOTAL_LAND_KM2:.6e} km2 ({100 * TOTAL_LAND_KM2 / SPHERE_AREA_KM2:.2f}% of the '
+        f'surface), area inside the outlines {outline:.6e} km2 (mask differs by {100 * (TOTAL_LAND_KM2 / outline - 1):+.2f}%)')
     shifted = [sum(cell['landAreaKm2'] for cell in teaching_cells(shift)) for shift in range(20)]
     add('land-mask-shifted', 'Every shifted teaching grid holds the same total land',
-        np.allclose(shifted, outline, rtol=1e-9), f'{len(shifted)} grid offsets, largest relative difference '
-        f'{max(abs(value / outline - 1) for value in shifted):.1e}')
+        np.allclose(shifted, TOTAL_LAND_KM2, rtol=1e-9), f'{len(shifted)} grid offsets, largest relative difference '
+        f'{max(abs(value / TOTAL_LAND_KM2 - 1) for value in shifted):.1e}')
     constant = np.full((grid.n_cells, N_MONTHS), 3.21)
     land_mean, _ = area_mean(np.where((grid.land_area > 0)[:, None], constant, np.nan), grid.land_area)
     blended, _ = blended_mean(np.where((grid.land_area > 0)[:, None], constant, np.nan),

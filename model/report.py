@@ -155,6 +155,26 @@ def write_report(path, material):
         f"{signed(story['gridShift']['rangeC'][0])} and {signed(story['gridShift']['rangeC'][1])} \u00b0C. "
         + closest_sentence(weighting, field))
     add('')
+    patterns = weighting['patterns']
+    add('**When weighting matters.** The story lets the reader rerun the two averages in three worlds that share the '
+        'stations, the weather and the methods and differ only in where the long-term warming falls. The warming built '
+        f"into each place is the model's input, {patterns['byId'][patterns['canonical']]['builtIn']['firstYear']}–"
+        f"{patterns['byId'][patterns['canonical']]['builtIn']['lastYear']}; the trends are since "
+        f"{patterns['byId'][patterns['canonical']]['since1950']['firstYear']}, in °C per century.")
+    add('')
+    add('| Pattern | Built-in warming, least to most (°C) | Station mean, ' + str(patterns['year'])
+        + ' (°C) | Area-weighted, ' + str(patterns['year'])
+        + ' (°C) | Gap (°C) | Known trend | Station mean trend, error | Area-weighted trend, error |')
+    add('|---|---|---|---|---|---|---|---|')
+    names = {each.id: each.name for each in SCENARIOS}
+    for each_id in patterns['order']:
+        each = patterns['byId'][each_id]
+        trend = each['since1950']
+        add(f"| {names[each_id]} | {each['builtIn']['leastC']:.1f} to {each['builtIn']['mostC']:.1f} | "
+            f"{signed(each['stationMeanC'])} | {signed(each['areaWeightedC'])} | {each['gapC']:.2f} | "
+            f"{signed(trend['knownCPerCentury'])} | {signed(trend['stationMeanErrorCPerCentury'])} | "
+            f"{signed(trend['areaWeightedErrorCPerCentury'])} |")
+    add('')
 
     add('## Known-answer comparison, canonical world')
     add('')

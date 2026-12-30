@@ -26,8 +26,9 @@ EARTH_RADIUS_KM = 6371.0
 # The analysis grid: estimates and the known climate are compared cell by cell on it.
 CELL_DEGREES = WORLD['gridDegrees']
 # The climate field is averaged over points this far apart inside each cell,
-# separately over the cell's land and its ocean.
-SUBCELL_DEGREES = 2.5
+# separately over the cell's land and its ocean: one point per square of the
+# land mask, so a cell's land average covers exactly the land the mask gives it.
+SUBCELL_DEGREES = 1.0
 # The coarser grid of the "too many thermometers" chapter.
 TEACHING_GRID_DEGREES = 20
 
@@ -106,6 +107,9 @@ SCENARIOS = [
     Scenario('cooling', 'Gradual cooling',
              'The canonical signal with its sign reversed.',
              field=replace(FieldSettings(), signal_land_c=-1.3)),
+    Scenario('even-warming', 'Even warming',
+             'The same total change spread evenly: every place on land receives the same long-term warming.',
+             field=replace(FieldSettings(), signal_gradient=0.0)),
     Scenario('strong-gradient', 'Stronger regional contrast',
              'The change is concentrated at high latitudes, where there are fewer stations.',
              field=replace(FieldSettings(), signal_gradient=2.0)),

@@ -6,7 +6,7 @@ The site is at https://simpletemp.alanjones.dev. This repository holds everythin
 
 The site has three pages:
 
-- **The story** (`/`). One continuous narrative. It begins on Simple World, a simulated planet whose climate is known because it was generated, and works through the problems of measuring a planet one at a time: anomalies, a thermometer that moved, crowded stations, the places nobody measures, and the ocean. Each method is then checked against Simple World's known answer. The story ends on Earth, with this repository's reconstruction of the real record beside the published ones. Simulated and real data are labelled wherever they appear.
+- **The story** (`/`). One continuous narrative. It begins on Simple World, a simulated planet whose climate is known because it was generated, and works through the problems of measuring a planet one at a time: anomalies, a thermometer that moved, crowded stations, the places nobody measures, and the ocean. Each chapter is an experiment: it poses the problem, asks the reader to try something in the figure, and explains the result once they have seen it (a link in each figure skips ahead, and `/?show=all` opens every step at once). Technical detail sits behind disclosures. Each method is then checked against Simple World's known answer. The story moves to Earth, with this repository's reconstruction of the real record beside the published ones, and closes by returning to its opening question. Simulated and real data are labelled wherever they appear.
 - **Explorer** (`/explore/`). The same records laid out for inspection. Simple World by year, domain, map layer and scenario, with its station table; Earth by surface, region and year, with the gridded map, the published records, the trend from a chosen year, and two comparisons on real data (four ways of weighting the land stations, and six reference periods).
 - **Methods** (`/methods/`). How Simple World is generated and validated, how the Earth record is built, how the two differ, what each leaves out, attribution, data and references.
 
@@ -241,7 +241,7 @@ python3 -m model.build --check  # confirm the published files are what the code 
 
 The model generates a monthly climate for 1900–2020 on a sphere with four landmasses, samples it with 22 land stations and 55 ship and buoy sites that open over time, and then rebuilds the record from those observations alone: pairwise homogenization, anomalies from 1951–1980, a correlation distance fitted from the records, estimates between stations within that distance, and area-weighted land, ocean and global averages. The known climate is used only to score the result.
 
-It writes `public/data/world/` (`story.json` for the story's figures, `explorer.json`, `observations.json`, `validation.json`, `manifest.json`) and `model/REPORT.md`, which gives every number the story quotes with the check behind it. The same seed always gives the same files. [model/README.md](model/README.md) describes the formulation, what is computed and what is only illustrated, and the six scenarios the methods were tried on.
+It writes `public/data/world/` (`story.json` for the story's figures, `explorer.json`, `observations.json`, `validation.json`, `manifest.json`) and `model/REPORT.md`, which gives every number the story quotes with the check behind it. The same seed always gives the same files. [model/README.md](model/README.md) describes the formulation, what is computed and what is only illustrated, and the seven scenarios the methods were tried on.
 
 ## What changed in the 2026 revision
 

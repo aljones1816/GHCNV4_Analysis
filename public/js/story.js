@@ -8,11 +8,54 @@ import { colours, drawWorld, plot, redrawAll, register, scatter } from './draw.j
 import { initEarth } from './earth.js';
 import { $, fillTable as table, lineLegend as legend, pressed } from './parts.js';
 
-// Where each landmass's name sits on the map, in degrees (from the design reference).
-const LABEL_AT = { Westland: [-114, 25], Eastland: [74, 53], Southland: [-4, -49], 'Outer Isle': [130, -58] };
+// Where each landmass's name sits on the map, in degrees. A name moves aside when a station is there.
+const LABEL_AT = { Westland: [-118, -5], Eastland: [82, 62], Southland: [-4, -58], 'Outer Isle': [132, -72] };
 
 let world;
 let regions;
+
+// ---------------------------------------------------------------- experiments
+// Each experiment is a few steps. An element marked data-after="step" waits until the reader has
+// done that step; one marked data-before="step" goes away once they have. Nothing is computed here:
+// a step only decides which of the text already on the page is shown.
+
+const done = new Set();
+
+function stage() {
+  for (const element of document.querySelectorAll('[data-after],[data-before]')) {
+    const { after, before } = element.dataset;
+    element.toggleAttribute('data-waiting', Boolean((after && !done.has(after)) || (before && done.has(before))));
+  }
+}
+
+function discover(...steps) {
+  const fresh = steps.filter((step) => !done.has(step));
+  if (!fresh.length) return;
+  fresh.forEach((step) => done.add(step));
+  stage();
+  // What has just appeared may hold figures, which had no width to draw themselves in until now.
+  requestAnimationFrame(redrawAll);
+}
+
+function experiments() {
+  for (const button of document.querySelectorAll('[data-skip]')) {
+    // Skipping still runs the experiment: the controls named in data-do are pressed for the reader, so the
+    // figure shows what the text that appears is about.
+    button.addEventListener('click', () => {
+      for (const selector of (button.dataset.do ?? '').split(',').filter(Boolean)) {
+        const control = document.querySelector(selector);
+        if (control && !control.checked && control.getAttribute('aria-pressed') !== 'true') control.click();
+      }
+      discover(...button.dataset.skip.split(' '));
+    });
+  }
+  // ?show=all opens every step, for printing or for reading without the experiments.
+  if (new URLSearchParams(location.search).get('show') === 'all') {
+    for (const element of document.querySelectorAll('[data-after]')) done.add(element.dataset.after);
+  }
+  stage();
+  for (const details of document.querySelectorAll('details.more')) details.addEventListener('toggle', redrawAll);
+}
 
 function positionIn(station, year) {
   let current = station.positions[0];
@@ -53,7 +96,7 @@ function heroFigure() {
 
 function anomalyFigure() {
   const figure = world.anomaly;
-  const state = { mode: 'absolute', newcomer: true };
+  const state = { mode: 'absolute', newcomer: false };
   const bars = $('station-bars');
 
   const draw = register(() => {
@@ -95,8 +138,12 @@ function anomalyFigure() {
   });
 
   $('absolute-btn').addEventListener('click', () => { state.mode = 'absolute'; draw(); });
-  $('anomaly-btn').addEventListener('click', () => { state.mode = 'anomaly'; draw(); });
-  $('north-included').addEventListener('change', (event) => { state.newcomer = event.target.checked; draw(); });
+  $('anomaly-btn').addEventListener('click', () => { state.mode = 'anomaly'; draw(); discover('anomaly-1', 'anomaly-2'); });
+  $('north-included').addEventListener('change', (event) => {
+    state.newcomer = event.target.checked;
+    draw();
+    if (state.newcomer) discover('anomaly-1');
+  });
 }
 
 // ---------------------------------------------------------------- the thermometer that moved
@@ -151,8 +198,19 @@ function homogenizationFigure() {
     render($('homog-reveal'), state.revealed ? 'figures.homogenization.conceal' : 'figures.homogenization.reveal');
   });
 
-  for (const button of buttons) button.addEventListener('click', () => { state.view = button.dataset.homog; draw(); });
-  $('homog-reveal').addEventListener('click', () => { state.revealed = !state.revealed; draw(); });
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      state.view = button.dataset.homog;
+      draw();
+      if (state.view === 'differences') discover('homog-1');
+      if (state.view === 'adjusted') discover('homog-1', 'homog-2');
+    });
+  }
+  $('homog-reveal').addEventListener('click', () => {
+    state.revealed = !state.revealed;
+    draw();
+    discover('homog-1', 'homog-2', 'homog-3');
+  });
 
   const fillTable = () => table($('homog-table'), text('figures.homogenization.unit'),
     ['', text('figures.homogenization.hl'), text('figures.homogenization.bm'), text('figures.homogenization.fr'),
@@ -167,30 +225,115 @@ function homogenizationFigure() {
 
 function weightingFigure() {
   const figure = world.weighting;
-  const state = { mode: 'station' };
+  const { patterns } = figure;
+  const state = { mode: 'station', pattern: patterns.canonical, shaded: false };
   const occupiedCells = new Set(figure.grid.cells.map((cell) => `${cell.lonWest},${cell.latSouth}`));
+  const occupied = (lon, lat) => occupiedCells.has(`${lon},${lat}`);
   const stations = figure.stations.filter((station) => station.reporting)
     .map((station) => ({ ...station, kind: station.baseline === 'none' ? 'ring' : 'dot' }));
 
+  const holder = $('weight-patterns');
+  const patternButtons = patterns.order.map((id) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.pattern = id;
+    render(button, `figures.weighting.pattern.${id}`);
+    button.addEventListener('click', () => {
+      state.pattern = id;
+      state.shaded = true;
+      draw();
+      fillCompare();
+      discover('weight-1', 'weight-2');
+    });
+    return button;
+  });
+  holder.replaceChildren(...patternButtons);
+
   const draw = register(() => {
     const area = state.mode === 'area';
+    const pattern = patterns.byId[state.pattern];
+    const grid = { degrees: figure.gridDegrees };
     drawWorld($('weight-map'), {
       regions,
       stations,
-      ...(area
-        ? { shading: { degrees: figure.gridDegrees, occupied: (lon, lat) => occupiedCells.has(`${lon},${lat}`) } }
-        : { gridLines: { degrees: figure.gridDegrees } }),
+      regionLabels: !state.shaded,
+      ...(state.shaded ? {
+        cells: { degrees: pattern.builtIn.cellDegrees, scale: patterns.scaleC,
+          list: pattern.builtIn.cells.map((cell) => ({ ...cell, value: cell.changeC })) },
+      } : {}),
+      ...(area ? (state.shaded ? { occupancy: { ...grid, occupied } } : { shading: { ...grid, occupied } })
+        : { gridLines: grid }),
     });
-    render($('weight-label'), area ? 'figures.weighting.areaLabel' : 'figures.weighting.stationLabel');
-    $('weight-value').textContent = format(area ? figure.areaWeightedC : figure.stationMeanC, 'd2');
-    $('weight-coverage').textContent = format(figure.coverage, 'pct');
-    $('weight-coverage-line').hidden = !area;
+    $('weight-map').setAttribute('aria-label', state.shaded
+      ? text('figures.weighting.altPattern', { name: text(`figures.weighting.pattern.${state.pattern}`),
+        least: format(pattern.builtIn.leastC, 'c1'), most: format(pattern.builtIn.mostC, 'c1') })
+      : text('figures.weighting.alt'));
+    $('weight-station').textContent = format(pattern.stationMeanC, 'd2');
+    $('weight-area').textContent = format(pattern.areaWeightedC, 'd2');
+    $('weight-gap').textContent = format(pattern.gapC, 'a2');
+    $('weight-coverage').textContent = format(pattern.coverage, 'pct');
+    $('weight-station-line').classList.toggle('current', !area);
+    $('weight-area-line').classList.toggle('current', area);
     $('weight-legend-cell').hidden = !area;
+    $('weight-legend-pattern').hidden = !state.shaded;
+    $('weight-scale-low').textContent = format(0, 'n0');
+    $('weight-scale-high').textContent = format(patterns.scaleC, 'n1');
     pressed($('station-weight'), !area);
     pressed($('area-weight'), area);
+    for (const button of patternButtons) pressed(button, button.dataset.pattern === state.pattern);
   });
   $('station-weight').addEventListener('click', () => { state.mode = 'station'; draw(); });
-  $('area-weight').addEventListener('click', () => { state.mode = 'area'; draw(); });
+  $('area-weight').addEventListener('click', () => { state.mode = 'area'; draw(); discover('weight-1'); });
+
+  // The three patterns side by side: what each average said in the example year, and over the long run.
+  const fillCompare = () => {
+    const columns = patterns.order.map((id) => patterns.byId[id]);
+    const element = $('weight-compare');
+    const cell = (tag, value, className) => {
+      const node = document.createElement(tag);
+      node.textContent = value;
+      if (className) node.className = className;
+      return node;
+    };
+    const row = (label, values, className) => {
+      const tr = document.createElement('tr');
+      if (className) tr.className = className;
+      const th = cell('th', label);
+      th.scope = 'row';
+      tr.append(th, ...values.map((value, index) => cell('td', value,
+        columns[index].id === state.pattern ? 'chosen' : '')));
+      return tr;
+    };
+    const group = (label) => {
+      const tr = document.createElement('tr');
+      tr.className = 'group';
+      const th = cell('th', label);
+      th.colSpan = columns.length + 1;
+      th.scope = 'colgroup';
+      tr.append(th);
+      return tr;
+    };
+    const caption = cell('caption', text('figures.weighting.compare.caption'));
+    const headRow = document.createElement('tr');
+    headRow.append(cell('td', ''), ...columns.map((column) => {
+      const th = cell('th', text(`figures.weighting.pattern.${column.id}`), column.id === state.pattern ? 'chosen' : '');
+      th.scope = 'col';
+      return th;
+    }));
+    const thead = document.createElement('thead');
+    thead.append(headRow);
+    const tbody = document.createElement('tbody');
+    tbody.append(
+      group(text('figures.weighting.compare.year')),
+      row(text('figures.weighting.compare.station'), columns.map((column) => format(column.stationMeanC, 'd2'))),
+      row(text('figures.weighting.compare.area'), columns.map((column) => format(column.areaWeightedC, 'd2'))),
+      group(text('figures.weighting.compare.since')),
+      row(text('figures.weighting.compare.known'), columns.map((column) => format(column.since1950.knownCPerCentury, 'd2')), 'known'),
+      row(text('figures.weighting.compare.station'), columns.map((column) => format(column.since1950.stationMeanCPerCentury, 'd2'))),
+      row(text('figures.weighting.compare.area'), columns.map((column) => format(column.since1950.areaWeightedCPerCentury, 'd2'))),
+    );
+    element.replaceChildren(caption, thead, tbody);
+  };
 
   const names = Object.fromEntries(world.stations.map((station) => [station.id, station.name]));
   const size = figure.gridDegrees;
@@ -202,8 +345,9 @@ function weightingFigure() {
       format(cell.meanC, 's2'),
       (cell.landAreaKm2 / 1e6).toFixed(2),
     ]));
-  fillTable();
-  onCopyChange(fillTable);
+  const fill = () => { fillTable(); fillCompare(); };
+  fill();
+  onCopyChange(fill);
 }
 
 // ---------------------------------------------------------------- move the grid
@@ -230,7 +374,7 @@ function gridShiftFigure() {
     $('grid-map').setAttribute('aria-label', text('figures.grid-shift.alt', { shift, occupied: inView }));
     $('grid-value').textContent = format(entry.areaWeightedC, 'd2');
   });
-  slider.addEventListener('input', draw);
+  slider.addEventListener('input', () => { draw(); discover('grid-1'); });
 }
 
 // ---------------------------------------------------------------- correlation and the withheld station
@@ -319,7 +463,7 @@ function withheldFigure() {
   fillSelect();
   onCopyChange(fillSelect);
   select.addEventListener('change', () => { state.id = select.value; state.revealed = false; draw(); });
-  $('reveal-observation').addEventListener('click', () => { state.revealed = !state.revealed; draw(); });
+  $('reveal-observation').addEventListener('click', () => { state.revealed = !state.revealed; draw(); discover('withheld-1'); });
 }
 
 // ---------------------------------------------------------------- estimated and hidden fields
@@ -348,10 +492,9 @@ function fieldFigure() {
     $('scale-high').textContent = format(figure.scaleC, 's1');
     pressed($('truth-toggle'), state.revealed);
     render($('truth-toggle'), state.revealed ? 'figures.hidden-field.conceal' : 'figures.hidden-field.reveal');
-    $('field-summary').hidden = !state.revealed;
     render($('field-summary'), 'figures.hidden-field.summary');
   });
-  $('truth-toggle').addEventListener('click', () => { state.revealed = !state.revealed; draw(); });
+  $('truth-toggle').addEventListener('click', () => { state.revealed = !state.revealed; draw(); discover('field-1'); });
 }
 
 // ---------------------------------------------------------------- the missing majority
@@ -359,12 +502,12 @@ function fieldFigure() {
 function oceanFigure() {
   const figure = world.ocean;
   const holder = $('ocean-years');
-  const state = { year: figure.snapshotYears[figure.snapshotYears.length - 1] };
+  const state = { year: figure.snapshotYears[0] };
   const buttons = figure.snapshotYears.map((year) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = year;
-    button.addEventListener('click', () => { state.year = year; draw(); });
+    button.addEventListener('click', () => { state.year = year; draw(); discover('ocean-1'); });
     return button;
   });
   holder.replaceChildren(...buttons);
@@ -374,6 +517,7 @@ function oceanFigure() {
     const at = year - figure.years[0];
     drawWorld($('ocean-map'), {
       regions,
+      regionLabels: true,
       lanes: world.lanes.filter((lane) => lane.open <= year),
       oceanSites: world.oceanSites.filter((site) => site.start <= year),
       stations: stationsIn(year),
@@ -390,6 +534,12 @@ function oceanFigure() {
   });
 }
 
+// ---------------------------------------------------------------- the sea, before it is measured
+
+function seaFigure() {
+  register(() => drawWorld($('sea-map'), { regions, regionLabels: true }));
+}
+
 // ---------------------------------------------------------------- how close did we get?
 
 function reconstructionFigure() {
@@ -397,7 +547,7 @@ function reconstructionFigure() {
   const figure = world.reconstruction;
   const firstYear = figure.years[0];
   const lines = {
-    truth: { colour: C.truth, width: 2.4, on: true, values: (domain) => figure[domain].truth },
+    truth: { colour: C.truth, width: 2.4, on: done.has('recon-1'), values: (domain) => figure[domain].truth },
     matched: { colour: C.truth, width: 1.4, dashed: true, on: false, values: (domain) => figure[domain].spatial.matched },
     spatial: { colour: C.recon, width: 2.5, on: true, values: (domain) => figure[domain].spatial.estimate },
     stations: { colour: C.naive, dashed: true, on: true, values: (domain) => figure[domain].stations?.estimate },
@@ -411,7 +561,11 @@ function reconstructionFigure() {
     button.type = 'button';
     button.dataset.series = id;
     render(button, `figures.reconstruction.${id}`);
-    button.addEventListener('click', () => { lines[id].on = !lines[id].on; draw(); });
+    button.addEventListener('click', () => {
+      lines[id].on = !lines[id].on;
+      draw();
+      if ((id === 'truth' || id === 'matched') && lines[id].on) discover('recon-1');
+    });
     return button;
   });
   seriesHolder.replaceChildren(...seriesButtons);
@@ -466,6 +620,7 @@ function reconstructionFigure() {
     button.addEventListener('click', () => { state.domain = button.dataset.domain; draw(); });
   }
   $('final-error').addEventListener('click', () => { state.error = !state.error; draw(); });
+  $('final-reveal').addEventListener('click', () => { lines.truth.on = true; draw(); discover('recon-1'); });
 }
 
 // ---------------------------------------------------------------- start
@@ -491,8 +646,9 @@ async function start() {
   setData('world', world);
   applyCopy();
 
+  experiments();
   for (const figure of [heroFigure, anomalyFigure, homogenizationFigure, weightingFigure, gridShiftFigure,
-    correlationFigure, withheldFigure, fieldFigure, oceanFigure, reconstructionFigure]) figure();
+    correlationFigure, withheldFigure, fieldFigure, seaFigure, oceanFigure, reconstructionFigure]) figure();
   onCopyChange(redrawAll);
   redrawAll();
   (document.fonts?.ready ?? Promise.resolve()).then(redrawAll);

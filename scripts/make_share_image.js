@@ -15,7 +15,7 @@ const OUTPUT = path.join(__dirname, '..', 'public', 'share.png');
 // Keep the name, the headline and the map of Simple World; hide the rest.
 const CARD_STYLE = `
   .skip, .topbar nav, .chapter-nav, .hero .start, .hero .slider-row, .hero .figure-caption, .opening-tail,
-  main section:not(.hero), .section-end, .earth-final, .footer { display: none !important; }
+  main section:not(.hero), .interlude, .section-end, .earth-final, .footer { display: none !important; }
   .hero { border: 0 !important; }
   .topbar { height: 78px; }
   .hero { padding: 34px 0 0; }

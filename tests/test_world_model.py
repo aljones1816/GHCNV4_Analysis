@@ -13,9 +13,10 @@ import numpy as np
 from model import build
 from model.config import CANONICAL, N_MONTHS, SCENARIOS, WORLD, MethodSettings, config_hash
 from model.field import ClimateField, true_anomalies
-from model.geometry import (SPHERE_AREA_KM2, build_grid, cell_area_km2, great_circle_km, is_land, land_area_km2,
-                            teaching_cell_index, teaching_cells)
+from model.geometry import (SPHERE_AREA_KM2, TOTAL_LAND_KM2, build_grid, cell_area_km2, great_circle_km, is_land,
+                            land_area_km2, region_of, teaching_cell_index, teaching_cells)
 from model.observations import month_index, observe_land
+from model.validate import polygon_area_km2
 from model.reconstruct import (ESTIMATED, INSUFFICIENT, OBSERVED, anomalies_from, area_mean, best_step,
                                deseasonalized_difference, direct_baseline, fit_correlation_length, gridded_average,
                                homogenize, idw_estimate)
@@ -37,17 +38,41 @@ class Geometry(unittest.TestCase):
         self.assertAlmostEqual(float(great_circle_km(0, 179, 0, -179)), float(great_circle_km(0, 0, 0, 2)), places=6)
         self.assertAlmostEqual(float(great_circle_km(0, 0, 90, 0)), np.pi * 6371 / 2, places=6)
 
-    def test_land_area_of_a_rectangle_is_exact(self):
-        # Outer Isle is one rectangle: 115 to 145 E, 65 to 45 S.
-        expected = float(cell_area_km2(-65, -45, 30))
-        self.assertAlmostEqual(land_area_km2(-70, -40, 110, 150) / expected, 1.0, places=12)
+    def test_land_is_the_one_degree_squares_whose_centre_is_inside_a_coastline(self):
+        # Westland's north coast runs from (-146, 50) to (-104, 52): at 120 W it lies near 51.2 N, so the square
+        # centred on 50.5 N is land and the one centred on 51.5 N is sea.
+        self.assertTrue(bool(is_land(-119.5, 50.5)))
+        self.assertFalse(bool(is_land(-119.5, 51.5)))
+        # Every point of a square gets the square's answer, edges included on the west and south.
+        self.assertTrue(bool(is_land(-120.0, 50.0)))
+        self.assertTrue(bool(is_land(-119.01, 50.99)))
+        self.assertEqual(region_of(-119.5, 50.5), 'west')
+        self.assertIsNone(region_of(0.0, 0.0))
+
+    def test_land_area_of_a_cell_is_the_sum_of_its_land_squares(self):
+        # One cell wholly inside Eastland, one wholly at sea, and the whole world.
+        self.assertAlmostEqual(land_area_km2(30, 50, 40, 60), float(cell_area_km2(30, 50, 20)), places=3)
+        self.assertEqual(land_area_km2(-10, 10, -40, -20), 0.0)
+        self.assertAlmostEqual(land_area_km2(-90, 90, -180, 180), TOTAL_LAND_KM2, places=3)
+        # A cell may wrap past the date line.
+        self.assertAlmostEqual(land_area_km2(-90, 90, 0, 360), TOTAL_LAND_KM2, places=3)
+
+    def test_the_mask_matches_the_drawn_coastlines(self):
+        drawn = sum(polygon_area_km2(region['polygon']) for region in WORLD['regions'])
+        self.assertLess(abs(TOTAL_LAND_KM2 / drawn - 1), 0.005)
+        # A polygon with one-degree corners along meridians and parallels has an exact area.
+        box = [[10, 20], [40, 20], [40, 50], [10, 50]]
+        self.assertAlmostEqual(polygon_area_km2(box) / float(cell_area_km2(20, 50, 30)), 1.0, places=12)
 
     def test_coastal_cells_are_fractional(self):
         # Rows of the 20-degree grid start at the South Pole, so one runs from 30 to 50 N. Its cell from 160 to
-        # 140 W holds Westland only east of 150 W.
+        # 140 W holds only Westland's north-west corner.
         cell = next(each for each in teaching_cells(0) if each['latSouth'] == 30 and each['lonWest'] == -160)
-        self.assertAlmostEqual(cell['landAreaKm2'], float(cell_area_km2(30, 50, 10)), places=3)
-        self.assertLess(cell['landAreaKm2'], cell['areaKm2'])
+        self.assertGreater(cell['landAreaKm2'], 0)
+        self.assertLess(cell['landAreaKm2'], 0.6 * cell['areaKm2'])
+        self.assertAlmostEqual(cell['landAreaKm2'], land_area_km2(30, 50, -160, -140), places=6)
+        self.assertAlmostEqual(sum(each['landAreaKm2'] for each in teaching_cells(0)), TOTAL_LAND_KM2, places=2)
+        self.assertAlmostEqual(sum(each['landAreaKm2'] for each in teaching_cells(7)), TOTAL_LAND_KM2, places=2)
 
     def test_cell_edges_are_half_open(self):
         self.assertEqual(int(teaching_cell_index(10.0, -160.0)), int(teaching_cell_index(29.9, -140.1)))
@@ -79,11 +104,20 @@ class Field(unittest.TestCase):
 
     def test_cell_average_is_the_average_of_its_points(self):
         grid = build_grid()
-        cell = int(np.flatnonzero(grid.land_fraction == 1)[0])
-        points = np.flatnonzero(grid.land_average[cell] > 0)
-        direct = (grid.land_average[cell, points][:, None] * self.field.values(grid.point_lat[points], grid.point_lon[points], 'land')).sum(axis=0)
+        weights = grid.land_average.weights
+        per_cell = weights.shape[1]
+        # A coastal cell: some of its points are land and some are not.
+        cell = int(np.flatnonzero((grid.land_fraction > 0.2) & (grid.land_fraction < 0.8))[0])
+        points = cell * per_cell + np.flatnonzero(weights[cell] > 0)
+        self.assertTrue(0 < len(points) < per_cell)
+        self.assertAlmostEqual(float(weights[cell].sum()), 1.0, places=12)
+        self.assertTrue(bool(np.all(is_land(grid.point_lon[points], grid.point_lat[points]))))
+        direct = (weights[cell][weights[cell] > 0][:, None]
+                  * self.field.values(grid.point_lat[points], grid.point_lon[points], 'land')).sum(axis=0)
         averaged = self.field.values(grid.point_lat, grid.point_lon, 'land', average=grid.land_average)[cell]
         self.assertTrue(np.allclose(direct, averaged, atol=1e-9))
+        # Cells with no land have no land average, and say so.
+        self.assertTrue(np.array_equal(grid.land_average.has, grid.land_area > 0))
 
     def test_land_and_sea_are_different_quantities(self):
         land = self.field.values([40.0], [-20.0], 'land')[0]
@@ -295,6 +329,39 @@ class PublishedFiles(unittest.TestCase):
         members = [sorted(site for cell in each['cells'] for site in cell['stations']) for each in shifts]
         self.assertTrue(all(each == members[0] for each in members))
         self.assertEqual(len(shifts), 20)
+
+    def test_weighting_patterns_differ_only_in_the_warming_put_in(self):
+        story = json.loads((DATA / 'story.json').read_text())
+        figure = story['weighting']
+        patterns = figure['patterns']
+        self.assertEqual(patterns['order'], ['even-warming', CANONICAL.id, 'strong-gradient'])
+        # The story's own world is one of the three, with the numbers the rest of the figure shows.
+        own = patterns['byId'][patterns['canonical']]
+        self.assertEqual(own['stationMeanC'], figure['stationMeanC'])
+        self.assertEqual(own['areaWeightedC'], figure['areaWeightedC'])
+        even, steep = patterns['byId']['even-warming'], patterns['byId']['strong-gradient']
+        # Even warming: every place is given the same change, so the two averages agree.
+        self.assertAlmostEqual(even['builtIn']['leastC'], even['builtIn']['mostC'], places=6)
+        self.assertLess(even['gapC'], 0.005)
+        # The steeper the pattern, the wider the range put in and the wider the gap between the averages.
+        self.assertGreater(steep['builtIn']['mostC'] - steep['builtIn']['leastC'],
+                           own['builtIn']['mostC'] - own['builtIn']['leastC'])
+        self.assertGreater(steep['gapC'], own['gapC'])
+        self.assertGreater(own['gapC'], even['gapC'])
+        for each in patterns['byId'].values():
+            self.assertEqual(each['coverage'], figure['coverage'])
+            self.assertLessEqual(each['builtIn']['mostC'], patterns['scaleC'] + 1e-9)
+            trend = each['since1950']
+            self.assertAlmostEqual(trend['stationMeanErrorCPerCentury'],
+                                   trend['stationMeanCPerCentury'] - trend['knownCPerCentury'], places=6)
+            self.assertAlmostEqual(trend['areaWeightedErrorCPerCentury'],
+                                   trend['areaWeightedCPerCentury'] - trend['knownCPerCentury'], places=6)
+        # The same weather in all three: with the same seed, only the long-term signal differs.
+        fields = {each.id: ClimateField(each.field) for each in SCENARIOS if each.id in patterns['order']}
+        base = fields[CANONICAL.id].values([50.0], [60.0], 'land')[0]
+        for field in fields.values():
+            difference = field.values([50.0], [60.0], 'land')[0] - base
+            self.assertLess(float(np.abs(np.diff(difference, 2)).max()), 0.02)
 
     def test_withheld_station_is_absent_from_its_own_predictors(self):
         story = json.loads(self.files['story.json'])

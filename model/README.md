@@ -8,7 +8,7 @@ python3 -m model.build --check   # confirm the files on disk are what the code p
 python3 -m unittest tests.test_world_model
 ```
 
-The build needs only numpy (pinned in `requirements.txt`), takes about fifteen seconds, and stops with a non-zero exit if any validation check fails. `REPORT.md` is its scientific summary: actual results, errors against the truth, scenarios and limitations.
+The build needs only numpy (pinned in `requirements.txt`), takes about twenty seconds, and stops with a non-zero exit if any validation check fails. `REPORT.md` is its scientific summary: actual results, errors against the truth, scenarios and limitations.
 
 ## Order of dependency
 
@@ -30,7 +30,7 @@ A test and a build check both confirm that `reconstruct.py` imports neither the 
 
 ## Formulation
 
-**Geography.** A sphere of radius 6371 km. Four land polygons from `world.json`, in geographic degrees. The land mask is fractional: each one-degree square is wholly land or ocean (every coastline sits on a whole degree), and a cell's land area is the exact sum of its squares. Cell area is R² Δλ (sin φn − sin φs). Distances are great-circle. Cells hold their west and south edges.
+**Geography.** A sphere of radius 6371 km. Four land polygons from `world.json`, in geographic degrees. The coastlines are straight-edged outlines, some of them slanted, drawn to give each landmass a shape of its own. Land is defined once, on one-degree squares: a square is land when its centre lies inside a coastline, so stations, cell areas and the points the field is averaged over cannot disagree about where the coast is. A cell's land area is the exact sum of its land squares, and the mask's total is within half a percent of the area of the drawn outlines (a build check). Cell area is R² Δλ (sin φn − sin φs). Distances are great-circle. Cells hold their west and south edges.
 
 **Climate field** (`field.py`). Land air temperature and sea surface temperature are separate fields with the same structure:
 
@@ -38,7 +38,7 @@ A test and a build check both confirm that `reconstruct.py` imports neither the 
 - a long-term signal that follows one time course everywhere, multiplied by a pattern that grows with latitude and varies with longitude; the ocean gets 62% of the land's;
 - three families of smooth random patterns (planetary, regional, local), each a set of Gaussian bumps on a Fibonacci lattice whose strengths follow AR(1) processes month to month. The sea shares the planetary and regional patterns at reduced strength and has a slow family of its own.
 
-One function, `ClimateField.values(lat, lon, kind)`, gives the value at a station and, averaged over 2.5° points separately over the land and ocean part of each 10° cell, the gridded truth.
+One function, `ClimateField.values(lat, lon, kind)`, gives the value at a station and, averaged over one-degree points (the centres of the mask's squares) separately over the land and ocean part of each 10° cell, the gridded truth.
 
 **Records** (`observations.py`). 22 land stations and 55 ocean sites (ships reporting at fixed waypoints along seven lanes that open between 1900 and 1962, then ten buoys from 1980). A recorded value is the true local value, plus an exposure offset, plus instrument noise, rounded to 0.1 °C. Missing months are NaN in memory and `null` in the files, never zero. Noise and gaps come from a random stream separate from the climate's.
 
@@ -80,7 +80,7 @@ Conceptual only: the dashed lane lines on the ocean map are the routes the waypo
 
 ## Scenarios
 
-`config.py` defines six: the canonical warming world, no long-term change, cooling, a stronger regional contrast, a sparse network (the twelve stations opened after 1950 removed) and weak spatial correlation. The story uses only the first. The others exist to show that the method follows the data: it reports no trend where there is none and cooling where there is cooling.
+`config.py` defines seven: the canonical warming world, no long-term change, cooling, even warming (the same change everywhere on land), a stronger contrast toward the poles, a sparse network (the twelve stations opened after 1950 removed) and weak spatial correlation. The story is told in the first. Its weighting experiment also offers the even and the stronger-contrast worlds, which differ from it only in where the long-term warming falls: the stations, their weather and the methods are the same, so the gap between a plain station average and an area-weighted one can be seen to follow the pattern (`story.json`, `weighting.patterns`). The others exist to show that the method follows the data: it reports no trend where there is none and cooling where there is cooling.
 
 ## Changing the model
 
