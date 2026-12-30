@@ -30,6 +30,7 @@ def table(header, rows):
 
 
 ESTIMATES = [
+    ('land.stationsUnadjusted', 'Land: plain average of station anomalies, no homogenization'),
     ('land.stations', 'Land: plain average of station anomalies'),
     ('land.gridded', 'Land: occupied 20\u00b0 cells, weighted by land area'),
     ('land.spatial', 'Land: spatial estimate (inverse distance)'),
@@ -38,6 +39,136 @@ ESTIMATES = [
     ('ocean.spatial', 'Ocean: spatial estimate (inverse distance)'),
     ('global.spatial', 'Whole surface: land and ocean estimates joined by area'),
 ]
+
+
+def evaluation_matrix(story):
+    """One row per chapter of the story: what it claims to demonstrate, and what the run actually shows.
+
+    Written before the story's copy and regenerated with it, so that no
+    chapter can claim an effect the model does not produce.
+    """
+    anomaly, record, homog = story['anomaly'], story['record'], story['homogenization']
+    weighting, field, withheld = story['weighting'], story['field'], story['withheld']
+    metrics = story['reconstruction']['metrics']
+    patterns = weighting['patterns']['byId']
+    regions = weighting['influence']['byRegion']
+    newcomer = record['newcomer']
+    detection, known = homog['detection'], homog['evaluation']
+
+    def whole(key, period, name, decimals=2):
+        domain, estimator = key.split('.')
+        value = metrics[domain][estimator][period]['againstWholeDomain'][name]
+        return signed(value, decimals) if name != 'rmseC' else plain(value, 3)
+
+    by_id = {each['id']: each for each in withheld['stations']}
+    estimated = [each for each in withheld['stations'] if each['errorC'] is not None]
+    worst = max(estimated, key=lambda each: abs(each['errorC']))
+    none = [each['id'] for each in withheld['stations'] if each['status'] == 'too-few-neighbours']
+    ocean = record['ocean']
+    rows = [
+        ['Anomalies',
+         'A cold station joining changes the average of recorded temperatures although no place changed.',
+         f"The {anomaly['monthCount']} months of {anomaly['year']} all four stations reported; the same records.",
+         'Mean of recorded temperature.',
+         f"Mean of departures from each station's own {REFERENCE_PERIOD[0]}\u2013{REFERENCE_PERIOD[1]} monthly means.",
+         'Change in the mean when Northhaven is included.',
+         f"Recorded: {signed(anomaly['effectOfNewcomer']['absoluteC'])} \u00b0C. Anomaly: "
+         f"{signed(anomaly['effectOfNewcomer']['anomalyC'])} \u00b0C. Over the whole record the mean of recorded "
+         f"temperature ranges over {plain(newcomer['absoluteSpreadC'], 1)} \u00b0C, the anomaly mean over "
+         f"{plain(newcomer['anomalySpreadC'], 1)} \u00b0C.",
+         f"The anomaly mean still moves by {signed(anomaly['effectOfNewcomer']['anomalyC'])} \u00b0C: the newcomer "
+         'reports real weather from a new place.',
+         'Anomalies remove differences in usual temperature, not sampling bias. The baseline is computed with '
+         'hindsight.'],
+        ['Homogenization',
+         'A station move puts a step into one record that its neighbours do not share.',
+         'The same records and neighbours; the documented date is not used.',
+         'Plain average of station anomalies, records as recorded.',
+         'Pairwise comparison with neighbours; one constant added before the detected step.',
+         'Step size and date against the step built in; change in the record; error of the record against the truth.',
+         f"Step {signed(detection['stepC'])} \u00b0C found against {signed(known['trueStepC'])} built in, "
+         f"{known['dateErrorMonths']:+d} month(s) from the true date. The record changes by up to "
+         f"{signed(record['homogenization']['before']['largestC'])} \u00b0C ({record['homogenization']['before']['largestYear']}). "
+         f"{PERIODS_LABEL['late']} trend error against the whole land: {whole('land.stationsUnadjusted', 'late', 'trendErrorCPerCentury')} "
+         f"unadjusted, {whole('land.stations', 'late', 'trendErrorCPerCentury')} adjusted (\u00b0C per century).",
+         f"{PERIODS_LABEL['early']} trend error is larger after adjustment: "
+         f"{whole('land.stationsUnadjusted', 'early', 'trendErrorCPerCentury')} unadjusted against "
+         f"{whole('land.stations', 'early', 'trendErrorCPerCentury')} adjusted. Small steps are mostly missed: "
+         + '; '.join(f"\u00b1{each['sizeC']:g} \u00b0C found in {each['found']} of {each['trials']}"
+                     for each in homog['trials']['bySize']) + '.',
+         'One constant per step; a seasonal residual remains. Stations with fewer than two neighbours cannot be checked. '
+         'This is a teaching method, not NOAA\u2019s algorithm.'],
+        ['Weighting by area',
+         'A plain average gives every thermometer the same say, so crowded regions count for more than their area.',
+         f"The {weighting['stationsUsed']} station anomalies of {weighting['year']}.",
+         'Plain average of station anomalies.',
+         f"Stations averaged in {weighting['gridDegrees']}\u00b0 cells; occupied cells weighted by their land area.",
+         'Each landmass\u2019s share of the average beside its share of the land; the two means; their gap under three '
+         'patterns of change.',
+         f"Eastland holds {percent(regions['east']['landShare'])} of the land and has {percent(regions['east']['plainShare'])} "
+         f"of the say in the plain average, {percent(regions['east']['areaWeightedShare'])} after weighting. Gap between "
+         'the two means: ' + ', '.join(f"{patterns[key]['gapC']:.2f} \u00b0C ({key})" for key in weighting['patterns']['order'])
+         + '.',
+         f"In the reference run the two means differ by only "
+         f"{abs(weighting['stationMeanC'] - weighting['areaWeightedC']):.2f} \u00b0C and the plain average "
+         f"({signed(weighting['stationMeanC'])}) is nearer the whole-land truth ({signed(weighting['truth']['wholeLandC'])}) "
+         f"than the area-weighted mean ({signed(weighting['areaWeightedC'])}). Westland holds "
+         f"{percent(regions['west']['landShare'])} of the land and still has only {percent(regions['west']['areaWeightedShare'])} "
+         'of the say: its empty cells get no weight.',
+         f"Occupied cells hold {percent(weighting['coverage'])} of the land. Weighting defines a spatial mean over them; "
+         'it does not promise a closer answer and says nothing about empty cells.'],
+        ['Empty cells',
+         'Most land cells have no station; the mean so far describes only the occupied ones.',
+         'The same adjusted anomalies; the hidden station is removed from every step before it is estimated.',
+         'Leave empty cells out (area-weighted occupied cells).',
+         f"Inverse-distance estimate from two to {withheld['maxNeighbours']} stations within "
+         f"{plain(field['radiusKm'], 0)} km; cells out of reach left empty.",
+         'Error at withheld stations; share of land covered; where no estimate is possible.',
+         f"Hilltown withheld, {withheld['year']}: estimated {signed(by_id['HL']['estimateC'])} \u00b0C, recorded "
+         f"{signed(by_id['HL']['recordedC'])}. Whole record, monthly: RMSE {plain(withheld['wholeRecord']['rmseC'])} "
+         f"\u00b0C against {plain(withheld['wholeRecord']['networkMeanRmseC'])} for the network mean as a guess. "
+         f"Land covered rises from {percent(weighting['coverage'])} to {percent(field['coverage'])}.",
+         f"{worst['name']} withheld: off by {signed(worst['errorC'])} \u00b0C. {len(none)} stations in {withheld['year']} "
+         f"({', '.join(none)}) have too few neighbours for any estimate. "
+         + ', '.join(f"{each['name']} {percent(each['coverage'])}" for each in field['byRegion'].values())
+         + ' of the land estimated.',
+         'Withheld error is a check on the method at places that have stations. It is not an uncertainty interval '
+         'and says nothing direct about places far from every station.'],
+        ['Ocean',
+         'Land is under a third of the surface; a land record is not a record of the planet.',
+         'The same method, applied to sea-surface records; no truth used.',
+         'Use the land estimate for the whole surface.',
+         'Estimate land and ocean separately; join them by the area each covers.',
+         f"Fitted change of each estimate, {ocean['since']}\u2013{ocean['lastYear']}; coverage through time.",
+         f"Land estimate {signed(ocean['trendCPerCentury']['land'])}, ocean {signed(ocean['trendCPerCentury']['ocean'])}, "
+         f"combined {signed(ocean['trendCPerCentury']['global'])} \u00b0C per century: land alone would overstate the "
+         f"surface by {signed(ocean['landMinusGlobalCPerCentury'])}.",
+         f"In {FIRST_YEAR} the estimates cover {percent(ocean['coverage'][str(FIRST_YEAR)]['ocean'])} of the ocean and "
+         f"{percent(ocean['coverage'][str(FIRST_YEAR)]['global'])} of the surface; even in {ocean['lastYear']}, "
+         f"{percent(ocean['coverage'][str(ocean['lastYear'])]['global'])}.",
+         'Sea surface temperature is not air temperature. Route lines are not measurements. No bucket, intake or buoy '
+         'bias is simulated.'],
+        ['Reconstruction',
+         'Does the chain of methods recover the climate that was built in?',
+         'Estimates finished before the truth is read.',
+         'Each simpler estimate, as an ablation.',
+         'Combined land and ocean spatial estimate.',
+         'Bias and RMSE over the same area and over the whole domain; trend error; two epochs.',
+         f"{PERIODS_LABEL['late']}, whole surface: bias {whole('global.spatial', 'late', 'biasC')} \u00b0C, RMSE "
+         f"{whole('global.spatial', 'late', 'rmseC')} \u00b0C, trend error "
+         f"{whole('global.spatial', 'late', 'trendErrorCPerCentury')} \u00b0C per century.",
+         f"{PERIODS_LABEL['early']}, whole surface: bias {whole('global.spatial', 'early', 'biasC')} \u00b0C, RMSE "
+         f"{whole('global.spatial', 'early', 'rmseC')} \u00b0C. On land since 1950 the plain station average (RMSE "
+         f"{whole('land.stations', 'late', 'rmseC')}) is as close to the whole-land truth as the spatial estimate "
+         f"({whole('land.spatial', 'late', 'rmseC')}).",
+         'The early error is unobserved area, which no method here recovers. The truth exists only because the world '
+         'is simulated.'],
+    ]
+    return table(['Chapter', 'Problem', 'Held fixed', 'Naive estimate', 'Changed method', 'Metric', 'Favourable result',
+                  'Unfavourable result', 'Caveat stated in the story'], rows)
+
+
+PERIODS_LABEL = {'early': '1900\u20131949', 'late': '1950\u20132020'}
 
 
 def closest_sentence(weighting, field):
@@ -174,6 +305,15 @@ def write_report(path, material):
             f"{signed(each['stationMeanC'])} | {signed(each['areaWeightedC'])} | {each['gapC']:.2f} | "
             f"{signed(trend['knownCPerCentury'])} | {signed(trend['stationMeanErrorCPerCentury'])} | "
             f"{signed(trend['areaWeightedErrorCPerCentury'])} |")
+    add('')
+
+    add('## Evaluation matrix for the story')
+    add('')
+    add('Each chapter of the story is an experiment on this run. The table states what each one is meant to show, '
+        'what is held fixed, and what the run shows, including the results that do not flatter the method. The '
+        'story\'s copy is written from this table; alternate runs (the three patterns of change) are labelled as such.')
+    add('')
+    add(evaluation_matrix(story))
     add('')
 
     add('## Known-answer comparison, canonical world')

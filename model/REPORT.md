@@ -4,9 +4,9 @@ This file is written by `python3 -m model.build`. Do not edit it by hand: every 
 
 |  |  |
 |---|---|
-| Model version | 1.1.0 |
+| Model version | 1.2.0 |
 | Configuration hash | `236b388043a2049f9fddc5d09416a475b294193389e883b621054c2933d7c4ad` |
-| Code revision hash | `5333574524b6e7a4b7dc22b9f3777e65bece46e2e32a48048a6947c28c6b4d7e` |
+| Code revision hash | `aeeecdbc3d5aea690fa87be12928cf1333181c50ce19f80834de764863caa15b` |
 | Seed | 44173 |
 | Time step and period | monthly, 1900-01 to 2020-12 |
 | Reference period | 1951–1980, each calendar month separately |
@@ -73,6 +73,19 @@ Simple World's weather is deliberately smoother over distance than Earth's. With
 | Canonical: gradual warming | 0.7 to 2.1 | +0.47 | +0.43 | 0.04 | +1.56 | +0.08 | -0.05 |
 | Stronger regional contrast | 0.0 to 2.9 | +0.51 | +0.43 | 0.08 | +1.53 | +0.20 | -0.04 |
 
+## Evaluation matrix for the story
+
+Each chapter of the story is an experiment on this run. The table states what each one is meant to show, what is held fixed, and what the run shows, including the results that do not flatter the method. The story's copy is written from this table; alternate runs (the three patterns of change) are labelled as such.
+
+| Chapter | Problem | Held fixed | Naive estimate | Changed method | Metric | Favourable result | Unfavourable result | Caveat stated in the story |
+|---|---|---|---|---|---|---|---|---|
+| Anomalies | A cold station joining changes the average of recorded temperatures although no place changed. | The 11 months of 1931 all four stations reported; the same records. | Mean of recorded temperature. | Mean of departures from each station's own 1951–1980 monthly means. | Change in the mean when Northhaven is included. | Recorded: -5.76 °C. Anomaly: -0.15 °C. Over the whole record the mean of recorded temperature ranges over 11.1 °C, the anomaly mean over 1.9 °C. | The anomaly mean still moves by -0.15 °C: the newcomer reports real weather from a new place. | Anomalies remove differences in usual temperature, not sampling bias. The baseline is computed with hindsight. |
+| Homogenization | A station move puts a step into one record that its neighbours do not share. | The same records and neighbours; the documented date is not used. | Plain average of station anomalies, records as recorded. | Pairwise comparison with neighbours; one constant added before the detected step. | Step size and date against the step built in; change in the record; error of the record against the truth. | Step -1.85 °C found against -1.80 built in, +1 month(s) from the true date. The record changes by up to +0.20 °C (1939). 1950–2020 trend error against the whole land: -0.14 unadjusted, +0.08 adjusted (°C per century). | 1900–1949 trend error is larger after adjustment: -0.09 unadjusted against -0.45 adjusted. Small steps are mostly missed: ±0.3 °C found in 3 of 68; ±0.5 °C found in 40 of 68; ±1 °C found in 63 of 68. | One constant per step; a seasonal residual remains. Stations with fewer than two neighbours cannot be checked. This is a teaching method, not NOAA’s algorithm. |
+| Weighting by area | A plain average gives every thermometer the same say, so crowded regions count for more than their area. | The 20 station anomalies of 1995. | Plain average of station anomalies. | Stations averaged in 20° cells; occupied cells weighted by their land area. | Each landmass’s share of the average beside its share of the land; the two means; their gap under three patterns of change. | Eastland holds 52% of the land and has 70% of the say in the plain average, 67% after weighting. Gap between the two means: 0.00 °C (even-warming), 0.04 °C (warming), 0.08 °C (strong-gradient). | In the reference run the two means differ by only 0.04 °C and the plain average (+0.47) is nearer the whole-land truth (+0.49) than the area-weighted mean (+0.43). Westland holds 32% of the land and still has only 25% of the say: its empty cells get no weight. | Occupied cells hold 41% of the land. Weighting defines a spatial mean over them; it does not promise a closer answer and says nothing about empty cells. |
+| Empty cells | Most land cells have no station; the mean so far describes only the occupied ones. | The same adjusted anomalies; the hidden station is removed from every step before it is estimated. | Leave empty cells out (area-weighted occupied cells). | Inverse-distance estimate from two to 6 stations within 3050 km; cells out of reach left empty. | Error at withheld stations; share of land covered; where no estimate is possible. | Hilltown withheld, 1995: estimated +0.45 °C, recorded +0.55. Whole record, monthly: RMSE 0.50 °C against 0.66 for the network mean as a guess. Land covered rises from 41% to 73%. | Northhaven withheld: off by -0.55 °C. 7 stations in 1995 (WP, CW, NW, WS, BW, SP, OP) have too few neighbours for any estimate. Westland 58%, Eastland 94%, Southland 40%, Outer Isle 0% of the land estimated. | Withheld error is a check on the method at places that have stations. It is not an uncertainty interval and says nothing direct about places far from every station. |
+| Ocean | Land is under a third of the surface; a land record is not a record of the planet. | The same method, applied to sea-surface records; no truth used. | Use the land estimate for the whole surface. | Estimate land and ocean separately; join them by the area each covers. | Fitted change of each estimate, 1950–2020; coverage through time. | Land estimate +1.54, ocean +0.85, combined +1.05 °C per century: land alone would overstate the surface by +0.49. | In 1900 the estimates cover 35% of the ocean and 25% of the surface; even in 2020, 73%. | Sea surface temperature is not air temperature. Route lines are not measurements. No bucket, intake or buoy bias is simulated. |
+| Reconstruction | Does the chain of methods recover the climate that was built in? | Estimates finished before the truth is read. | Each simpler estimate, as an ablation. | Combined land and ocean spatial estimate. | Bias and RMSE over the same area and over the whole domain; trend error; two epochs. | 1950–2020, whole surface: bias -0.01 °C, RMSE 0.041 °C, trend error -0.07 °C per century. | 1900–1949, whole surface: bias +0.12 °C, RMSE 0.170 °C. On land since 1950 the plain station average (RMSE 0.070) is as close to the whole-land truth as the spatial estimate (0.071). | The early error is unobserved area, which no method here recovers. The truth exists only because the world is simulated. |
+
 ## Known-answer comparison, canonical world
 
 Annual means, °C. "Same area" compares each estimate with the known climate over exactly the cells and months the estimate covers: it isolates measurement, baseline and interpolation error. "Whole domain" compares it with the known climate everywhere, so it also includes what was never observed.
@@ -81,6 +94,7 @@ Annual means, °C. "Same area" compares each estimate with the known climate ove
 
 | Estimate | Mean coverage | Bias, same area | RMSE, same area | Bias, whole domain | RMSE, whole domain | Trend error, whole domain (°C per century) |
 |---|---|---|---|---|---|---|
+| Land: plain average of station anomalies, no homogenization | n/a | -0.005 | 0.089 | +0.024 | 0.115 | -0.21 |
 | Land: plain average of station anomalies | n/a | +0.003 | 0.034 | +0.032 | 0.097 | -0.08 |
 | Land: occupied 20° cells, weighted by land area | 25% | +0.006 | 0.056 | +0.023 | 0.105 | -0.16 |
 | Land: spatial estimate (inverse distance) | 43% | -0.004 | 0.043 | +0.019 | 0.108 | -0.12 |
@@ -93,6 +107,7 @@ Annual means, °C. "Same area" compares each estimate with the known climate ove
 
 | Estimate | Mean coverage | Bias, same area | RMSE, same area | Bias, whole domain | RMSE, whole domain | Trend error, whole domain (°C per century) |
 |---|---|---|---|---|---|---|
+| Land: plain average of station anomalies, no homogenization | n/a | -0.054 | 0.080 | -0.035 | 0.091 | -0.14 |
 | Land: plain average of station anomalies | n/a | -0.008 | 0.021 | +0.011 | 0.070 | +0.08 |
 | Land: occupied 20° cells, weighted by land area | 25% | -0.008 | 0.033 | -0.018 | 0.065 | -0.05 |
 | Land: spatial estimate (inverse distance) | 43% | -0.013 | 0.031 | -0.005 | 0.071 | -0.02 |
@@ -105,6 +120,7 @@ Annual means, °C. "Same area" compares each estimate with the known climate ove
 
 | Estimate | Mean coverage | Bias, same area | RMSE, same area | Bias, whole domain | RMSE, whole domain | Trend error, whole domain (°C per century) |
 |---|---|---|---|---|---|---|
+| Land: plain average of station anomalies, no homogenization | n/a | +0.064 | 0.100 | +0.107 | 0.142 | -0.09 |
 | Land: plain average of station anomalies | n/a | +0.019 | 0.046 | +0.063 | 0.126 | -0.45 |
 | Land: occupied 20° cells, weighted by land area | 25% | +0.026 | 0.077 | +0.082 | 0.144 | -0.47 |
 | Land: spatial estimate (inverse distance) | 43% | +0.009 | 0.057 | +0.054 | 0.146 | -0.59 |

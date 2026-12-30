@@ -132,6 +132,14 @@ def annual_series(world):
         out[name]['stations'] = {'estimate': annual(average), 'matched': annual(at_sites),
                                  'count': count.reshape(N_YEARS, 12).max(axis=1)}
 
+    # The same plain average with the homogenization step left out, so that its effect on the record can be shown.
+    if world.unadjusted is not None:
+        average, count = station_average(world.unadjusted.anomalies)
+        at_sites, _ = station_average(np.where(np.isfinite(world.unadjusted.anomalies),
+                                               world.land_behind.true_anomaly, np.nan))
+        out['land']['stationsUnadjusted'] = {'estimate': annual(average), 'matched': annual(at_sites),
+                                             'count': count.reshape(N_YEARS, 12).max(axis=1)}
+
     # The raw mean of whatever the stations recorded, in deg C: a diagnostic, not an anomaly.
     absolute, count = station_average(land.records.recorded)
     out['land']['absolute'] = {'estimate': annual(absolute), 'count': count.reshape(N_YEARS, 12).max(axis=1)}

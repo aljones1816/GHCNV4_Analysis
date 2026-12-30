@@ -15,4 +15,4 @@ validate and in the "truth" entries of the published files, after the
 estimates have been made.
 """
 
-MODEL_VERSION = '1.1.0'
+MODEL_VERSION = '1.2.0'

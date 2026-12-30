@@ -25,12 +25,13 @@ from model import MODEL_VERSION
 from model.config import (CANONICAL, CELL_DEGREES, EARTH_RADIUS_KM, FIRST_YEAR, LAST_YEAR, N_YEARS, OBSERVING,
                           REFERENCE_PERIOD, SCENARIOS, SEED, SUBCELL_DEGREES, TEACHING_GRID_DEGREES, WORLD,
                           config_hash)
-from model.geometry import SPHERE_AREA_KM2, TOTAL_LAND_KM2, build_grid, teaching_cells
+from model.geometry import (SPHERE_AREA_KM2, TOTAL_LAND_KM2, build_grid, region_land_in_cells, region_land_km2,
+                            teaching_cells)
 from model.observations import annual_complete, lane_waypoints, month_index
 from model.reconstruct import (ESTIMATED, INSUFFICIENT, OBSERVED, STATUS_NAMES, annual_from_monthly, area_mean,
                                by_calendar_month, deseasonalized_difference, gridded_cells)
 from model.report import write_report
-from model.validate import annual_series, checks, metrics, missingness_effect, run, step_recovery
+from model.validate import annual_series, checks, metrics, missingness_effect, run, step_recovery, trend_per_century
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / 'public' / 'data' / 'world'
@@ -275,7 +276,45 @@ def weighting_figure(world, series, year=STORY_YEARS['examples']):
         'coverage': num(land['gridded']['coverage'][index], 4),
         'truth': {'wholeLandC': num(land['truth'][index], 2), 'overOccupiedCellsC': num(land['gridded']['matched'][index], 2),
                   'atStationsC': num(land['stations']['matched'][index], 2)},
+        'influence': influence_block(world, year),
     }
+
+
+def influence_block(world, year):
+    """How much say each station, and each landmass, has in the two averages of one year.
+
+    A station's share of the plain average is one over the number reporting
+    that month. Its share of the area-weighted average is its cell's share of
+    the occupied land, divided among the stations in the cell. Both are
+    averaged over the year's twelve months. The land share of each landmass
+    is geometry. None of this reads the known climate.
+    """
+    records, surface = world.land, world.recon.land
+    _, land_area, index = gridded_cells(surface.anomalies, records.lat, records.lon)
+    plain, weighted = np.zeros(records.n_sites), np.zeros(records.n_sites)
+    months = range(month_index(year), month_index(year) + 12)
+    for month in months:
+        have = np.isfinite(surface.anomalies[:, month])
+        cells = index[:, month]
+        occupied = sorted({int(cell) for cell in cells[have]})
+        total = sum(land_area[cell] for cell in occupied)
+        for i in np.flatnonzero(have):
+            plain[i] += 1 / have.sum() / 12
+            weighted[i] += land_area[cells[i]] / total / (have & (cells == cells[i])).sum() / 12
+    region_area = region_land_km2()
+    regions = []
+    for number, region in enumerate(WORLD['regions']):
+        members = [i for i in range(records.n_sites) if records.region[i] == region['id']]
+        regions.append({'id': region['id'], 'name': region['name'],
+                        'landShare': num(region_area[number] / TOTAL_LAND_KM2, 4),
+                        'stations': sum(1 for i in members if plain[i] > 0),
+                        'plainShare': num(sum(plain[i] for i in members), 4),
+                        'areaWeightedShare': num(sum(weighted[i] for i in members), 4)})
+    stations = [{'id': site_id, 'plainShare': num(plain[i], 4), 'areaWeightedShare': num(weighted[i], 4)}
+                for i, site_id in enumerate(records.ids) if plain[i] > 0]
+    return {'year': year, 'regions': regions, 'byRegion': {each['id']: each for each in regions}, 'stations': stations,
+            'largestAreaWeightedShare': num(max(each['areaWeightedShare'] for each in stations), 4),
+            'smallestAreaWeightedShare': num(min(each['areaWeightedShare'] for each in stations), 4)}
 
 
 # The weighting experiment is repeated on three versions of the long-term change, in this order.
@@ -409,12 +448,23 @@ def field_figure(world, series, year=STORY_YEARS['examples']):
         'year': year, 'cellDegrees': CELL_DEGREES, 'scaleC': 1.5, 'cells': cells,
         'stations': station_snapshot(world, year),
         'coverage': num(area[have].sum() / area.sum(), 4),
+        'observedCoverage': num(area[status == OBSERVED].sum() / area.sum(), 4),
         'estimateMeanC': num(land['spatial']['estimate'][index], 2),
         'truth': {'wholeLandC': num(land['truth'][index], 2), 'overEstimatedCellsC': num(land['spatial']['matched'][index], 2),
+                  'overUnestimatedCellsC': num((area * truth)[~have & (area > 0)].sum() / area[~have & (area > 0)].sum(), 2),
                   'cellRmseC': num(np.sqrt((area[have] * error ** 2).sum() / area[have].sum()), 2),
                   'largestCellErrorC': num(np.abs(error).max(), 2)},
         'radiusKm': num(surface.radius_km, 0),
+        'counts': {name: sum(1 for each in cells if each['status'] == name) for name in STATUS_NAMES.values()},
+        'byRegion': region_coverage(grid, have),
     }
+
+
+def region_coverage(grid, have):
+    """Share of each landmass's land that lies in cells with an estimate."""
+    inside = region_land_in_cells(grid.lat_south, grid.lat_north, grid.lon_west, grid.lon_east)
+    return {region['id']: {'name': region['name'], 'coverage': num(inside[have, number].sum() / inside[:, number].sum(), 4)}
+            for number, region in enumerate(WORLD['regions'])}
 
 
 def ocean_figure(world, series):
@@ -442,6 +492,75 @@ def absolute_mean_block(series):
     each = series['land']['absolute']
     return {'years': [int(year) for year in series['years']], 'meanC': numbers(each['estimate'], 2),
             'stations': [int(v) for v in each['count']]}
+
+
+def record_figure(series, newcomer_year=STORY_YEARS['network'], move_year=STORY_YEARS['move'], since=1950):
+    """What each change of method did to the record, measured between successive versions of it.
+
+    The story brings the record back after every chapter. These are the
+    differences between one version and the next: estimates compared with
+    estimates. The known climate is not read here.
+    """
+    years, land = series['years'], series['land']
+    raw, unadjusted, adjusted = (land[key]['estimate'] for key in ('absolute', 'stationsUnadjusted', 'stations'))
+    gridded, spatial = land['gridded']['estimate'], land['spatial']['estimate']
+
+    def at(values, year, decimals=2):
+        return num(values[year - FIRST_YEAR], decimals)
+
+    def difference(a, b, first=FIRST_YEAR, last=LAST_YEAR):
+        keep = np.isfinite(a) & np.isfinite(b) & (years >= first) & (years <= last)
+        gap = np.where(keep, a - b, np.nan)
+        largest = int(np.nanargmax(np.abs(gap)))
+        return {'firstYear': int(years[keep][0]), 'lastYear': int(years[keep][-1]),
+                'meanC': num(np.nanmean(gap), 2), 'meanAbsoluteC': num(np.nanmean(np.abs(gap)), 2),
+                'largestC': num(gap[largest], 2), 'largestYear': int(years[largest])}
+
+    def spread(values):
+        return num(np.nanmax(values) - np.nanmin(values), 2)
+
+    def trend(values):
+        return num(trend_per_century(years[years >= since], values[years >= since]), 2)
+
+    before = newcomer_year - 1
+    changed = np.flatnonzero(np.abs(unadjusted - adjusted) > 0.005)
+    first_changed = int(years[changed[0]]) if len(changed) else None
+    lowest = int(np.nanargmin(raw))
+    trends = {'land': trend(spatial), 'ocean': trend(series['ocean']['spatial']['estimate']),
+              'global': trend(series['global']['spatial']['estimate'])}
+    return {
+        'newcomer': {
+            'year': newcomer_year, 'yearBefore': before,
+            'stationsBefore': int(land['absolute']['count'][before - FIRST_YEAR]),
+            'stationsAfter': int(land['absolute']['count'][newcomer_year - FIRST_YEAR]),
+            'absoluteBeforeC': at(raw, before), 'absoluteAfterC': at(raw, newcomer_year),
+            'absoluteChangeC': num(raw[newcomer_year - FIRST_YEAR] - raw[before - FIRST_YEAR], 2),
+            'anomalyBeforeC': at(unadjusted, before), 'anomalyAfterC': at(unadjusted, newcomer_year),
+            'anomalyChangeC': num(unadjusted[newcomer_year - FIRST_YEAR] - unadjusted[before - FIRST_YEAR], 2),
+            'absoluteLowestC': num(raw[lowest], 2), 'absoluteLowestYear': int(years[lowest]),
+            'absoluteSpreadC': spread(raw), 'anomalySpreadC': spread(unadjusted),
+        },
+        'homogenization': None if first_changed is None else {
+            'firstYear': first_changed, 'moveYear': move_year,
+            'before': difference(unadjusted, adjusted, first_changed, move_year - 1),
+            'after': difference(unadjusted, adjusted, move_year, LAST_YEAR),
+        },
+        'weighting': {'all': difference(gridded, adjusted), 'since': difference(gridded, adjusted, since)},
+        'interpolation': {
+            'all': difference(spatial, gridded), 'since': difference(spatial, gridded, since),
+            'coverage': {str(year): {'gridded': at(land['gridded']['coverage'], year, 4),
+                                     'spatial': at(land['spatial']['coverage'], year, 4)}
+                         for year in (FIRST_YEAR, since, STORY_YEARS['examples'], LAST_YEAR)},
+        },
+        'ocean': {
+            'since': since, 'lastYear': LAST_YEAR, 'trendCPerCentury': trends,
+            'landMinusGlobalCPerCentury': num(trends['land'] - trends['global'], 2),
+            'landMinusOceanCPerCentury': num(trends['land'] - trends['ocean'], 2),
+            'coverage': {str(year): {domain: at(series[domain]['spatial']['coverage'], year, 4)
+                                     for domain in ('land', 'ocean', 'global')}
+                         for year in (FIRST_YEAR, since, LAST_YEAR)},
+        },
+    }
 
 
 def reconstruction_figure(series, found):
@@ -529,6 +648,7 @@ def story_block(world, series, found):
         'withheld': withheld_figure(world),
         'field': field_figure(world, series),
         'ocean': ocean_figure(world, series),
+        'record': record_figure(series),
         'reconstruction': reconstruction_figure(series, found),
     }
 

@@ -100,6 +100,23 @@ def land_area_km2(lat_south, lat_north, lon_west, lon_east):
     return float((_LAND_1DEG[rows][:, columns] * _AREA_1DEG[rows][:, columns]).sum())
 
 
+def region_land_km2():
+    """Land area of each landmass, in the order of world.json."""
+    return [float((_AREA_1DEG * (_REGION_1DEG == number)).sum()) for number in range(len(WORLD['regions']))]
+
+
+def region_land_in_cells(lat_south, lat_north, lon_west, lon_east):
+    """Land area of each landmass inside each cell with whole-degree edges: cells x landmasses, km2."""
+    out = np.zeros((len(lat_south), len(WORLD['regions'])))
+    for cell, (south, north, west, east) in enumerate(zip(lat_south, lat_north, lon_west, lon_east)):
+        rows = slice(int(round(south + 90)), int(round(north + 90)))
+        columns = np.arange(int(round(west + 180)), int(round(east + 180))) % 360
+        region, area = _REGION_1DEG[rows][:, columns], _AREA_1DEG[rows][:, columns]
+        for number in range(out.shape[1]):
+            out[cell, number] = (area * (region == number)).sum()
+    return out
+
+
 class CellAverage:
     """Weights that average the points inside each cell into one value per cell.
 
