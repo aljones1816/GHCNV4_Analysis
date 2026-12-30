@@ -127,11 +127,11 @@ function polygonPath(c, polygon, project) {
 }
 
 /** A land station: a dark dot with a pale edge. Variants are told apart by shape, never by colour alone. */
-export function stationMark(c, x, y, kind = 'dot') {
+export function stationMark(c, x, y, kind = 'dot', scale = 1) {
   const C = colours();
   if (kind === 'ring') {           // reports, but has no baseline: hollow
     c.beginPath();
-    c.arc(x, y, 4.2, 0, Math.PI * 2);
+    c.arc(x, y, 4.2 * scale, 0, Math.PI * 2);
     c.fillStyle = C.paper;
     c.fill();
     stroke(c, C.station, 1.6);
@@ -140,7 +140,7 @@ export function stationMark(c, x, y, kind = 'dot') {
   }
   const large = kind === 'selected' || kind === 'hidden';
   c.beginPath();
-  c.arc(x, y, large ? 7 : 4.4, 0, Math.PI * 2);
+  c.arc(x, y, (large ? 7 : 4.4) * scale, 0, Math.PI * 2);
   c.fillStyle = kind === 'hidden' ? C.paper : C.station;
   c.fill();
   stroke(c, large || kind === 'used' ? C.accent : C.paper, large || kind === 'used' ? 2 : 1.4);
@@ -184,8 +184,11 @@ const WHOLE_WORLD = { lonWest: -180, lonEast: 180, latSouth: -90, latNorth: 90 }
  *   cells        {degrees, list: [{lonWest, latSouth, value | null}], scale}: anomaly field, clipped to land
  *   lanes        [{path: [[lon, lat], ...]}]
  *   oceanSites   [{lon, lat, platform}]
- *   stations     [{id, name, lon, lat, kind, labelled}]
- *   links        [[fromLon, fromLat, toLon, toLat], ...]: thin lines, e.g. from a withheld station to its neighbours
+ *   stations     [{id, name, lon, lat, kind, labelled, scale, alpha}]: scale sizes the mark, alpha fades it
+ *   links        [[fromLon, fromLat, toLon, toLat, weight, progress], ...]: lines from a withheld station to its
+ *                neighbours; a weight (0 to 1) thickens the line, progress (0 to 1) draws part of it
+ *   pulses       [{lon, lat, t}]: a ring opening around a point, t from 0 to 1
+ *   A layer of cells, a grid, a lane or a site may carry `alpha` to fade in.
  *   occupancy    {degrees, occupied(lonWest, latSouth)}: veil the cells of a grid that do not count
  *   regionLabels bool; equatorLabel text or null
  *   veil         {title, detail}: cover the map and say why
@@ -241,6 +244,7 @@ export function drawWorld(canvas, options) {
 
   if (options.shading) {
     const { degrees, shift = 0, occupied } = options.shading;
+    c.globalAlpha = options.shading.alpha ?? 1;
     const firstLon = Math.floor((view.lonWest - shift) / degrees) * degrees + shift;
     const firstLat = Math.floor((view.latSouth + 90) / degrees) * degrees - 90;
     for (let lon = firstLon; lon < view.lonEast; lon += degrees) {
@@ -252,6 +256,7 @@ export function drawWorld(canvas, options) {
         c.strokeRect(x, y, dx, dy);
       }
     }
+    c.globalAlpha = 1;
   }
 
   // One layer or several. A land layer is clipped to the coast, so a cell that is half sea is drawn
@@ -273,12 +278,15 @@ export function drawWorld(canvas, options) {
     }
     for (const cell of list) {
       const [x, y, dx, dy] = box(cell.lonWest, cell.latSouth, degrees, degrees);
+      c.globalAlpha = (layer.alpha ?? 1) * (cell.alpha ?? 1);
+      if (c.globalAlpha <= 0) continue;
       if (cell.value === null || cell.value === undefined) hatch(c, x, y, dx, dy);
       else {
         c.fillStyle = diverging(cell.value, scale);
         c.fillRect(x, y, dx + 0.4, dy + 0.4);
       }
     }
+    c.globalAlpha = 1;
     c.restore();
     for (const region of regions) {
       polygonPath(c, region.polygon, project);
@@ -293,6 +301,7 @@ export function drawWorld(canvas, options) {
 
   if (options.gridLines) {
     const { degrees, shift = 0 } = options.gridLines;
+    c.globalAlpha = options.gridLines.alpha ?? 1;
     stroke(c, C.gridLine, 0.6);
     for (let lon = -180 + shift; lon <= 180; lon += degrees) {
       c.beginPath();
@@ -306,12 +315,14 @@ export function drawWorld(canvas, options) {
       c.lineTo(...project(view.lonEast, lat));
       c.stroke();
     }
+    c.globalAlpha = 1;
   }
 
   // Which cells of a grid count, drawn over whatever colours the land: cells left out are veiled and
   // the cells that count are outlined.
   if (options.occupancy) {
     const { degrees, occupied } = options.occupancy;
+    c.globalAlpha = options.occupancy.alpha ?? 1;
     const firstLon = Math.floor(view.lonWest / degrees) * degrees;
     const firstLat = Math.floor((view.latSouth + 90) / degrees) * degrees - 90;
     const kept = [];
@@ -329,6 +340,7 @@ export function drawWorld(canvas, options) {
     }
     stroke(c, C.ink, 1.7);
     for (const rect of kept) c.strokeRect(...rect);
+    c.globalAlpha = 1;
   }
 
   if (options.regionLabels && w >= 400) {
@@ -353,6 +365,7 @@ export function drawWorld(canvas, options) {
 
   for (const lane of options.lanes ?? []) {
     stroke(c, C.cold, 0.9);
+    c.globalAlpha = lane.alpha ?? 1;
     c.setLineDash([3, 4]);
     c.beginPath();
     lane.path.forEach(([lon, lat], index) => {
@@ -362,28 +375,49 @@ export function drawWorld(canvas, options) {
     });
     c.stroke();
   }
+  c.globalAlpha = 1;
   c.setLineDash([]);
 
   const targets = [];
   const small = w < 420;
   for (const site of options.oceanSites ?? []) {
     const [x, y] = project(site.lon, site.lat);
+    c.globalAlpha = site.alpha ?? 1;
     oceanMark(c, x, y, site.platform, small ? 3.6 : 4.6);
     targets.push({ x, y, datum: { oceanSite: site.id } });
   }
+  c.globalAlpha = 1;
 
-  for (const [fromLon, fromLat, toLon, toLat] of options.links ?? []) {
-    stroke(c, C.accent, 1);
+  for (const [fromLon, fromLat, toLon, toLat, weight = null, progress = 1] of options.links ?? []) {
+    if (progress <= 0) continue;
+    const [x0, y0] = project(fromLon, fromLat);
+    const [x1, y1] = project(toLon, toLat);
+    stroke(c, C.accent, weight === null ? 1 : 1 + 9 * weight);
+    c.lineCap = 'round';
     c.beginPath();
-    c.moveTo(...project(fromLon, fromLat));
-    c.lineTo(...project(toLon, toLat));
+    c.moveTo(x1, y1);                      // drawn from the neighbour towards the place being estimated
+    c.lineTo(x1 + (x0 - x1) * progress, y1 + (y0 - y1) * progress);
     c.stroke();
+    c.lineCap = 'butt';
   }
 
   for (const station of options.stations ?? []) {
     const [x, y] = project(station.lon, station.lat);
-    stationMark(c, x, y, station.kind);
+    c.globalAlpha = station.alpha ?? 1;
+    stationMark(c, x, y, station.kind, station.scale ?? 1);
     targets.push({ x, y, datum: { station: station.id } });
+  }
+  c.globalAlpha = 1;
+
+  for (const pulse of options.pulses ?? []) {
+    if (pulse.t <= 0 || pulse.t >= 1) continue;
+    const [x, y] = project(pulse.lon, pulse.lat);
+    c.globalAlpha = 1 - pulse.t;
+    stroke(c, C.accent, 2);
+    c.beginPath();
+    c.arc(x, y, 6 + 24 * pulse.t, 0, Math.PI * 2);
+    c.stroke();
+    c.globalAlpha = 1;
   }
   // Names go beside their marks, each in the first of four places that is inside the map and clear of
   // every mark and every name already placed.
@@ -393,7 +427,7 @@ export function drawWorld(canvas, options) {
   });
   c.font = `700 12px ${FONT}`;
   for (const station of options.stations ?? []) {
-    if (!station.labelled) continue;
+    if (!station.labelled || (station.alpha ?? 1) < 0.5) continue;
     const [x, y] = project(station.lon, station.lat);
     const width = c.measureText(station.name).width;
     const places = [
@@ -450,7 +484,8 @@ const tickText = (value, decimals) => (value < 0 ? MINUS : '') + Math.abs(value)
 /**
  * A line plot of yearly values.
  *
- * series: [{id, name, values, colour, width, dashed, hidden, points}], values aligned with `first`
+ * series: [{id, name, values, colour, width, dashed, hidden, points, reveal, alpha}], values aligned with `first`;
+ *         reveal (0 to 1) draws only the first part of the span, alpha fades the line
  * options:
  *   first, from, to   year of values[0], and the span of years drawn
  *   min, max          value range; found from the visible series when not given
@@ -458,6 +493,8 @@ const tickText = (value, decimals) => (value < 0 ? MINUS : '') + Math.abs(value)
  *   events            [{year, label, colour}]: dashed vertical markers
  *   background        fill behind the plot
  *   band              {low, high, colour}: a shaded range between two series of values
+ *   strip             {values, label}: a band under the years, darker where the share (0 to 1) is larger
+ *   range             [{values}]: series that set the value range without being drawn
  */
 export function plot(canvas, series, options = {}) {
   const C = colours();
@@ -468,12 +505,12 @@ export function plot(canvas, series, options = {}) {
   const left = 46;
   const right = 14;
   const top = 24;
-  const bottom = 30;
+  const bottom = options.strip ? 60 : 30;
   const pw = w - left - right;
   const ph = h - top - bottom;
 
   const visible = series.filter((each) => !each.hidden);
-  const shown = visible.flatMap((each) => each.values.slice(from - first, to - first + 1))
+  const shown = [...visible, ...(options.range ?? [])].flatMap((each) => each.values.slice(from - first, to - first + 1))
     .filter((value) => value !== null && Number.isFinite(value));
   let low = options.min ?? (shown.length ? Math.min(...shown) : -1);
   let high = options.max ?? (shown.length ? Math.max(...shown) : 1);
@@ -514,7 +551,21 @@ export function plot(canvas, series, options = {}) {
   const wanted = w < 440 ? 4 : w < 760 ? 6 : 8;
   const yearStep = [1, 2, 5, 10, 20, 25, 50].find((each) => span / each <= wanted) ?? 50;
   for (let year = Math.ceil(from / yearStep) * yearStep; year <= to; year += yearStep) {
-    label(c, String(year), X(year), h - 12, { size: 11, colour: C.muted, align: 'center' });
+    label(c, String(year), X(year), h - bottom + 18, { size: 11, colour: C.muted, align: 'center' });
+  }
+  if (options.strip) {
+    const width = pw / (to - from);
+    for (let year = from; year <= to; year++) {
+      const share = options.strip.values[year - first];
+      if (share === null || share === undefined) continue;
+      c.fillStyle = C.station;
+      c.globalAlpha = 0.08 + 0.72 * Math.min(1, share);
+      c.fillRect(X(year) - width / 2, h - 15, width + 0.5, 9);
+    }
+    c.globalAlpha = 1;
+    stroke(c, C.rule, 0.8);
+    c.strokeRect(left - width / 2, h - 15, pw + width, 9);
+    if (options.strip.label) label(c, options.strip.label, left - width / 2, h - 24, { size: 10, colour: C.muted });
   }
 
   if (options.band) {
@@ -557,6 +608,15 @@ export function plot(canvas, series, options = {}) {
   c.rect(left, top - 2, pw, ph + 4);
   c.clip();
   for (const each of visible) {
+    const reveal = each.reveal ?? 1;
+    if (reveal <= 0) continue;
+    c.save();
+    if (reveal < 1) {
+      c.beginPath();
+      c.rect(left, top - 2, pw * reveal + 1, ph + 4);
+      c.clip();
+    }
+    c.globalAlpha = each.alpha ?? 1;
     stroke(c, each.colour, each.width ?? 2);
     c.setLineDash(each.dashed ? [5, 4] : []);
     c.lineJoin = 'round';
@@ -587,6 +647,7 @@ export function plot(canvas, series, options = {}) {
         c.fill();
       }
     }
+    c.restore();
   }
   c.restore();
 
@@ -595,6 +656,64 @@ export function plot(canvas, series, options = {}) {
     return { year: Math.round(from + ((px - left) / pw) * span) };
   };
   return { X, Y, w, h, left, right, top, bottom };
+}
+
+/**
+ * Pairs of values on one shared axis, a row for each pair: two marks joined by a line, with the gap
+ * between them written out. Used where the same two estimates are compared across several runs.
+ *
+ * rows: [{label, a, b, note}]; options: min, max, unit, aColour, bColour
+ */
+export function dumbbell(canvas, rows, options = {}) {
+  const C = colours();
+  const { c, w, h } = prepare(canvas);
+  const narrow = w < 430;
+  const left = narrow ? 12 : 198;
+  const right = narrow ? 12 : 92;
+  const top = 26;
+  const bottom = 26;
+  const pw = w - left - right;
+  const ph = h - top - bottom;
+  const values = rows.flatMap((row) => [row.a, row.b]);
+  const step = options.step ?? 0.1;
+  const low = options.min ?? Math.floor((Math.min(...values) - 1e-9) / step) * step;
+  const high = options.max ?? Math.ceil((Math.max(...values) + 1e-9) / step) * step;
+  const X = (value) => left + ((value - low) / (high - low)) * pw;
+
+  c.fillStyle = C.paper;
+  c.fillRect(0, 0, w, h);
+  for (let value = low; value <= high + 1e-9; value += step) {
+    stroke(c, Math.abs(value) < 1e-9 ? C.zero : C.rule, 0.8);
+    c.beginPath();
+    c.moveTo(X(value), top);
+    c.lineTo(X(value), h - bottom);
+    c.stroke();
+    label(c, (value > 0 ? '+' : '') + tickText(value, 1), X(value), h - 12, { size: 11, colour: C.muted, align: 'center' });
+  }
+  if (options.unit) label(c, options.unit, left, 9, { size: 11, colour: C.muted });
+  rows.forEach((row, index) => {
+    const y = top + ((index + 0.5) / rows.length) * ph;
+    if (narrow) label(c, row.label, left, y - 15, { size: 12, bold: true });
+    else label(c, row.label, left - 14, y, { size: 13, align: 'right', bold: true });
+    stroke(c, C.ink, 1.4);
+    c.beginPath();
+    c.moveTo(X(row.a), y);
+    c.lineTo(X(row.b), y);
+    c.stroke();
+    c.beginPath();
+    c.arc(X(row.a), y, 6, 0, Math.PI * 2);
+    c.fillStyle = options.aColour ?? C.naive;
+    c.fill();
+    c.beginPath();
+    c.rect(X(row.b) - 5.5, y - 5.5, 11, 11);
+    c.fillStyle = options.bColour ?? C.recon;
+    c.fill();
+    if (row.note) {
+      if (narrow) label(c, row.note, w - right, y - 15, { size: 12, align: 'right', colour: C.muted });
+      else label(c, row.note, w - right + 12, y, { size: 13 });
+    }
+  });
+  canvas.datumAt = () => null;
 }
 
 /**
@@ -717,6 +836,10 @@ let pending = null;
 export function register(draw) {
   figures.add(draw);
   return draw;
+}
+
+export function unregister(draw) {
+  figures.delete(draw);
 }
 
 export function redrawAll() {

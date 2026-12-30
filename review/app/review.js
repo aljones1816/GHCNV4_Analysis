@@ -96,9 +96,6 @@ html:not([data-rv-mode="preview"]) [data-rv-selected]{outline:2px solid #477caa!
 [data-rv-removed]{display:none!important}
 html[data-rv-mode="edit"] [data-rv-removed]{display:revert!important;opacity:.45;text-decoration:line-through}
 html[data-rv-mode="edit"] [data-rv-insert]{outline:1px dashed #477caa;outline-offset:4px}
-/* Text that waits for a step of an experiment is laid out in full when editing or annotating. */
-html:not([data-rv-mode="preview"]) [data-waiting]{display:revert!important}
-html:not([data-rv-mode="preview"]) .invite[data-waiting],html:not([data-rv-mode="preview"]) .invite [data-waiting]{opacity:.7}
 #rv-pins{position:absolute;left:0;top:0;width:0;height:0}
 .rv-pin{position:absolute;z-index:50;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:2px solid #fff;background:#a8502d;color:#fff;font:700 12px/20px Arial,sans-serif;text-align:center;box-shadow:0 1px 6px rgba(0,0,0,.35);pointer-events:none}
 .rv-pin[data-current]{background:#477caa}

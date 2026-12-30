@@ -41,7 +41,7 @@
   "method-model.scenarios.col.spatial": "Spatial estimate, error",
   "method-model.scenarios.col.stations": "Station average, error",
   "method-model.scenarios.col.rmse": "Spatial estimate, typical yearly error (°C)",
-  "method-model.scenarios.p2": "Each scenario can be drawn in the [Explorer](/explore/?dataset=world). Two of them, even warming and a stronger contrast toward the poles, are also offered in the story's [weighting experiment](/#weighting), where they show when weighting by area changes the answer.",
+  "method-model.scenarios.p2": "Each scenario can be drawn in the [Explorer](/explore/?dataset=world). Two of them, even warming and a stronger contrast toward the poles, also appear in the story's [chapter on weighting](/#weighting), as alternate runs that show when weighting by area changes the answer.",
   "method-earth.title": "Earth analysis",
   "method-earth.p1": "The Earth record on this site is a separate, older piece of work: a reconstruction of global temperature change from public archives of land and sea-surface observations, using a method short enough to read in one sitting. Everything is computed by code in a public repository, from files anyone can download.",
   "method-earth.p2": "It is not a replacement for the records published by NOAA, NASA, the Met Office or Berkeley Earth, which do considerably more.",

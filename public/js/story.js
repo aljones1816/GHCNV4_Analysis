@@ -1,12 +1,16 @@
 // The story page: fills in the copy, then draws each Simple World figure from its slice of
-// public/data/world/story.json. Nothing scientific is computed here. A control only chooses which
-// precomputed slice to show.
+// public/data/world/story.json. Nothing scientific is computed here. A control, a beat of the text or
+// a moment of an animation only chooses which precomputed slice to show.
+//
+// How a figure follows the text, and what happens to a reader's own choices when the page scrolls,
+// is set out at the top of scene.js.
 
 import { applyCopy, format, loadContent, onCopyChange, refresh, render, review, setData, text } from './content.js';
 import { load } from './data.js';
-import { colours, drawWorld, plot, redrawAll, register, scatter } from './draw.js';
+import { colours, drawWorld, dumbbell, plot, redrawAll, register, scatter } from './draw.js';
 import { initEarth } from './earth.js';
 import { $, fillTable as table, lineLegend as legend, pressed } from './parts.js';
+import { onFirstView, onScrolledPast, player, reducedMotion, relayoutScenes, scene, tween } from './scene.js';
 
 // Where each landmass's name sits on the map, in degrees. A name moves aside when a station is there.
 const LABEL_AT = { Westland: [-118, -5], Eastland: [82, 62], Southland: [-4, -58], 'Outer Isle': [132, -72] };
@@ -14,48 +18,13 @@ const LABEL_AT = { Westland: [-118, -5], Eastland: [82, 62], Southland: [-4, -58
 let world;
 let regions;
 
-// ---------------------------------------------------------------- experiments
-// Each experiment is a few steps. An element marked data-after="step" waits until the reader has
-// done that step; one marked data-before="step" goes away once they have. Nothing is computed here:
-// a step only decides which of the text already on the page is shown.
-
-const done = new Set();
-
-function stage() {
-  for (const element of document.querySelectorAll('[data-after],[data-before]')) {
-    const { after, before } = element.dataset;
-    element.toggleAttribute('data-waiting', Boolean((after && !done.has(after)) || (before && done.has(before))));
-  }
-}
-
-function discover(...steps) {
-  const fresh = steps.filter((step) => !done.has(step));
-  if (!fresh.length) return;
-  fresh.forEach((step) => done.add(step));
-  stage();
-  // What has just appeared may hold figures, which had no width to draw themselves in until now.
-  requestAnimationFrame(redrawAll);
-}
-
-function experiments() {
-  for (const button of document.querySelectorAll('[data-skip]')) {
-    // Skipping still runs the experiment: the controls named in data-do are pressed for the reader, so the
-    // figure shows what the text that appears is about.
-    button.addEventListener('click', () => {
-      for (const selector of (button.dataset.do ?? '').split(',').filter(Boolean)) {
-        const control = document.querySelector(selector);
-        if (control && !control.checked && control.getAttribute('aria-pressed') !== 'true') control.click();
-      }
-      discover(...button.dataset.skip.split(' '));
-    });
-  }
-  // ?show=all opens every step, for printing or for reading without the experiments.
-  if (new URLSearchParams(location.search).get('show') === 'all') {
-    for (const element of document.querySelectorAll('[data-after]')) done.add(element.dataset.after);
-  }
-  stage();
-  for (const details of document.querySelectorAll('details.more')) details.addEventListener('toggle', redrawAll);
-}
+const part = (root, role) => root.querySelector(`[data-role="${role}"]`);
+const make = (tag, className, content) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (content !== undefined) element.textContent = content;
+  return element;
+};
 
 function positionIn(station, year) {
   let current = station.positions[0];
@@ -68,6 +37,40 @@ function stationsIn(year) {
     const { lat, lon } = positionIn(station, year);
     return { id: station.id, name: station.name, lat, lon, baseline: station.baseline };
   });
+}
+
+/** A play button for something that plays through a range: it says what pressing it will do. */
+function playButton(button, playing, ended) {
+  render(button, playing ? 'story.pause' : ended ? 'story.replay' : 'story.play');
+}
+
+/** Wire a slider and a play button to a range of values. Plays once by itself when first seen. */
+function playable({ slider, button, canvas, ms, show, delay = 0 }) {
+  const from = Number(slider.min);
+  const to = Number(slider.max);
+  let touched = false;
+  const run = player({
+    from, to, ms,
+    show(value) {
+      slider.value = value;
+      show(value);
+    },
+    changed: (playing) => playButton(button, playing, Number(slider.value) >= to),
+  });
+  slider.addEventListener('input', () => {
+    touched = true;
+    run.pause();
+    run.set(Number(slider.value));
+    playButton(button, false, Number(slider.value) >= to);
+  });
+  button.addEventListener('click', () => {
+    touched = true;
+    run.toggle();
+  });
+  playButton(button, false, false);
+  onCopyChange(() => playButton(button, run.playing, Number(slider.value) >= to));
+  if (!reducedMotion()) onFirstView(canvas, () => setTimeout(() => { if (!touched) run.play(); }, delay), 0.7);
+  return run;
 }
 
 // ---------------------------------------------------------------- opening map
@@ -89,265 +92,392 @@ function heroFigure() {
       ? text('figures.world-intro.alt', { year, names: stations.map((station) => station.name).join(', ') })
       : text('figures.world-intro.altMany', { year, count: stations.length }));
   });
-  slider.addEventListener('input', draw);
+  playable({ slider, button: $('world-play'), canvas: $('hero-map'), ms: 9000, show: draw, delay: 1400 });
 }
 
-// ---------------------------------------------------------------- four stations, one year
+// ---------------------------------------------------------------- a colder place enters the record
 
-function anomalyFigure() {
+const ANOMALY_BEATS = [
+  { newcomer: false, mode: 'absolute', usual: false },
+  { newcomer: true, mode: 'absolute', usual: false },
+  { newcomer: true, mode: 'absolute', usual: true },
+  { newcomer: true, mode: 'anomaly', usual: false },
+  { newcomer: true, mode: 'anomaly', usual: false },
+];
+const ANOMALY_VIEW = { lonWest: -180, lonEast: 180, latSouth: -30, latNorth: 78 };
+const ABSOLUTE_TOP = 30;     // °C at the right-hand end of the recorded scale
+const ANOMALY_SPAN = 1.2;    // °C either side of zero on the anomaly scale
+
+function anomalyScene(root, { control, live }) {
   const figure = world.anomaly;
-  const state = { mode: 'absolute', newcomer: false };
-  const bars = $('station-bars');
+  const year = figure.year;
+  const places = Object.fromEntries(stationsIn(year).map((station) => [station.id, station]));
+  // Eastland's name moves south here: Northhaven is labelled where it usually sits.
+  const anomalyRegions = regions.map((region) => (region.name === 'Eastland' ? { ...region, label: [64, 38] } : region));
+  const bars = part(root, 'bars');
+  const rows = figure.stations.map((station) => {
+    const row = make('div', 'bar-row');
+    const track = make('div', 'bar-track');
+    const zero = make('span', 'zero');
+    const usual = make('span', 'usual-mark');
+    const fill = make('span', 'bar-fill');
+    track.append(zero, fill, usual);
+    const value = make('span', 'bar-val');
+    row.append(make('span', '', station.name), track, value);
+    return { station, row, zero, usual, fill, value };
+  });
+  bars.replaceChildren(...rows.map((each) => each.row));
+  let stop = () => {};
+  let swap = null;
 
-  const draw = register(() => {
-    const absolute = state.mode === 'absolute';
-    const values = figure.stations.map((station) => (absolute ? station.absoluteC : station.anomalyC));
-    const largest = absolute ? Math.max(...values, 25) : Math.max(0.4, ...values.map(Math.abs)) * 1.1;
-    bars.replaceChildren(...figure.stations.map((station, index) => {
-      const value = values[index];
-      const left = station.id === figure.newcomer && !state.newcomer;
-      const row = document.createElement('div');
-      row.className = left ? 'bar-row left-out' : 'bar-row';
-      const name = document.createElement('span');
-      name.textContent = station.name;
-      const track = document.createElement('div');
-      track.className = 'bar-track';
-      if (!absolute) {
-        const zero = document.createElement('span');
-        zero.className = 'zero';
-        track.append(zero);
-      }
-      if (!left) {
-        const share = Math.min(100, (Math.abs(value) / largest) * 100);
-        const fill = document.createElement('span');
-        fill.className = absolute ? 'bar-fill' : value < 0 ? 'bar-fill cool' : 'bar-fill warm';
-        fill.style.width = `${absolute ? share : share / 2}%`;
-        fill.style.left = `${absolute ? 0 : value >= 0 ? 50 : 50 - share / 2}%`;
-        track.append(fill);
-      }
-      const shown = document.createElement('span');
-      shown.className = 'bar-val';
-      shown.textContent = left ? '\u2014' : format(value, absolute ? 'c1' : 'd2');
-      row.append(name, track, shown);
-      return row;
+  const drawMap = (state, pulse) => {
+    const shown = figure.stations.filter((station) => state.newcomer || station.id !== figure.newcomer);
+    drawWorld(part(root, 'map'), {
+      regions: anomalyRegions, window: ANOMALY_VIEW, regionLabels: true,
+      stations: shown.map((station) => ({ ...places[station.id], labelled: true })),
+      pulses: pulse === null ? [] : [{ ...places[figure.newcomer], t: pulse }],
+    });
+    part(root, 'map').setAttribute('aria-label', text('figures.anomaly.alt', {
+      count: shown.length, names: shown.map((station) => station.name).join(', '),
     }));
-    const mean = state.newcomer ? figure.withAll : figure.withoutNewcomer;
-    $('station-average').textContent = absolute ? format(mean.absoluteC, 'c1') : format(mean.anomalyC, 'd2');
-    pressed($('absolute-btn'), absolute);
-    pressed($('anomaly-btn'), !absolute);
-  });
+  };
 
-  $('absolute-btn').addEventListener('click', () => { state.mode = 'absolute'; draw(); });
-  $('anomaly-btn').addEventListener('click', () => { state.mode = 'anomaly'; draw(); discover('anomaly-1', 'anomaly-2'); });
-  $('north-included').addEventListener('change', (event) => {
-    state.newcomer = event.target.checked;
-    draw();
-    if (state.newcomer) discover('anomaly-1');
-  });
+  const fillBars = (state) => {
+    const absolute = state.mode === 'absolute';
+    bars.classList.toggle('show-usual', absolute && state.usual);
+    part(root, 'usual-key').toggleAttribute('data-off', !(absolute && state.usual));
+    for (const { station, row, zero, usual, fill, value } of rows) {
+      const left = station.id === figure.newcomer && !state.newcomer;
+      const shown = absolute ? station.absoluteC : station.anomalyC;
+      row.classList.toggle('left-out', left);
+      zero.hidden = absolute;
+      usual.style.left = `${(station.usualC / ABSOLUTE_TOP) * 100}%`;
+      fill.className = absolute ? 'bar-fill' : shown < 0 ? 'bar-fill cool' : 'bar-fill warm';
+      const share = absolute ? (shown / ABSOLUTE_TOP) * 100 : (Math.min(ANOMALY_SPAN, Math.abs(shown)) / ANOMALY_SPAN) * 50;
+      fill.style.width = `${left ? 0 : share}%`;
+      fill.style.left = `${absolute || shown >= 0 ? (absolute ? 0 : 50) : 50 - (left ? 0 : share)}%`;
+      value.textContent = left ? '\u2014' : format(shown, absolute ? 'c1' : 'd2');
+    }
+    render(part(root, 'scale'), absolute ? 'figures.anomaly.scaleAbsolute' : 'figures.anomaly.scaleAnomaly');
+    const mean = state.newcomer ? figure.withAll : figure.withoutNewcomer;
+    render(part(root, 'mean-label'), state.newcomer ? 'figures.anomaly.mean4' : 'figures.anomaly.mean3');
+    part(root, 'mean').textContent = absolute ? format(mean.absoluteC, 'c1') : format(mean.anomalyC, 'd2');
+    if (!live) return;
+    part(root, 'include').checked = state.newcomer;
+    pressed(part(root, 'absolute'), absolute);
+    pressed(part(root, 'anomaly'), !absolute);
+  };
+
+  const renderScene = (animate, before) => {
+    const state = control.state();
+    stop();
+    clearTimeout(swap);
+    bars.classList.remove('swapping');
+    // The newcomer's arrival is marked by a ring that opens once around it.
+    const arrives = animate && before && !before.newcomer && state.newcomer;
+    if (arrives) stop = tween(900, (t) => drawMap(state, t));
+    else drawMap(state, null);
+    // A change of scale fades the bars out, swaps them, and fades them back.
+    if (animate && before && before.mode !== state.mode && !reducedMotion()) {
+      bars.classList.add('swapping');
+      swap = setTimeout(() => {
+        fillBars(state);
+        bars.classList.remove('swapping');
+      }, 190);
+    } else fillBars(state);
+  };
+
+  if (live) {
+    const announce = () => {
+      const state = control.state();
+      const mean = state.newcomer ? figure.withAll : figure.withoutNewcomer;
+      part(root, 'status').textContent = text('figures.anomaly.status', {
+        label: text(state.newcomer ? 'figures.anomaly.mean4' : 'figures.anomaly.mean3'),
+        value: state.mode === 'absolute' ? format(mean.absoluteC, 'c1') : format(mean.anomalyC, 'd2'),
+      });
+    };
+    const choose = (patch) => {
+      const before = control.state();
+      control.choose(patch);
+      renderScene(true, before);
+      announce();
+    };
+    part(root, 'include').addEventListener('change', (event) => choose({ newcomer: event.target.checked }));
+    part(root, 'absolute').addEventListener('click', () => choose({ mode: 'absolute' }));
+    part(root, 'anomaly').addEventListener('click', () => choose({ mode: 'anomaly', usual: false }));
+  }
+  return renderScene;
 }
 
-// ---------------------------------------------------------------- the thermometer that moved
+// ---------------------------------------------------------------- a thermometer tells a different story
 
-function homogenizationFigure() {
+const ALL_THREE = ['HL', 'BM', 'FR'];
+const HOMOGENIZATION_BEATS = [
+  { view: 'recorded', shown: ['HL'], found: false, revealed: false },
+  { view: 'recorded', shown: ['HL', 'BM'], found: false, revealed: false },
+  { view: 'recorded', shown: ALL_THREE, found: false, revealed: false },
+  { view: 'differences', shown: ALL_THREE, found: false, revealed: false },
+  { view: 'differences', shown: ALL_THREE, found: true, revealed: false },
+  { view: 'differences', shown: ALL_THREE, found: true, revealed: true },
+  { view: 'adjusted', shown: ALL_THREE, found: true, revealed: true },
+];
+
+function homogenizationScene(root, { control, live }) {
   const C = colours();
   const figure = world.homogenization;
   const firstYear = figure.years[0];
-  const state = { view: 'recorded', revealed: false };
-  const buttons = [...document.querySelectorAll('[data-homog]')];
+  const canvas = part(root, 'chart');
+  const buttons = [...root.querySelectorAll('[data-view]')];
+  const look = { HL: { colour: C.recon, width: 2.3 }, BM: { colour: C.truth }, FR: { colour: C.naive, dashed: true } };
+  const key = { HL: 'figures.homogenization.hl', BM: 'figures.homogenization.bm', FR: 'figures.homogenization.fr' };
+  const pairs = [
+    { id: 'BM-FR', key: 'figures.homogenization.bm-fr', colour: C.naive, dashed: true },
+    { id: 'HL-FR', key: 'figures.homogenization.hl-fr', colour: C.truth },
+    { id: 'HL-BM', key: 'figures.homogenization.hl-bm', colour: C.recon, width: 2.3 },
+  ];
+  const span = (lists) => {
+    const every = lists.flat().filter((value) => value !== null);
+    return { min: Math.floor(Math.min(...every) * 2) / 2, max: Math.ceil(Math.max(...every) * 2) / 2 };
+  };
+  const recordedRange = span([...Object.values(figure.recorded), figure.adjusted.HL]);
+  const differenceRange = span(pairs.map((pair) => figure.differences[pair.id].annual));
+  let stop = () => {};
 
-  const every = [...Object.values(figure.recorded).flat(), ...figure.adjusted.HL].filter((value) => value !== null);
-  const range = { min: Math.floor(Math.min(...every) * 2) / 2, max: Math.ceil(Math.max(...every) * 2) / 2 };
-
-  const draw = register(() => {
-    const move = { year: figure.documented.year, label: text('figures.homogenization.move') };
+  const draw = (state, t, before) => {
+    const fresh = !before || before.view !== state.view;
     if (state.view === 'differences') {
       const found = figure.detection;
-      plot($('homog-chart'), [
-        { values: figure.differences['BM-FR'].annual, colour: C.naive, dashed: true },
-        { values: figure.differences['HL-FR'].annual, colour: C.truth },
-        { values: figure.differences['HL-BM'].annual, colour: C.recon, width: 2.3 },
-      ], {
-        first: firstYear, unit: text('figures.homogenization.unitDifference'),
-        events: [{ year: found.year + (found.month - 1) / 12,
-          label: `${text('figures.homogenization.found')}: ${format(found.month, 'month')} ${found.year}` }],
+      plot(canvas, pairs.map((pair) => ({
+        values: figure.differences[pair.id].annual, colour: pair.colour, dashed: pair.dashed, width: pair.width,
+        reveal: fresh ? t : 1,
+      })), {
+        first: firstYear, ...differenceRange, unit: text('figures.homogenization.unitDifference'),
+        events: state.found ? [{ year: found.year + (found.month - 1) / 12,
+          label: `${text('figures.homogenization.found')}: ${format(found.month, 'month')} ${found.year}` }] : [],
       });
-      legend($('homog-legend'), [
-        { key: 'figures.homogenization.hl-bm', colour: C.recon },
-        { key: 'figures.homogenization.hl-fr', colour: C.truth },
-        { key: 'figures.homogenization.bm-fr', colour: C.naive, dashed: true },
-      ]);
-    } else {
-      const hilltown = state.view === 'adjusted' ? figure.adjusted.HL : figure.recorded.HL;
-      plot($('homog-chart'), [
-        { values: figure.recorded.BM, colour: C.truth },
-        { values: figure.recorded.FR, colour: C.naive, dashed: true },
-        { values: hilltown, colour: C.recon, width: 2.3 },
-      ], { first: firstYear, ...range, unit: text('figures.homogenization.unit'), events: [move] });
-      legend($('homog-legend'), [
-        { key: 'figures.homogenization.hl', colour: C.recon },
-        { key: 'figures.homogenization.bm', colour: C.truth },
-        { key: 'figures.homogenization.fr', colour: C.naive, dashed: true },
-      ]);
+      return;
     }
-    const viewName = text(`figures.homogenization.${state.view}`).toLowerCase();
-    $('homog-chart').setAttribute('aria-label', text('figures.homogenization.alt', { view: viewName }));
-    for (const button of buttons) pressed(button, button.dataset.homog === state.view);
-    $('homog-estimate').textContent = format(figure.detection.stepC, 'd2');
-    $('homog-truth').textContent = state.revealed ? format(figure.evaluation.trueStepC, 'd2') : text('data.hidden');
-    pressed($('homog-reveal'), state.revealed);
-    render($('homog-reveal'), state.revealed ? 'figures.homogenization.conceal' : 'figures.homogenization.reveal');
-  });
-
-  for (const button of buttons) {
-    button.addEventListener('click', () => {
-      state.view = button.dataset.homog;
-      draw();
-      if (state.view === 'differences') discover('homog-1');
-      if (state.view === 'adjusted') discover('homog-1', 'homog-2');
-    });
-  }
-  $('homog-reveal').addEventListener('click', () => {
-    state.revealed = !state.revealed;
-    draw();
-    discover('homog-1', 'homog-2', 'homog-3');
-  });
-
-  const fillTable = () => table($('homog-table'), text('figures.homogenization.unit'),
-    ['', text('figures.homogenization.hl'), text('figures.homogenization.bm'), text('figures.homogenization.fr'),
-      `${text('figures.homogenization.hl')}, ${text('figures.homogenization.adjusted').toLowerCase()}`],
-    figure.years.map((year, i) => [year, format(figure.recorded.HL[i], 's2'), format(figure.recorded.BM[i], 's2'),
-      format(figure.recorded.FR[i], 's2'), format(figure.adjusted.HL[i], 's2')]));
-  fillTable();
-  onCopyChange(fillTable);
-}
-
-// ---------------------------------------------------------------- too many thermometers
-
-function weightingFigure() {
-  const figure = world.weighting;
-  const { patterns } = figure;
-  const state = { mode: 'station', pattern: patterns.canonical, shaded: false };
-  const occupiedCells = new Set(figure.grid.cells.map((cell) => `${cell.lonWest},${cell.latSouth}`));
-  const occupied = (lon, lat) => occupiedCells.has(`${lon},${lat}`);
-  const stations = figure.stations.filter((station) => station.reporting)
-    .map((station) => ({ ...station, kind: station.baseline === 'none' ? 'ring' : 'dot' }));
-
-  const holder = $('weight-patterns');
-  const patternButtons = patterns.order.map((id) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.pattern = id;
-    render(button, `figures.weighting.pattern.${id}`);
-    button.addEventListener('click', () => {
-      state.pattern = id;
-      state.shaded = true;
-      draw();
-      fillCompare();
-      discover('weight-1', 'weight-2');
-    });
-    return button;
-  });
-  holder.replaceChildren(...patternButtons);
-
-  const draw = register(() => {
-    const area = state.mode === 'area';
-    const pattern = patterns.byId[state.pattern];
-    const grid = { degrees: figure.gridDegrees };
-    drawWorld($('weight-map'), {
-      regions,
-      stations,
-      regionLabels: !state.shaded,
-      ...(state.shaded ? {
-        cells: { degrees: pattern.builtIn.cellDegrees, scale: patterns.scaleC,
-          list: pattern.builtIn.cells.map((cell) => ({ ...cell, value: cell.changeC })) },
-      } : {}),
-      ...(area ? (state.shaded ? { occupancy: { ...grid, occupied } } : { shading: { ...grid, occupied } })
-        : { gridLines: grid }),
-    });
-    $('weight-map').setAttribute('aria-label', state.shaded
-      ? text('figures.weighting.altPattern', { name: text(`figures.weighting.pattern.${state.pattern}`),
-        least: format(pattern.builtIn.leastC, 'c1'), most: format(pattern.builtIn.mostC, 'c1') })
-      : text('figures.weighting.alt'));
-    $('weight-station').textContent = format(pattern.stationMeanC, 'd2');
-    $('weight-area').textContent = format(pattern.areaWeightedC, 'd2');
-    $('weight-gap').textContent = format(pattern.gapC, 'a2');
-    $('weight-coverage').textContent = format(pattern.coverage, 'pct');
-    $('weight-station-line').classList.toggle('current', !area);
-    $('weight-area-line').classList.toggle('current', area);
-    $('weight-legend-cell').hidden = !area;
-    $('weight-legend-pattern').hidden = !state.shaded;
-    $('weight-scale-low').textContent = format(0, 'n0');
-    $('weight-scale-high').textContent = format(patterns.scaleC, 'n1');
-    pressed($('station-weight'), !area);
-    pressed($('area-weight'), area);
-    for (const button of patternButtons) pressed(button, button.dataset.pattern === state.pattern);
-  });
-  $('station-weight').addEventListener('click', () => { state.mode = 'station'; draw(); });
-  $('area-weight').addEventListener('click', () => { state.mode = 'area'; draw(); discover('weight-1'); });
-
-  // The three patterns side by side: what each average said in the example year, and over the long run.
-  const fillCompare = () => {
-    const columns = patterns.order.map((id) => patterns.byId[id]);
-    const element = $('weight-compare');
-    const cell = (tag, value, className) => {
-      const node = document.createElement(tag);
-      node.textContent = value;
-      if (className) node.className = className;
-      return node;
-    };
-    const row = (label, values, className) => {
-      const tr = document.createElement('tr');
-      if (className) tr.className = className;
-      const th = cell('th', label);
-      th.scope = 'row';
-      tr.append(th, ...values.map((value, index) => cell('td', value,
-        columns[index].id === state.pattern ? 'chosen' : '')));
-      return tr;
-    };
-    const group = (label) => {
-      const tr = document.createElement('tr');
-      tr.className = 'group';
-      const th = cell('th', label);
-      th.colSpan = columns.length + 1;
-      th.scope = 'colgroup';
-      tr.append(th);
-      return tr;
-    };
-    const caption = cell('caption', text('figures.weighting.compare.caption'));
-    const headRow = document.createElement('tr');
-    headRow.append(cell('td', ''), ...columns.map((column) => {
-      const th = cell('th', text(`figures.weighting.pattern.${column.id}`), column.id === state.pattern ? 'chosen' : '');
-      th.scope = 'col';
-      return th;
+    const adjusted = state.view === 'adjusted';
+    // Adjusting Hilltown slides its earlier years up to meet the later ones.
+    const slide = adjusted && before?.view === 'recorded' ? t : 1;
+    const hilltown = adjusted
+      ? figure.recorded.HL.map((value, i) => (value === null ? null : value + (figure.adjusted.HL[i] - value) * slide))
+      : figure.recorded.HL;
+    const entering = (id) => (fresh && before?.view !== (adjusted ? 'recorded' : 'adjusted')) || !before?.shown.includes(id);
+    const series = ['BM', 'FR'].map((id) => ({
+      values: figure.recorded[id], ...look[id], hidden: !state.shown.includes(id), reveal: entering(id) ? t : 1,
     }));
-    const thead = document.createElement('thead');
-    thead.append(headRow);
-    const tbody = document.createElement('tbody');
-    tbody.append(
-      group(text('figures.weighting.compare.year')),
-      row(text('figures.weighting.compare.station'), columns.map((column) => format(column.stationMeanC, 'd2'))),
-      row(text('figures.weighting.compare.area'), columns.map((column) => format(column.areaWeightedC, 'd2'))),
-      group(text('figures.weighting.compare.since')),
-      row(text('figures.weighting.compare.known'), columns.map((column) => format(column.since1950.knownCPerCentury, 'd2')), 'known'),
-      row(text('figures.weighting.compare.station'), columns.map((column) => format(column.since1950.stationMeanCPerCentury, 'd2'))),
-      row(text('figures.weighting.compare.area'), columns.map((column) => format(column.since1950.areaWeightedCPerCentury, 'd2'))),
-    );
-    element.replaceChildren(caption, thead, tbody);
+    if (adjusted) series.push({ values: figure.recorded.HL, colour: C.recon, width: 1.2, alpha: 0.32 });
+    series.push({ values: hilltown, ...look.HL, reveal: entering('HL') ? t : 1 });
+    plot(canvas, series, {
+      first: firstYear, ...recordedRange, unit: text('figures.homogenization.unit'),
+      events: [{ year: figure.documented.year, label: text('figures.homogenization.move') }],
+    });
   };
 
-  const names = Object.fromEntries(world.stations.map((station) => [station.id, station.name]));
+  const renderScene = (animate, before) => {
+    const state = control.state();
+    stop();
+    if (animate && before) stop = tween(650, (t) => draw(state, t, before));
+    else draw(state, 1, state);
+    if (state.view === 'differences') {
+      legend(part(root, 'legend'), [...pairs].reverse().map((pair) => ({ key: pair.key, colour: pair.colour, dashed: pair.dashed })));
+      canvas.setAttribute('aria-label', text('figures.homogenization.altDifferences'));
+    } else {
+      legend(part(root, 'legend'), state.shown.map((id) => ({
+        key: id === 'HL' && state.view === 'adjusted' ? 'figures.homogenization.hlAdjusted' : key[id],
+        colour: look[id].colour, dashed: look[id].dashed,
+      })));
+      canvas.setAttribute('aria-label', state.view === 'adjusted' ? text('figures.homogenization.altAdjusted')
+        : text('figures.homogenization.altRecorded', { names: state.shown.map((id) => text(key[id])).join(', ') }));
+    }
+    root.querySelector('.metric-pair').toggleAttribute('data-off', !state.found);
+    part(root, 'estimate').textContent = state.found ? format(figure.detection.stepC, 'd2') : text('figures.homogenization.notYet');
+    part(root, 'truth').textContent = state.revealed ? format(figure.evaluation.trueStepC, 'd2') : text('data.hidden');
+    for (const button of buttons) pressed(button, button.dataset.view === state.view);
+  };
+
+  if (live) {
+    for (const button of buttons) {
+      button.addEventListener('click', () => {
+        const before = control.state();
+        control.choose({ view: button.dataset.view, shown: ALL_THREE });
+        renderScene(true, before);
+        part(root, 'status').textContent = text('figures.homogenization.status', { view: button.textContent.toLowerCase() });
+      });
+    }
+    const fillTable = () => table(part(root, 'table'), text('figures.homogenization.unit'),
+      ['', text('figures.homogenization.hl'), text('figures.homogenization.bm'), text('figures.homogenization.fr'),
+        text('figures.homogenization.hlAdjusted')],
+      figure.years.map((year, i) => [year, format(figure.recorded.HL[i], 's2'), format(figure.recorded.BM[i], 's2'),
+        format(figure.recorded.FR[i], 's2'), format(figure.adjusted.HL[i], 's2')]));
+    fillTable();
+    onCopyChange(fillTable);
+  }
+  return renderScene;
+}
+
+// ---------------------------------------------------------------- whose thermometers count?
+
+const WEIGHTING_BEATS = [
+  { mode: 'plain', shares: false, empty: false },
+  { mode: 'plain', shares: true, empty: false },
+  { mode: 'area', shares: true, empty: false },
+  { mode: 'area', shares: true, empty: true },
+];
+const WEIGHTING_VIEW = { lonWest: -180, lonEast: 180, latSouth: -78, latNorth: 80 };
+
+function weightingScene(root, { control, live }) {
+  const figure = world.weighting;
+  const { influence } = figure;
   const size = figure.gridDegrees;
-  const fillTable = () => table($('weight-table'), text('figures.weighting.areaLabel'),
-    ['Cell', 'Stations', 'Mean anomaly (\u00b0C)', 'Land area (million km\u00b2)'],
-    figure.grid.cells.map((cell) => [
-      `${format(cell.latSouth, 'lat')} to ${format(cell.latSouth + size, 'lat')}, ${cell.lonWest}\u00b0 to ${cell.lonWest + size}\u00b0`,
-      cell.stations.map((id) => names[id]).join(', '),
-      format(cell.meanC, 's2'),
-      (cell.landAreaKm2 / 1e6).toFixed(2),
-    ]));
-  const fill = () => { fillTable(); fillCompare(); };
-  fill();
-  onCopyChange(fill);
+  const occupiedCells = new Set(figure.grid.cells.map((cell) => `${cell.lonWest},${cell.latSouth}`));
+  const occupied = (lon, lat) => occupiedCells.has(`${lon},${lat}`);
+  // Land in a cell with no station: hatched, the mark used everywhere for "no value here".
+  const emptyCells = [];
+  for (let lon = -180; lon < 180; lon += size) {
+    for (let lat = -90; lat < 90; lat += size) if (!occupied(lon, lat)) emptyCells.push({ lonWest: lon, latSouth: lat, value: null });
+  }
+  const say = Object.fromEntries(influence.stations.map((station) => [station.id, station]));
+  // A dot's area follows its station's share of the average: equal shares, equal dots.
+  const areaScale = (id) => (say[id] ? Math.sqrt(say[id].areaWeightedShare / say[id].plainShare) : 1);
+  const stations = figure.stations.filter((station) => station.reporting);
+  const canvas = part(root, 'map');
+  const shares = part(root, 'shares');
+  const heading = make('div', 'shares-head');
+  const headLabel = make('span');
+  const headKey = make('span', 'usual-key');
+  headKey.append(make('i', 'usual-mark'), make('span'));
+  heading.append(headLabel, headKey);
+  const rows = influence.regions.map((region) => {
+    const row = make('div', 'bar-row');
+    const name = make('span');
+    name.append(make('span', '', region.name), make('small'));
+    const track = make('div', 'bar-track');
+    const fill = make('span', 'bar-fill plain');
+    const tick = make('span', 'usual-mark');
+    tick.style.left = `${region.landShare * 100}%`;
+    track.append(fill, tick);
+    const value = make('span', 'bar-val');
+    row.append(name, track, value);
+    return { region, row, fill, value, count: name.lastChild };
+  });
+  shares.replaceChildren(heading, ...rows.map((each) => each.row));
+  let stop = () => {};
+
+  const draw = (state, t, before) => {
+    const area = state.mode === 'area';
+    const turned = before && before.mode !== state.mode;
+    const weight = turned ? (area ? t : 1 - t) : (area ? 1 : 0);      // 0: one vote each, 1: weighted by area
+    const hatch = state.empty ? (before && !before.empty ? t : 1) : 0;
+    drawWorld(canvas, {
+      regions, window: WEIGHTING_VIEW, regionLabels: weight === 0,
+      ...(weight > 0 ? { shading: { degrees: size, occupied, alpha: weight } } : {}),
+      ...(hatch > 0 ? { cells: { degrees: size, list: emptyCells, alpha: hatch } } : {}),
+      stations: stations.map((station) => ({
+        ...station, kind: station.baseline === 'none' ? 'ring' : 'dot',
+        scale: 1 + (areaScale(station.id) - 1) * weight,
+      })),
+    });
+  };
+
+  const renderScene = (animate, before) => {
+    const state = control.state();
+    const area = state.mode === 'area';
+    stop();
+    if (animate && before) stop = tween(550, (t) => draw(state, t, before));
+    else draw(state, 1, null);
+    canvas.setAttribute('aria-label', text(area ? 'figures.weighting.altArea' : 'figures.weighting.altPlain'));
+    shares.toggleAttribute('data-off', !state.shares);
+    render(headLabel, area ? 'figures.weighting.shareArea' : 'figures.weighting.sharePlain');
+    render(headKey.lastChild, 'figures.weighting.shareKey');
+    for (const { region, fill, value, count } of rows) {
+      const share = area ? region.areaWeightedShare : region.plainShare;
+      fill.style.width = `${share * 100}%`;
+      value.textContent = format(share, 'pct');
+      render(count, 'figures.weighting.stationCount', { count: region.stations });
+    }
+    part(root, 'legend-cell').toggleAttribute('data-off', !area);
+    part(root, 'station-mean').textContent = format(figure.stationMeanC, 'd2');
+    part(root, 'area-mean').textContent = area ? format(figure.areaWeightedC, 'd2') : text('figures.weighting.pending');
+    part(root, 'area-line').toggleAttribute('data-off', !area);
+    part(root, 'station-line').classList.toggle('current', !area);
+    part(root, 'area-line').classList.toggle('current', area);
+    for (const button of root.querySelectorAll('[data-mode]')) pressed(button, button.dataset.mode === state.mode);
+  };
+
+  if (live) {
+    for (const button of root.querySelectorAll('[data-mode]')) {
+      button.addEventListener('click', () => {
+        const before = control.state();
+        const area = button.dataset.mode === 'area';
+        control.choose({ mode: button.dataset.mode, shares: true, empty: area && before.empty });
+        renderScene(true, before);
+        part(root, 'status').textContent = text('figures.weighting.status', {
+          label: text(area ? 'figures.weighting.areaLabel' : 'figures.weighting.stationLabel'),
+          value: format(area ? figure.areaWeightedC : figure.stationMeanC, 'd2'),
+        });
+      });
+    }
+    const names = Object.fromEntries(world.stations.map((station) => [station.id, station.name]));
+    const fillTable = () => table(part(root, 'table'), text('figures.weighting.areaLabel'),
+      [text('figures.weighting.tableCell'), text('figures.weighting.tableStations'), text('figures.weighting.tableMean'),
+        text('figures.weighting.tableArea')],
+      figure.grid.cells.map((cell) => [
+        `${format(cell.latSouth, 'lat')} to ${format(cell.latSouth + size, 'lat')}, ${cell.lonWest}\u00b0 to ${cell.lonWest + size}\u00b0`,
+        cell.stations.map((id) => names[id]).join(', '),
+        format(cell.meanC, 's2'),
+        (cell.landAreaKm2 / 1e6).toFixed(2),
+      ]));
+    fillTable();
+    onCopyChange(fillTable);
+  }
+  return renderScene;
+}
+
+/** The same two averages in three runs that differ only in where the long-term change falls. */
+function weightingCompare() {
+  const { patterns } = world.weighting;
+  const stations = world.weighting.stations.filter((station) => station.reporting)
+    .map((station) => ({ ...station, kind: 'dot', scale: 0.42 }));
+  const maps = patterns.order.map((id) => {
+    const holder = make('div', 'multiple');
+    const canvas = make('canvas');
+    canvas.width = 220;
+    canvas.height = 110;
+    canvas.setAttribute('role', 'img');
+    const name = make('span', 'multiple-name');
+    holder.append(canvas, name);
+    return { id, holder, canvas, name };
+  });
+  $('weight-patterns').replaceChildren(...maps.map((each) => each.holder));
+
+  register(() => {
+    for (const { id, canvas, name } of maps) {
+      const pattern = patterns.byId[id];
+      render(name, `figures.weighting.pattern.${id}`);
+      // The shape of the change only: shaded from least to most, with no scale and no numbers.
+      drawWorld(canvas, {
+        regions, stations,
+        cells: { degrees: pattern.builtIn.cellDegrees, scale: patterns.scaleC,
+          list: pattern.builtIn.cells.map((cell) => ({ ...cell, value: cell.changeC })) },
+      });
+      canvas.setAttribute('aria-label', text('figures.weighting.compare.mapAlt', { name: name.textContent }));
+    }
+    const rows = patterns.order.map((id) => {
+      const pattern = patterns.byId[id];
+      return {
+        label: text(`figures.weighting.pattern.${id}`), a: pattern.stationMeanC, b: pattern.areaWeightedC,
+        note: text('figures.weighting.compare.gap', { gap: format(pattern.gapC, 'a2') }),
+      };
+    });
+    dumbbell($('weight-compare'), rows, { unit: text('figures.weighting.compare.unit') });
+    $('weight-compare').setAttribute('aria-label', text('figures.weighting.compare.alt', {
+      rows: rows.map((row) => text('figures.weighting.compare.row', {
+        name: row.label, station: format(row.a, 'd2'), area: format(row.b, 'd2'),
+      })).join(' '),
+    }));
+  });
 }
 
 // ---------------------------------------------------------------- move the grid
@@ -374,10 +504,123 @@ function gridShiftFigure() {
     $('grid-map').setAttribute('aria-label', text('figures.grid-shift.alt', { shift, occupied: inView }));
     $('grid-value').textContent = format(entry.areaWeightedC, 'd2');
   });
-  slider.addEventListener('input', () => { draw(); discover('grid-1'); });
+  playable({ slider, button: $('grid-play'), canvas: $('grid-map'), ms: 6000, show: draw });
 }
 
-// ---------------------------------------------------------------- correlation and the withheld station
+// ---------------------------------------------------------------- the withheld station
+
+const WITHHELD_BEATS = [
+  { id: 'HL', links: false, estimate: false, revealed: false },
+  { id: 'HL', links: true, estimate: false, revealed: false },
+  { id: 'HL', links: true, estimate: true, revealed: false },
+  { id: 'HL', links: true, estimate: true, revealed: true },
+  { id: 'WP', links: true, estimate: true, revealed: false },
+  { id: 'HL', links: true, estimate: true, revealed: false },
+];
+
+function withheldScene(root, { control, live }) {
+  const figure = world.withheld;
+  const byId = Object.fromEntries(figure.stations.map((station) => [station.id, station]));
+  const zoom = world.gridShift.window;
+  const canvas = part(root, 'map');
+  let stop = () => {};
+
+  const draw = (state, t, before) => {
+    const target = byId[state.id];
+    const estimated = target.status === 'estimated';
+    const used = estimated && state.links ? target.neighbours : [];
+    const usedIds = new Set(used.map((each) => each.id));
+    const growing = before && (before.id !== state.id || !before.links) ? t : 1;
+    drawWorld(canvas, {
+      regions,
+      window: target.region === 'east' ? zoom : undefined,
+      links: used.map((each) => [target.lon, target.lat, byId[each.id].lon, byId[each.id].lat, each.weight, growing]),
+      stations: figure.stations.filter((station) => station.id !== target.id).map((station) => ({
+        ...station, kind: usedIds.has(station.id) ? 'used' : station.baseline === 'none' ? 'ring' : 'dot',
+      })).concat([{ ...target, kind: state.revealed ? 'selected' : 'hidden', labelled: true }]),
+    });
+  };
+
+  const renderScene = (animate, before) => {
+    const state = control.state();
+    const target = byId[state.id];
+    const estimated = target.status === 'estimated';
+    stop();
+    if (animate && before) stop = tween(650, (t) => draw(state, t, before));
+    else draw(state, 1, null);
+    canvas.setAttribute('aria-label', !state.links ? text('figures.withheld.altHidden', { name: target.name })
+      : estimated ? text('figures.withheld.alt', { name: target.name, count: target.neighbours.length })
+        : text('figures.withheld.altNone', { name: target.name }));
+
+    const count = estimated ? target.neighbours.length : 0;
+    render(part(root, 'estimate-label'), estimated && state.links ? 'figures.withheld.estimate' : 'figures.withheld.estimateNone', { count });
+    part(root, 'estimate').textContent = !state.estimate ? '\u2014' : estimated ? format(target.estimateC, 'd2') : text('data.noEstimate');
+    const noBaseline = target.recordedC === null;
+    part(root, 'observed').textContent = !state.revealed ? text('data.hidden')
+      : noBaseline ? text('data.noValue') : format(target.recordedC, 'd2');
+    const why = part(root, 'why');
+    if (state.estimate && !estimated) {
+      render(why, target.status === 'too-few-neighbours' ? 'figures.withheld.tooFew' : 'figures.withheld.incomplete',
+        { found: target.neighboursInRadius, needed: figure.minNeighbours, radius: target.radiusKm });
+    } else if (state.revealed && noBaseline) render(why, 'figures.withheld.noBaseline', { name: target.name });
+    else if (state.revealed && target.errorC !== null) render(why, 'figures.withheld.missed', { error: format(target.errorC, 'd2') });
+    else {
+      why.removeAttribute('data-copy');
+      why.replaceChildren();
+    }
+
+    if (!live) return;
+    part(root, 'select').value = state.id;
+    pressed(part(root, 'reveal'), state.revealed);
+    render(part(root, 'reveal'), state.revealed ? 'figures.withheld.conceal' : 'figures.withheld.reveal');
+    table(part(root, 'table'), `${target.name}: ${text('figures.withheld.estimateNone').toLowerCase()}`,
+      [text('figures.withheld.tableNeighbour'), text('figures.withheld.tableDistance'), text('figures.withheld.tableAnomaly'),
+        text('figures.withheld.tableWeight')],
+      estimated ? target.neighbours.map((each) => [byId[each.id].name, format(each.distanceKm, 'int'),
+        format(each.anomalyC, 's2'), each.weight.toFixed(2)]) : [[text('data.noEstimate'), '', '', '']]);
+  };
+
+  if (live) {
+    const select = part(root, 'select');
+    select.id = 'withheld-select';
+    part(root, 'select-label').htmlFor = select.id;
+    const fillSelect = () => {
+      const group = (groupKey, members) => {
+        const element = document.createElement('optgroup');
+        element.label = text(groupKey);
+        element.append(...members.map((station) => {
+          const option = document.createElement('option');
+          option.value = station.id;
+          option.textContent = station.name;
+          return option;
+        }));
+        return element;
+      };
+      select.replaceChildren(
+        group('figures.withheld.groupEast', figure.stations.filter((station) => station.region === 'east')),
+        group('figures.withheld.groupElsewhere', figure.stations.filter((station) => station.region !== 'east')),
+      );
+      select.value = control.state().id;
+    };
+    fillSelect();
+    onCopyChange(fillSelect);
+    const choose = (patch) => {
+      const before = control.state();
+      control.choose(patch);
+      renderScene(true, before);
+      const state = control.state();
+      const target = byId[state.id];
+      part(root, 'status').textContent = text('figures.withheld.status', {
+        name: target.name,
+        estimate: target.status === 'estimated' ? format(target.estimateC, 'd2') : text('data.noEstimate'),
+        reading: !state.revealed ? text('data.hidden') : format(target.recordedC, 'd2'),
+      });
+    };
+    select.addEventListener('change', () => choose({ id: select.value, links: true, estimate: true, revealed: false }));
+    part(root, 'reveal').addEventListener('click', () => choose({ links: true, estimate: true, revealed: !control.state().revealed }));
+  }
+  return renderScene;
+}
 
 function correlationFigure() {
   const { pairs, fit, radiusKm } = world.correlation;
@@ -391,83 +634,288 @@ function correlationFigure() {
   });
 }
 
-function withheldFigure() {
-  const figure = world.withheld;
-  const select = $('withheld-select');
-  const byId = Object.fromEntries(figure.stations.map((station) => [station.id, station]));
-  const state = { id: 'HL', revealed: false };
-  const zoom = world.gridShift.window;
+// ---------------------------------------------------------------- fill the map
 
-  const fillSelect = () => {
-    const group = (key, members) => {
-      const element = document.createElement('optgroup');
-      element.label = text(key);
-      element.append(...members.map((station) => {
-        const option = document.createElement('option');
-        option.value = station.id;
-        option.textContent = station.name;
-        option.selected = station.id === state.id;
-        return option;
-      }));
-      return element;
-    };
-    select.replaceChildren(
-      group('figures.withheld.groupEast', figure.stations.filter((station) => station.region === 'east')),
-      group('figures.withheld.groupElsewhere', figure.stations.filter((station) => station.region !== 'east')),
-    );
-  };
+/** The land's cells in three layers: observed, then estimated, then what stays out of reach. */
+function fillFigure() {
+  const figure = world.field;
+  const buttons = [...document.querySelectorAll('[data-fill]')];
+  const items = [...$('fill-list').children];
+  const stations = figure.stations.filter((station) => station.reporting && station.baseline !== 'none');
+  const layer = (status) => figure.cells.filter((cell) => cell.status === status)
+    .map((cell) => ({ lonWest: cell.lonWest, latSouth: cell.latSouth, value: cell.estimateC }));
+  const layers = [layer('observed'), layer('estimated'), layer('insufficient')];
+  // Shown complete unless and until the figure is seen and plays its layers in.
+  let stage = 3;
+  let alpha = [1, 1, 1];
+  let stop = () => {};
+  let timer = null;
 
   const draw = register(() => {
-    const target = byId[state.id];
-    const used = new Set(target.status === 'estimated' ? target.neighbours.map((each) => each.id) : []);
-    drawWorld($('withheld-map'), {
-      regions,
-      window: target.region === 'east' ? zoom : undefined,
-      links: [...used].map((id) => [target.lon, target.lat, byId[id].lon, byId[id].lat]),
-      stations: figure.stations.filter((station) => station.id !== target.id).map((station) => ({
-        ...station, kind: used.has(station.id) ? 'used' : station.baseline === 'none' ? 'ring' : 'dot',
-      })).concat([{ ...target, kind: 'hidden', labelled: true }]),
+    drawWorld($('fill-map'), {
+      regions, stations,
+      cells: layers.map((list, index) => ({ degrees: figure.cellDegrees, scale: figure.scaleC, list, alpha: alpha[index] })),
     });
-    const estimated = target.status === 'estimated';
-    $('withheld-map').setAttribute('aria-label', estimated
-      ? text('figures.withheld.alt', { name: target.name, count: used.size })
-      : text('figures.withheld.altNone', { name: target.name }));
-
-    render($('withheld-est-label'), estimated ? 'figures.withheld.estimate' : 'figures.withheld.estimateNone',
-      { count: used.size });
-    $('withheld-est').textContent = estimated ? format(target.estimateC, 'd2') : text('data.noEstimate');
-    const why = $('withheld-why');
-    const noBaseline = target.recordedC === null;
-    why.hidden = estimated && !(state.revealed && noBaseline);
-    if (!estimated) {
-      render(why, target.status === 'too-few-neighbours' ? 'figures.withheld.tooFew' : 'figures.withheld.incomplete',
-        { found: target.neighboursInRadius, needed: figure.minNeighbours, radius: target.radiusKm });
-    } else if (noBaseline) {
-      render(why, 'figures.withheld.noBaseline', { name: target.name });
-    }
-    $('withheld-obs').textContent = !state.revealed ? text('data.hidden')
-      : noBaseline ? text('data.noValue') : format(target.recordedC, 'd2');
-    $('withheld-diff-line').hidden = !(state.revealed && target.errorC !== null);
-    $('withheld-diff').textContent = format(target.errorC, 'd2');
-    $('withheld-local-line').hidden = !state.revealed;
-    $('withheld-local').textContent = format(target.evaluation.trueLocalC, 'd2');
-    pressed($('reveal-observation'), state.revealed);
-    render($('reveal-observation'), state.revealed ? 'figures.withheld.conceal' : 'figures.withheld.reveal');
-
-    table($('withheld-table'), `${target.name}: ${text('figures.withheld.estimateNone').toLowerCase()}`,
-      ['Neighbour', 'Distance (km)', 'Anomaly (\u00b0C)', 'Weight'],
-      estimated ? target.neighbours.map((each) => [byId[each.id].name, format(each.distanceKm, 'int'),
-        format(each.anomalyC, 's2'), each.weight.toFixed(2)]) : [[text('data.noEstimate'), '', '', '']]);
+    $('fill-map').setAttribute('aria-label', text(`figures.field-fill.alt${Math.max(1, stage)}`));
+    $('fill-scale-low').textContent = format(-figure.scaleC, 's1');
+    $('fill-scale-high').textContent = format(figure.scaleC, 's1');
+    $('fill-coverage').textContent = stage === 0 ? '\u2014' : format(stage === 1 ? figure.observedCoverage : figure.coverage, 'pct');
+    for (const button of buttons) pressed(button, Number(button.dataset.fill) === stage);
+    items.forEach((item, index) => item.classList.toggle('on', index < stage));
   });
 
-  fillSelect();
-  onCopyChange(fillSelect);
-  select.addEventListener('change', () => { state.id = select.value; state.revealed = false; draw(); });
-  $('reveal-observation').addEventListener('click', () => { state.revealed = !state.revealed; draw(); discover('withheld-1'); });
+  const go = (next, animate) => {
+    const from = alpha;
+    const to = [0, 1, 2].map((index) => (index < next ? 1 : 0));
+    stage = next;
+    stop();
+    if (animate) stop = tween(450, (t) => { alpha = from.map((value, index) => value + (to[index] - value) * t); draw(); });
+    else { alpha = to; draw(); }
+  };
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      clearTimeout(timer);
+      go(Number(button.dataset.fill), true);
+    });
+  }
+  if (!reducedMotion()) {
+    onFirstView($('fill-map'), () => {
+      go(0, false);
+      const step = (next) => {
+        go(next, true);
+        if (next < 3) timer = setTimeout(() => step(next + 1), 1500);
+      };
+      timer = setTimeout(() => step(1), 500);
+    }, 0.6);
+  }
 }
 
-// ---------------------------------------------------------------- estimated and hidden fields
+// ---------------------------------------------------------------- the missing majority
 
+function seaFigure() {
+  register(() => drawWorld($('sea-map'), { regions, regionLabels: true }));
+}
+
+function oceanFigure() {
+  const figure = world.ocean;
+  const slider = $('ocean-year');
+  const draw = register(() => {
+    const year = Number(slider.value);
+    const at = year - figure.years[0];
+    drawWorld($('ocean-map'), {
+      regions,
+      regionLabels: true,
+      lanes: world.lanes.filter((lane) => lane.open <= year),
+      oceanSites: world.oceanSites.filter((site) => site.start <= year),
+      stations: stationsIn(year),
+    });
+    const counts = {
+      year, stations: figure.reporting.stations[at], ships: figure.reporting.shipWaypoints[at],
+      buoys: figure.reporting.buoys[at],
+    };
+    $('ocean-year-label').textContent = year;
+    $('ocean-year-out').textContent = year;
+    $('ocean-map').setAttribute('aria-label', text('figures.ocean.alt', counts));
+    render($('ocean-counts'), 'figures.ocean.counts', counts);
+    $('ocean-coverage').textContent = format(figure.coverage.ocean[at], 'pct');
+  });
+  playable({ slider, button: $('ocean-play'), canvas: $('ocean-map'), ms: 12000, show: draw });
+}
+
+// ---------------------------------------------------------------- the record so far
+
+/**
+ * The record as it stands at the end of each chapter: the line just made beside the one it replaces.
+ * These panels show estimates only. The known climate does not appear until the last chapter.
+ */
+function recordPanels() {
+  const C = colours();
+  const figure = world.reconstruction;
+  const first = figure.years[0];
+  const land = figure.land;
+  // One value range for every anomaly panel, so a line keeps its shape from one chapter to the next.
+  const every = [land.stationsUnadjusted, land.stations, land.gridded, land.spatial, figure.ocean.spatial, figure.global.spatial]
+    .flatMap((each) => each.estimate).filter((value) => value !== null);
+  const range = { min: Math.floor(Math.min(...every) * 2) / 2, max: Math.ceil(Math.max(...every) * 2) / 2 };
+  const newcomer = { year: world.anomaly.year, label: world.stations.find((station) => station.id === world.anomaly.newcomer).name };
+
+  const panel = (id, lines, options = {}) => {
+    const canvas = $(id);
+    let progress = 1;
+    const draw = register(() => {
+      plot(canvas, lines.map((line) => ({ ...line, reveal: line.arrives ? progress : 1 })), {
+        first, ...range, unit: text('record.unit'), ...options,
+        strip: options.strip ? { values: options.strip, label: text(options.stripKey ?? 'record.strip') } : undefined,
+      });
+      canvas.setAttribute('aria-label', text(options.alt));
+    });
+    const legendBox = $(`${id}-legend`);
+    if (legendBox) legend(legendBox, lines.map((line) => ({ key: line.key, colour: line.colour, dashed: line.dashed })));
+    // The line this chapter added draws itself in, once, when the panel is first seen.
+    if (lines.some((line) => line.arrives) && !reducedMotion()) {
+      onFirstView(canvas, () => tween(1100, (t) => { progress = t; draw(); }));
+    }
+  };
+
+  panel('record-absolute', [{ values: world.absoluteMean.meanC, colour: C.naive, width: 2.2 }],
+    { min: undefined, max: undefined, unit: text('record.unitAbsolute'), events: [newcomer], alt: 'record.anomaly.absoluteAlt' });
+  panel('record-anomaly', [{ values: land.stationsUnadjusted.estimate, colour: C.recon, width: 2.2 }],
+    { events: [newcomer], alt: 'record.anomaly.anomalyAlt' });
+  panel('record-homogenization', [
+    { key: 'record.unadjusted', values: land.stationsUnadjusted.estimate, colour: C.naive, dashed: true },
+    { key: 'record.adjusted', values: land.stations.estimate, colour: C.recon, width: 2.3, arrives: true },
+  ], { alt: 'record.homogenization.alt' });
+  panel('record-weighting', [
+    { key: 'record.stations', values: land.stations.estimate, colour: C.naive, dashed: true },
+    { key: 'record.gridded', values: land.gridded.estimate, colour: C.recon, width: 2.3, arrives: true },
+  ], { strip: land.gridded.coverage, alt: 'record.weighting.alt' });
+  panel('record-interpolation', [
+    { key: 'record.gridded', values: land.gridded.estimate, colour: C.naive, dashed: true },
+    { key: 'record.spatial', values: land.spatial.estimate, colour: C.recon, width: 2.3, arrives: true },
+  ], { strip: land.spatial.coverage, alt: 'record.interpolation.alt' });
+  panel('record-ocean', [
+    { key: 'record.landLine', values: land.spatial.estimate, colour: C.naive, dashed: true },
+    { key: 'record.oceanLine', values: figure.ocean.spatial.estimate, colour: C.cold, width: 1.5 },
+    { key: 'record.globalLine', values: figure.global.spatial.estimate, colour: C.recon, width: 2.6, arrives: true },
+  ], { strip: figure.global.spatial.coverage, stripKey: 'record.stripSurface', alt: 'record.ocean.alt' });
+}
+
+// ---------------------------------------------------------------- how close did we get?
+
+function reconstructionFigure() {
+  const C = colours();
+  const figure = world.reconstruction;
+  const firstYear = figure.years[0];
+  const lines = {
+    truth: { colour: C.truth, width: 2.4, on: true, known: true, values: (domain) => figure[domain].truth },
+    matched: { colour: C.truth, width: 1.4, dashed: true, on: true, known: true, values: (domain) => figure[domain].spatial.matched },
+    spatial: { colour: C.recon, width: 2.5, on: true, values: (domain) => figure[domain].spatial.estimate },
+    stations: { colour: C.naive, dashed: true, on: false, values: (domain) => figure[domain].stations?.estimate },
+    unadjusted: { colour: '#946043', width: 1.4, on: false, values: (domain) => figure[domain].spatialUnadjusted?.estimate },
+  };
+  // The estimate is shown first. The known climate stays out of the chart until it is asked for, or
+  // until the reader reaches the paragraphs that discuss it.
+  const state = { domain: 'global', error: false, revealed: false, drawn: 1 };
+  const domainButtons = [...document.querySelectorAll('[data-domain]')];
+  const seriesButtons = Object.keys(lines).map((id) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.series = id;
+    render(button, `figures.reconstruction.${id}`);
+    button.addEventListener('click', () => {
+      lines[id].on = !lines[id].on;
+      if (lines[id].known && lines[id].on) state.revealed = true;
+      draw();
+    });
+    return button;
+  });
+  $('final-series').replaceChildren(...seriesButtons);
+
+  const available = (id) => Boolean(lines[id].values(state.domain));
+  const minus = (values, reference) => values.map((value, i) => (value === null || reference[i] === null
+    ? null : value - reference[i]));
+
+  const draw = register(() => {
+    const { domain, error } = state;
+    const truth = figure[domain].truth;
+    const drawn = Object.entries(lines)
+      .filter(([id, line]) => available(id) && !(error && line.known))
+      .map(([id, line]) => ({
+        id, colour: line.colour, width: line.width, dashed: line.dashed,
+        hidden: !line.on || (line.known && !state.revealed), reveal: line.known ? state.drawn : 1,
+        values: error ? minus(line.values(domain), truth) : line.values(domain),
+      }));
+    const coverage = figure[domain].spatial.coverage;
+    const step = error ? 0.1 : 0.5;
+    const every = drawn.flatMap((each) => each.values).filter((value) => value !== null);
+    plot($('final-chart'), [...drawn].reverse(), {
+      first: firstYear,
+      // Every line of this view sets the range, shown or not, so revealing one does not rescale the rest.
+      min: Math.floor(Math.min(...every) / step) * step, max: Math.ceil(Math.max(...every) / step) * step,
+      unit: text(error ? 'figures.reconstruction.unitError' : 'figures.reconstruction.unit'),
+      strip: { values: coverage, label: text('figures.reconstruction.strip') },
+    });
+    $('final-chart').setAttribute('aria-label',
+      text(state.revealed ? 'figures.reconstruction.altShown' : 'figures.reconstruction.altHidden',
+        { domain: text(`figures.reconstruction.${domain}`).toLowerCase() }));
+    render($('final-title'), `figures.reconstruction.title.${domain}`);
+    render($('final-context'), error ? 'figures.reconstruction.contextError' : 'figures.reconstruction.context');
+    legend($('final-legend'), drawn.filter((each) => !each.hidden)
+      .map((each) => ({ key: `figures.reconstruction.${each.id}`, colour: each.colour, dashed: each.dashed })));
+    for (const button of domainButtons) pressed(button, button.dataset.domain === domain);
+    for (const button of seriesButtons) {
+      const id = button.dataset.series;
+      button.hidden = !available(id);
+      button.disabled = error && Boolean(lines[id].known);
+      pressed(button, lines[id].on && !button.disabled && !(lines[id].known && !state.revealed));
+    }
+    pressed($('final-error'), error);
+    pressed($('final-reveal'), state.revealed);
+    render($('final-reveal'), state.revealed ? 'figures.reconstruction.conceal' : 'figures.reconstruction.reveal');
+    render($('final-coverage'), 'figures.reconstruction.coverage',
+      { first: coverage[0], mid: coverage[1950 - firstYear], last: coverage[coverage.length - 1] });
+
+    const columns = Object.keys(lines).filter((id) => available(id) && !(lines[id].known && !state.revealed));
+    table($('final-table'), `${text(`figures.reconstruction.title.${domain}`)}: ${text('figures.reconstruction.context')}`,
+      ['', ...columns.map((id) => text(`figures.reconstruction.${id}`)), text('figures.reconstruction.strip')],
+      figure.years.map((year, i) => [year, ...columns.map((id) => format(lines[id].values(domain)[i], 's2')),
+        format(coverage[i], 'pct')]));
+  });
+
+  let stop = () => {};
+  const reveal = (shown) => {
+    if (state.revealed === shown) return;
+    state.revealed = shown;
+    stop();
+    if (shown) {
+      lines.truth.on = true;
+      stop = tween(1200, (t) => { state.drawn = t; draw(); });
+    } else draw();
+  };
+  for (const button of domainButtons) {
+    button.addEventListener('click', () => { state.domain = button.dataset.domain; draw(); });
+  }
+  $('final-error').addEventListener('click', () => { state.error = !state.error; if (state.error) state.revealed = true; draw(); });
+  $('final-reveal').addEventListener('click', () => reveal(!state.revealed));
+  // A reader who scrolls on without pressing the button is shown the answer once, as the chart they have
+  // just read begins to leave the window. After that the button alone decides.
+  let asked = false;
+  $('final-reveal').addEventListener('click', () => { asked = true; }, { capture: true });
+  onScrolledPast($('final-chart').closest('figure'), () => { if (!asked) reveal(true); });
+}
+
+/** Each land estimate against the known climate of all land: what every step did, good and bad. */
+function ablationTable() {
+  const metrics = world.reconstruction.metrics.land;
+  const rows = ['stationsUnadjusted', 'stations', 'gridded', 'spatialUnadjusted', 'spatial'];
+  const fill = () => {
+    const element = $('ablation-table');
+    const head = make('tr');
+    head.append(make('td'), ...['rmse', 'trendLate', 'trendEarly'].map((name) => {
+      const th = make('th', '', text(`figures.ablation.${name}`));
+      th.scope = 'col';
+      return th;
+    }));
+    const thead = make('thead');
+    thead.append(head);
+    const tbody = make('tbody');
+    for (const name of rows) {
+      const late = metrics[name].late.againstWholeDomain;
+      const early = metrics[name].early.againstWholeDomain;
+      const tr = make('tr');
+      const th = make('th', '', text(`figures.ablation.${name}`));
+      th.scope = 'row';
+      tr.append(th, make('td', '', format(late.rmseC, 'n2')), make('td', '', format(late.trendErrorCPerCentury, 's2')),
+        make('td', '', format(early.trendErrorCPerCentury, 's2')));
+      tbody.append(tr);
+    }
+    element.replaceChildren(make('caption', '', text('figures.ablation.title')), thead, tbody);
+  };
+  fill();
+  onCopyChange(fill);
+}
+
+/** One year's estimated field beside the field that was generated, hidden until asked for. */
 function fieldFigure() {
   const figure = world.field;
   const state = { revealed: false };
@@ -492,166 +940,79 @@ function fieldFigure() {
     $('scale-high').textContent = format(figure.scaleC, 's1');
     pressed($('truth-toggle'), state.revealed);
     render($('truth-toggle'), state.revealed ? 'figures.hidden-field.conceal' : 'figures.hidden-field.reveal');
-    render($('field-summary'), 'figures.hidden-field.summary');
   });
-  $('truth-toggle').addEventListener('click', () => { state.revealed = !state.revealed; draw(); discover('field-1'); });
+  const fieldReveal = (shown) => { state.revealed = shown; draw(); };
+  let asked = false;
+  $('truth-toggle').addEventListener('click', () => { asked = true; fieldReveal(!state.revealed); });
+  onScrolledPast($('truth-map').closest('.plate'), () => { if (!asked) fieldReveal(true); }, 0.86);
 }
 
-// ---------------------------------------------------------------- the missing majority
+// ---------------------------------------------------------------- where the reader is
 
-function oceanFigure() {
-  const figure = world.ocean;
-  const holder = $('ocean-years');
-  const state = { year: figure.snapshotYears[0] };
-  const buttons = figure.snapshotYears.map((year) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = year;
-    button.addEventListener('click', () => { state.year = year; draw(); discover('ocean-1'); });
-    return button;
-  });
-  holder.replaceChildren(...buttons);
-
-  const draw = register(() => {
-    const { year } = state;
-    const at = year - figure.years[0];
-    drawWorld($('ocean-map'), {
-      regions,
-      regionLabels: true,
-      lanes: world.lanes.filter((lane) => lane.open <= year),
-      oceanSites: world.oceanSites.filter((site) => site.start <= year),
-      stations: stationsIn(year),
-    });
-    const counts = {
-      year, stations: figure.reporting.stations[at], ships: figure.reporting.shipWaypoints[at],
-      buoys: figure.reporting.buoys[at],
-    };
-    $('ocean-year-label').textContent = year;
-    $('ocean-map').setAttribute('aria-label', text('figures.ocean.alt', counts));
-    render($('ocean-counts'), 'figures.ocean.counts', counts);
-    $('ocean-coverage').textContent = format(figure.coverage.ocean[at], 'pct');
-    buttons.forEach((button, index) => pressed(button, figure.snapshotYears[index] === year));
-  });
-}
-
-// ---------------------------------------------------------------- the sea, before it is measured
-
-function seaFigure() {
-  register(() => drawWorld($('sea-map'), { regions, regionLabels: true }));
-}
-
-// ---------------------------------------------------------------- how close did we get?
-
-function reconstructionFigure() {
-  const C = colours();
-  const figure = world.reconstruction;
-  const firstYear = figure.years[0];
-  const lines = {
-    truth: { colour: C.truth, width: 2.4, on: done.has('recon-1'), values: (domain) => figure[domain].truth },
-    matched: { colour: C.truth, width: 1.4, dashed: true, on: false, values: (domain) => figure[domain].spatial.matched },
-    spatial: { colour: C.recon, width: 2.5, on: true, values: (domain) => figure[domain].spatial.estimate },
-    stations: { colour: C.naive, dashed: true, on: true, values: (domain) => figure[domain].stations?.estimate },
-    unadjusted: { colour: '#946043', width: 1.4, on: false, values: (domain) => figure[domain].spatialUnadjusted?.estimate },
-  };
-  const state = { domain: 'land', error: false };
-  const domainButtons = [...document.querySelectorAll('[data-domain]')];
-  const seriesHolder = $('final-series');
-  const seriesButtons = Object.keys(lines).map((id) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.series = id;
-    render(button, `figures.reconstruction.${id}`);
-    button.addEventListener('click', () => {
-      lines[id].on = !lines[id].on;
-      draw();
-      if ((id === 'truth' || id === 'matched') && lines[id].on) discover('recon-1');
-    });
-    return button;
-  });
-  seriesHolder.replaceChildren(...seriesButtons);
-
-  const available = (id) => Boolean(lines[id].values(state.domain));
-  const minus = (values, reference) => values.map((value, i) => (value === null || reference[i] === null
-    ? null : value - reference[i]));
-
-  const draw = register(() => {
-    const { domain, error } = state;
-    const truth = figure[domain].truth;
-    const drawn = Object.entries(lines)
-      .filter(([id]) => available(id) && !(error && (id === 'truth' || id === 'matched')))
-      .map(([id, line]) => ({
-        id, colour: line.colour, width: line.width, dashed: line.dashed, hidden: !line.on,
-        values: error ? minus(line.values(domain), truth) : line.values(domain),
-      }));
-    // The range covers every line of this view, shown or not, so toggling one does not rescale the rest.
-    const every = drawn.flatMap((each) => each.values).filter((value) => value !== null);
-    const step = error ? 0.1 : 0.5;
-    plot($('final-chart'), [...drawn].reverse(), {
-      first: firstYear,
-      min: Math.floor(Math.min(...every) / step) * step, max: Math.ceil(Math.max(...every) / step) * step,
-      unit: text(error ? 'figures.reconstruction.unitError' : 'figures.reconstruction.unit'),
-    });
-    $('final-chart').setAttribute('aria-label',
-      text('figures.reconstruction.alt', { domain: text(`figures.reconstruction.${domain}`).toLowerCase() }));
-    render($('final-title'), `figures.reconstruction.title.${domain}`);
-    render($('final-context'), error ? 'figures.reconstruction.contextError' : 'figures.reconstruction.context');
-    legend($('final-legend'), drawn.filter((each) => !each.hidden)
-      .map((each) => ({ key: `figures.reconstruction.${each.id}`, colour: each.colour, dashed: each.dashed })));
-    for (const button of domainButtons) pressed(button, button.dataset.domain === domain);
-    for (const button of seriesButtons) {
-      const id = button.dataset.series;
-      button.hidden = !available(id);
-      button.disabled = error && (id === 'truth' || id === 'matched');
-      pressed(button, lines[id].on && !button.disabled);
-    }
-    pressed($('final-error'), error);
-    const coverage = figure[domain].spatial.coverage;
-    render($('final-coverage'), 'figures.reconstruction.coverage',
-      { first: coverage[0], mid: coverage[1950 - firstYear], last: coverage[coverage.length - 1] });
-
-    const columns = Object.keys(lines).filter(available);
-    table($('final-table'), `${text(`figures.reconstruction.title.${domain}`)}: ${text('figures.reconstruction.context')}`,
-      ['', ...columns.map((id) => text(`figures.reconstruction.${id}`)), 'Area covered'],
-      figure.years.map((year, i) => [year, ...columns.map((id) => format(lines[id].values(domain)[i], 's2')),
-        format(coverage[i], 'pct')]));
-  });
-
-  for (const button of domainButtons) {
-    button.addEventListener('click', () => { state.domain = button.dataset.domain; draw(); });
-  }
-  $('final-error').addEventListener('click', () => { state.error = !state.error; draw(); });
-  $('final-reveal').addEventListener('click', () => { lines.truth.on = true; draw(); discover('recon-1'); });
-}
-
-// ---------------------------------------------------------------- start
-
-function closeOutlineOnChoice() {
+/** The bar that stays at the top names the chapter in view; the menu marks it as the current place. */
+function chapterBar() {
   const menu = document.querySelector('.outline-menu');
-  for (const link of menu.querySelectorAll('a')) link.addEventListener('click', () => { menu.open = false; });
+  const links = [...menu.querySelectorAll('a')];
+  const sections = links.map((link) => document.getElementById(link.hash.slice(1)));
+  const strap = $('chapter-strap');
+  const now = $('chapter-current');
+  let shown = null;
+  const update = () => {
+    const line = window.innerHeight * 0.4;
+    let index = 0;
+    sections.forEach((section, at) => { if (section.getBoundingClientRect().top <= line) index = at; });
+    if (index === shown) return;
+    shown = index;
+    links.forEach((link, at) => {
+      if (at === index) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
+    strap.hidden = index !== 0;
+    now.hidden = index === 0;
+    if (index !== 0) render(now, links[index].dataset.copy);
+  };
+  let waiting = false;
+  window.addEventListener('scroll', () => {
+    if (waiting) return;
+    waiting = true;
+    requestAnimationFrame(() => { waiting = false; update(); });
+  }, { passive: true });
+  update();
+
+  for (const link of links) link.addEventListener('click', () => { menu.open = false; });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && menu.open) {
       menu.open = false;
       menu.querySelector('summary').focus();
     }
   });
+  document.addEventListener('click', (event) => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
 }
+
+// ---------------------------------------------------------------- start
 
 async function start() {
   await loadContent('site', 'story');
   applyCopy();
-  closeOutlineOnChoice();
 
   world = await load('worldStory');
   regions = world.world.regions.map((region) => ({ ...region, label: LABEL_AT[region.name] }));
   setData('world', world);
   applyCopy();
 
-  experiments();
-  for (const figure of [heroFigure, anomalyFigure, homogenizationFigure, weightingFigure, gridShiftFigure,
-    correlationFigure, withheldFigure, fieldFigure, seaFigure, oceanFigure, reconstructionFigure]) figure();
+  for (const figure of [heroFigure, weightingCompare, gridShiftFigure, correlationFigure, fillFigure, seaFigure,
+    oceanFigure, recordPanels, fieldFigure, reconstructionFigure, ablationTable]) figure();
+  const scenes = { anomaly: [ANOMALY_BEATS, anomalyScene], homogenization: [HOMOGENIZATION_BEATS, homogenizationScene],
+    weighting: [WEIGHTING_BEATS, weightingScene], withheld: [WITHHELD_BEATS, withheldScene] };
+  for (const root of document.querySelectorAll('.scene')) scene(root, ...scenes[root.dataset.scene]);
+  for (const details of document.querySelectorAll('details.more')) details.addEventListener('toggle', redrawAll);
   onCopyChange(redrawAll);
   redrawAll();
-  (document.fonts?.ready ?? Promise.resolve()).then(redrawAll);
+  chapterBar();
+  (document.fonts?.ready ?? Promise.resolve()).then(() => {
+    relayoutScenes();
+    redrawAll();
+  });
 
   // An address with an anchor was opened before the text above it had any height.
   if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();

@@ -363,6 +363,42 @@ class PublishedFiles(unittest.TestCase):
             difference = field.values([50.0], [60.0], 'land')[0] - base
             self.assertLess(float(np.abs(np.diff(difference, 2)).max()), 0.02)
 
+    def test_station_shares_add_up_and_follow_the_cells(self):
+        weighting = json.loads(self.files['story.json'])['weighting']
+        influence = weighting['influence']
+        self.assertEqual(len(influence['stations']), weighting['stationsUsed'])
+        for share in ('plainShare', 'areaWeightedShare'):
+            self.assertAlmostEqual(sum(station[share] for station in influence['stations']), 1, places=2)
+            self.assertAlmostEqual(sum(region[share] for region in influence['regions']), 1, places=2)
+        self.assertAlmostEqual(sum(region['landShare'] for region in influence['regions']), 1, places=2)
+        self.assertEqual(sum(region['stations'] for region in influence['regions']), weighting['stationsUsed'])
+        # Stations that share a cell share its weight equally.
+        by_id = {station['id']: station for station in influence['stations']}
+        for cell in weighting['grid']['cells']:
+            shares = {by_id[station]['areaWeightedShare'] for station in cell['stations'] if station in by_id}
+            self.assertLessEqual(len(shares), 1, cell)
+
+    def test_field_cells_are_counted_by_kind(self):
+        field = json.loads(self.files['story.json'])['field']
+        counted = {status: sum(cell['status'] == status for cell in field['cells']) for status in field['counts']}
+        self.assertEqual(counted, field['counts'])
+        self.assertLess(field['observedCoverage'], field['coverage'])
+        for region in field['byRegion'].values():
+            self.assertTrue(0 <= region['coverage'] <= 1)
+
+    def test_record_so_far_is_read_from_the_estimates_alone(self):
+        story = json.loads(self.files['story.json'])
+        record, land, anomaly = story['record'], story['reconstruction']['land'], story['anomaly']
+        self.assertNotIn('truth', json.dumps(record))
+        at = anomaly['year'] - story['reconstruction']['years'][0]
+        self.assertEqual(record['newcomer']['year'], anomaly['year'])
+        self.assertAlmostEqual(record['newcomer']['anomalyAfterC'], land['stationsUnadjusted']['estimate'][at], delta=0.006)
+        # Homogenization changes nothing before the adjusted station opens.
+        opened = record['homogenization']['firstYear'] - story['reconstruction']['years'][0]
+        self.assertEqual(land['stations']['estimate'][:opened], land['stationsUnadjusted']['estimate'][:opened])
+        self.assertNotEqual(land['stations']['estimate'][opened:], land['stationsUnadjusted']['estimate'][opened:])
+        self.assertIn('stationsUnadjusted', story['reconstruction']['metrics']['land'])
+
     def test_withheld_station_is_absent_from_its_own_predictors(self):
         story = json.loads(self.files['story.json'])
         for row in story['withheld']['stations']:

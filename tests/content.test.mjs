@@ -116,29 +116,54 @@ test('every canvas has a text alternative and every figure says whether its data
   assert.match(story['earth.network.source'], /^Real station positions/);
 });
 
-test('every step of an experiment can be reached, by doing it or by skipping it', () => {
+test('a scene has one authored state for each beat, and no part of the story waits for a task', () => {
   const page = read('index.html');
   const script = read('js/story.js');
-  const attribute = (name) => [...page.matchAll(new RegExp(`data-${name}="([^"]+)"`, 'g'))].map((match) => match[1]);
-  const waitedFor = new Set([...attribute('after'), ...attribute('before')]);
-  const skippable = new Set(attribute('skip').flatMap((list) => list.split(' ')));
-  const discovered = new Set([...script.matchAll(/discover\(([^)]*)\)/g)]
-    .flatMap((match) => [...match[1].matchAll(/'([a-z]+-\d)'/g)].map((id) => id[1])));
-  assert.ok(waitedFor.size >= 10, 'the story has experiments');
-  for (const step of waitedFor) {
-    assert.ok(discovered.has(step), `no control in story.js completes the step "${step}"`);
-    // The last chart's invitation is a single button, which is its own shortcut.
-    if (step !== 'recon-1') assert.ok(skippable.has(step), `no skip button opens the step "${step}"`);
+  for (const gate of ['data-after', 'data-before', 'data-waiting', 'data-skip', 'class="invite']) {
+    assert.ok(!page.includes(gate), `the page still holds text back with ${gate}`);
   }
-  for (const step of [...skippable, ...discovered]) assert.ok(waitedFor.has(step), `"${step}" is completed but nothing waits for it`);
-  for (const list of attribute('do')) {
-    for (const selector of list.split(',')) {
-      const id = selector.match(/^#([a-z-]+)/);
-      if (id) assert.ok(page.includes(`id="${id[1]}"`), `skip presses ${selector}, which is not on the page`);
+  for (const key of Object.keys(CONTENT.story)) assert.ok(!/^story\.(try|next|skip|found)/.test(key), `${key} belongs to the old prompts`);
+  const scenes = [...page.matchAll(/data-scene="([a-z]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(scenes, ['anomaly', 'homogenization', 'weighting', 'withheld']);
+  for (const name of scenes) {
+    const from = page.indexOf(`data-scene="${name}"`);
+    const beats = page.slice(from, page.indexOf('class="scene-stage"', from));
+    const count = (mark) => beats.split(mark).length - 1;
+    const states = script.match(new RegExp(`const ${name.toUpperCase()}_BEATS = \\[([\\s\\S]*?)\\n\\];`));
+    assert.ok(states, `story.js has no states for the ${name} scene`);
+    assert.equal(count('class="beat"'), states[1].split('\n').filter((line) => /^\s*\{/.test(line)).length, `${name}: beats and states`);
+    // Every beat has its sentence and a place for its own copy of the figure on a narrow screen.
+    assert.equal(count('class="beat-text"'), count('class="beat"'), `${name}: a beat without text`);
+    assert.equal(count('class="beat-frame"'), count('class="beat"'), `${name}: a beat without a frame`);
+  }
+  // Controls belong to the live figure only, so a frame copy never offers a control that does nothing.
+  for (const [control] of page.matchAll(/<(?:button|select|input)[^>]*data-role="[^"]+"[^>]*>/g)) {
+    const at = page.indexOf(control);
+    const holder = page.lastIndexOf('data-live-only', at);
+    assert.ok(holder !== -1 && at - holder < 900, `${control} is not inside a live-only part`);
+  }
+});
+
+test('the record so far returns after each chapter, and the known climate waits for the last one', () => {
+  const page = read('index.html');
+  const records = ['anomaly', 'homogenization', 'weighting', 'interpolation', 'ocean'];
+  const at = records.map((name) => page.indexOf(`data-target="record.${name}"`));
+  for (const [index, name] of records.entries()) assert.ok(at[index] !== -1, `no record panel for ${name}`);
+  assert.deepEqual(at, [...at].sort((a, b) => a - b), 'record panels are out of order');
+  assert.ok(at.at(-1) < page.indexOf('id="reconstruction"'));
+
+  // Before the last chapter the prose may quote estimates only. The two places that look behind the
+  // curtain early say so: the step put into Hilltown, and the pattern put into the alternate runs.
+  const early = /^(intro|anomaly|homogenization|weighting|interpolation|oceans|record)\.|^figures\.(anomaly|homogenization|weighting|grid-shift|withheld|field-fill|ocean)\./;
+  const allowed = new Set(['homogenization.b6.after']);
+  for (const [key, value] of Object.entries(CONTENT.story)) {
+    if (!early.test(key) || allowed.has(key)) continue;
+    for (const [, path] of value.matchAll(TOKEN)) {
+      assert.ok(!/truth|evaluation|metrics|trueStep|ErrorCPerCentury/i.test(path), `${key} quotes the known climate: ${path}`);
     }
   }
-  // Each invitation's prompt has its text, and each chapter with steps ends on a finding.
-  for (const key of ['story.try', 'story.next', 'story.skip', 'story.found']) assert.ok(CONTENT.story[key], key);
+  const panels = read('js/story.js').match(/function recordPanels\(\) \{[\s\S]*?\n\}\n/)[0];
+  assert.ok(!/\.truth|\.matched/.test(panels), 'a record panel draws the known climate');
 });
 
 test('the story returns to its opening question and offers the three weighting patterns', () => {

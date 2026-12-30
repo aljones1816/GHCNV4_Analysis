@@ -61,23 +61,23 @@
 </div></header>
 
 <main id="story">
-  <div class="wrap">
-    <div class="chapter-nav">
-      <span data-copy="story.strap"></span>
-      <details class="outline-menu"><summary><span data-copy="story.chapters"></span> <span aria-hidden="true">▾</span></summary>
-        <div class="outline-list">
-          <a href="#begin" data-copy="outline.begin"></a>
-          <a href="#anomalies" data-copy="outline.anomalies"></a>
-          <a href="#homogenization" data-copy="outline.homogenization"></a>
-          <a href="#weighting" data-copy="outline.weighting"></a>
-          <a href="#interpolation" data-copy="outline.interpolation"></a>
-          <a href="#oceans" data-copy="outline.oceans"></a>
-          <a href="#reconstruction" data-copy="outline.reconstruction"></a>
-          <a href="#earth" data-copy="outline.earth"></a>
-        </div>
-      </details>
-    </div>
+  <div class="chapter-bar"><div class="wrap chapter-nav">
+    <span class="chapter-now"><span id="chapter-strap" data-copy="story.strap"></span><span id="chapter-current" hidden></span></span>
+    <details class="outline-menu"><summary><span data-copy="story.chapters"></span> <span aria-hidden="true">▾</span></summary>
+      <div class="outline-list">
+        <a href="#begin" data-copy="outline.begin"></a>
+        <a href="#anomalies" data-copy="outline.anomalies"></a>
+        <a href="#homogenization" data-copy="outline.homogenization"></a>
+        <a href="#weighting" data-copy="outline.weighting"></a>
+        <a href="#interpolation" data-copy="outline.interpolation"></a>
+        <a href="#oceans" data-copy="outline.oceans"></a>
+        <a href="#reconstruction" data-copy="outline.reconstruction"></a>
+        <a href="#earth" data-copy="outline.earth"></a>
+      </div>
+    </details>
+  </div></div>
 
+  <div class="wrap">
     <section class="hero" id="begin" data-target="chapter.begin">
       <div class="hero-layout">
         <div>
@@ -91,46 +91,60 @@
             <div class="plate-header"><strong data-copy="figures.world-intro.title"></strong><span id="hero-year" aria-hidden="true">1900</span></div>
             <canvas id="hero-map" width="660" height="390" role="img"></canvas>
             <div class="legend"><span><i class="dot"></i><span data-copy="figures.world-intro.station"></span></span><span><i class="chip chip-land"></i><span data-copy="figures.world-intro.land"></span></span><span><i class="chip chip-ocean"></i><span data-copy="figures.world-intro.ocean"></span></span></div>
-            <div class="slider-row"><label for="world-year" data-copy="figures.world-intro.year"></label><input type="range" id="world-year" min="1900" max="2020" value="1900" step="1"><output id="world-year-out" for="world-year">1900</output></div>
+            <div class="slider-row with-play"><button type="button" class="play-btn" id="world-play"></button><label for="world-year" data-copy="figures.world-intro.year"></label><input type="range" id="world-year" min="1900" max="2020" value="1900" step="1"><output id="world-year-out" for="world-year">1900</output></div>
           </div>
           <figcaption class="figure-caption" data-copy="figures.world-intro.caption"></figcaption>
         </figure>
       </div>
       <div class="opening-tail" id="opening">
         <div><h3 data-copy="intro.title"></h3></div>
-        <div class="prose"><p data-copy="intro.p1"></p><p data-copy="intro.p2"></p></div>
+        <div class="prose"><p data-copy="intro.p1"></p><p data-copy="intro.p2"></p><p class="question" data-copy="intro.question"></p><p data-copy="intro.p3"></p></div>
       </div>
     </section>
 
     <section class="chapter" id="anomalies" data-target="chapter.anomalies">
       <div class="kicker"><i class="short-rule"></i><span data-copy="anomaly.kicker"></span></div>
       <div class="chapter-head"><h2 data-copy="anomaly.title"></h2><p data-copy="anomaly.intro"></p></div>
-      <div class="chapter-grid steps">
-        <div class="prose lead"><p data-copy="anomaly.lead"></p></div>
-        <figure class="visual" data-target="figure.anomaly">
-          <div class="plate">
-            <div class="plate-header"><strong data-copy="figures.anomaly.title"></strong><span data-copy="figures.anomaly.context"></span></div>
-            <div class="invite" data-before="anomaly-2"><p data-before="anomaly-1"><b class="tag" data-copy="story.try"></b> <span data-copy="anomaly.try1"></span></p><p data-after="anomaly-1" data-before="anomaly-2"><b class="tag" data-copy="story.try"></b> <span data-copy="anomaly.try2"></span></p><button type="button" class="skip-step" data-skip="anomaly-1 anomaly-2" data-do="#north-included,#anomaly-btn" data-copy="story.skip"></button></div>
-            <div class="controls" role="group" data-copy-attr="aria-label:figures.anomaly.view"><button type="button" id="absolute-btn" aria-pressed="true" data-copy="figures.anomaly.absolute"></button><button type="button" id="anomaly-btn" aria-pressed="false" data-copy="figures.anomaly.anomaly"></button></div>
-            <div class="bars" id="station-bars"></div>
-            <label class="check-row"><input type="checkbox" id="north-included"><span data-copy="figures.anomaly.include"></span></label>
-            <div class="metric-line"><span data-copy="figures.anomaly.mean"></span><b id="station-average" aria-live="polite"></b></div>
-            <p class="plate-note" data-after="anomaly-2" data-copy="figures.anomaly.note"></p>
-          </div>
-          <figcaption class="figure-caption" data-copy="figures.anomaly.caption"></figcaption>
-        </figure>
-        <div class="prose findings" aria-live="polite">
-          <p class="finding" data-after="anomaly-1" data-copy="anomaly.found1"></p>
-          <p class="next-step" data-after="anomaly-1" data-before="anomaly-2"><b class="tag" data-copy="story.next"></b> <span data-copy="anomaly.try2"></span></p>
-          <div class="finding" data-after="anomaly-2">
-            <p data-copy="anomaly.found2"></p>
-            <div class="concept"><strong data-copy="anomaly.concept.term"></strong><span data-copy="anomaly.concept.text"></span></div>
-            <details class="more"><summary data-copy="anomaly.more.summary"></summary><div class="more-body"><p data-copy="anomaly.more.p1"></p><p data-copy="anomaly.more.p2"></p></div></details>
-          </div>
+      <div class="scene" data-scene="anomaly">
+        <div class="scene-beats">
+          <div class="beat"><div class="beat-text"><p data-copy="anomaly.b1"></p></div><div class="beat-frame"></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="anomaly.b2"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="anomaly.b2.after"></p></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="anomaly.b3"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="anomaly.b3.after"></p></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="anomaly.b4"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="anomaly.b4.after"></p><div class="concept"><strong data-copy="anomaly.concept.term"></strong><span data-copy="anomaly.concept.text"></span></div></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="anomaly.b5"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="anomaly.b5.after"></p>
+            <details class="more"><summary data-copy="anomaly.more.summary"></summary><div class="more-body"><p data-copy="anomaly.more.p1"></p><p data-copy="anomaly.more.p2"></p></div></details></div></div>
+        </div>
+        <div class="scene-stage">
+          <figure class="visual" data-target="figure.anomaly">
+            <div class="plate">
+              <div class="plate-header"><strong data-copy="figures.anomaly.title"></strong><span data-copy="figures.anomaly.context"></span></div>
+              <canvas data-role="map" width="660" height="200" data-ratio-narrow="0.4" role="img"></canvas>
+              <div class="scale-head"><span data-role="scale"></span><span class="usual-key" data-role="usual-key"><i class="usual-mark"></i><span data-copy="figures.anomaly.usual"></span></span></div>
+              <div class="bars" data-role="bars"></div>
+              <div class="metric-line"><span data-role="mean-label"></span><b data-role="mean"></b></div>
+              <div class="controls" data-live-only><label class="check-row"><input type="checkbox" data-role="include"><span data-copy="figures.anomaly.include"></span></label><span class="control-group" role="group" data-copy-attr="aria-label:figures.anomaly.view"><button type="button" data-role="absolute" aria-pressed="true" data-copy="figures.anomaly.absolute"></button><button type="button" data-role="anomaly" aria-pressed="false" data-copy="figures.anomaly.anomaly"></button></span></div>
+              <p class="visually-hidden" role="status" data-role="status" data-live-only></p>
+            </div>
+            <figcaption class="figure-caption" data-copy="figures.anomaly.caption"></figcaption>
+          </figure>
         </div>
       </div>
-      <div class="takeaway" data-after="anomaly-2"><div class="eyebrow" data-copy="story.found"></div><p data-copy="anomaly.takeaway"></p></div>
-      <aside class="evidence" data-target="earth.anomaly" id="earth-anomaly" data-after="anomaly-2">
+
+      <aside class="record" data-target="record.anomaly">
+        <div class="record-text">
+          <div class="eyebrow" data-copy="record.eyebrow"></div>
+          <h3 data-copy="record.anomaly.title"></h3>
+          <p data-copy="record.anomaly.p1"></p>
+          <p data-copy="record.anomaly.p2"></p>
+        </div>
+        <div class="record-figure record-pair">
+          <figure><div class="plate"><div class="plate-header"><strong data-copy="record.anomaly.absolute"></strong><span data-copy="record.context"></span></div><canvas id="record-absolute" width="420" height="250" data-ratio-narrow="0.62" role="img"></canvas></div></figure>
+          <figure><div class="plate"><div class="plate-header"><strong data-copy="record.anomaly.anomaly"></strong><span data-copy="record.context"></span></div><canvas id="record-anomaly" width="420" height="250" data-ratio-narrow="0.62" role="img"></canvas></div></figure>
+          <p class="figure-caption" data-copy="record.anomaly.caption"></p>
+        </div>
+      </aside>
+
+      <aside class="evidence" data-target="earth.anomaly" id="earth-anomaly">
         <div>
           <div class="eyebrow" data-copy="earth.anomaly.eyebrow"></div>
           <h3 data-copy="earth.anomaly.title"></h3>
@@ -149,86 +163,124 @@
     <section class="chapter" id="homogenization" data-target="chapter.homogenization">
       <div class="kicker"><i class="short-rule"></i><span data-copy="homogenization.kicker"></span></div>
       <div class="chapter-head"><h2 data-copy="homogenization.title"></h2><p data-copy="homogenization.intro"></p></div>
-      <div class="chapter-grid reverse steps">
-        <div class="prose lead"><p data-copy="homogenization.lead"></p></div>
-        <figure class="visual" data-target="figure.homogenization">
-          <div class="plate">
-            <div class="plate-header"><strong data-copy="figures.homogenization.title"></strong><span data-copy="figures.homogenization.context"></span></div>
-            <div class="invite" data-before="homog-3"><p data-before="homog-1"><b class="tag" data-copy="story.try"></b> <span data-copy="homogenization.try1"></span></p><p data-after="homog-1" data-before="homog-2"><b class="tag" data-copy="story.try"></b> <span data-copy="homogenization.try2"></span></p><p data-after="homog-2" data-before="homog-3"><b class="tag" data-copy="story.try"></b> <span data-copy="homogenization.try3"></span></p><button type="button" class="skip-step" data-skip="homog-1 homog-2 homog-3" data-do="[data-homog=adjusted],#homog-reveal" data-copy="story.skip"></button></div>
-            <canvas id="homog-chart" width="640" height="320" data-ratio-narrow="0.68" role="img"></canvas>
-            <div class="legend" id="homog-legend"></div>
-            <div class="controls" role="group" data-copy-attr="aria-label:figures.homogenization.view"><button type="button" data-homog="recorded" aria-pressed="true" data-copy="figures.homogenization.recorded"></button><button type="button" data-homog="differences" aria-pressed="false" data-copy="figures.homogenization.differences"></button><button type="button" data-homog="adjusted" aria-pressed="false" data-copy="figures.homogenization.adjusted"></button></div>
-            <div data-after="homog-2">
-              <div class="metric-line"><span data-copy="figures.homogenization.estimate"></span><b id="homog-estimate"></b></div>
-              <div class="metric-line"><span data-copy="figures.homogenization.truth"></span><b id="homog-truth" aria-live="polite"></b></div>
-              <div class="controls"><button type="button" id="homog-reveal" aria-pressed="false"></button></div>
+      <div class="scene reverse" data-scene="homogenization">
+        <div class="scene-beats">
+          <div class="beat"><div class="beat-text"><p data-copy="homogenization.b1"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="homogenization.b1.after"></p></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="homogenization.b2"></p></div><div class="beat-frame"></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="homogenization.b3"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="homogenization.b3.after"></p></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="homogenization.b4"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="homogenization.b4.after"></p></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="homogenization.b5"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="homogenization.b5.after"></p><div class="concept"><strong data-copy="homogenization.concept.term"></strong><span data-copy="homogenization.concept.text"></span></div></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="homogenization.b6"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="homogenization.b6.after"></p></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="homogenization.b7"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="homogenization.b7.after"></p>
+            <details class="more"><summary data-copy="homogenization.more.summary"></summary><div class="more-body"><p data-copy="homogenization.more.p1"></p><p data-copy="homogenization.more.p2"></p></div></details></div></div>
+        </div>
+        <div class="scene-stage">
+          <figure class="visual" data-target="figure.homogenization">
+            <div class="plate">
+              <div class="plate-header"><strong data-copy="figures.homogenization.title"></strong><span data-copy="figures.homogenization.context"></span></div>
+              <canvas data-role="chart" width="640" height="262" data-ratio-narrow="0.66" role="img"></canvas>
+              <div class="legend" data-role="legend"></div>
+              <div class="controls" role="group" data-live-only data-copy-attr="aria-label:figures.homogenization.view"><button type="button" data-view="recorded" aria-pressed="true" data-copy="figures.homogenization.recorded"></button><button type="button" data-view="differences" aria-pressed="false" data-copy="figures.homogenization.differences"></button><button type="button" data-view="adjusted" aria-pressed="false" data-copy="figures.homogenization.adjusted"></button></div>
+              <div class="metric-pair">
+                <div class="metric-line"><span data-copy="figures.homogenization.estimate"></span><b data-role="estimate"></b></div>
+                <div class="metric-line"><span data-copy="figures.homogenization.truth"></span><b data-role="truth"></b></div>
+              </div>
+              <p class="visually-hidden" role="status" data-role="status" data-live-only></p>
             </div>
-          </div>
-          <figcaption class="figure-caption" data-copy="figures.homogenization.caption"></figcaption>
-          <details class="figure-data"><summary data-copy="data.table"></summary><div class="table-scroll" tabindex="0"><table class="simple-table" id="homog-table"></table></div></details>
-        </figure>
-        <div class="prose findings" aria-live="polite">
-          <p class="finding" data-after="homog-1" data-copy="homogenization.found1"></p>
-          <p class="next-step" data-after="homog-1" data-before="homog-2"><b class="tag" data-copy="story.next"></b> <span data-copy="homogenization.try2"></span></p>
-          <p class="finding" data-after="homog-2" data-copy="homogenization.found2"></p>
-          <p class="next-step" data-after="homog-2" data-before="homog-3"><b class="tag" data-copy="story.next"></b> <span data-copy="homogenization.try3"></span></p>
-          <div class="finding" data-after="homog-3">
-            <p data-copy="homogenization.found3"></p>
-            <div class="concept"><strong data-copy="homogenization.concept.term"></strong><span data-copy="homogenization.concept.text"></span></div>
-            <details class="more"><summary data-copy="homogenization.more.summary"></summary><div class="more-body"><p data-copy="homogenization.more.p1"></p><p data-copy="homogenization.more.p2"></p></div></details>
-          </div>
+            <figcaption class="figure-caption" data-copy="figures.homogenization.caption"></figcaption>
+            <details class="figure-data" data-live-only><summary data-copy="data.table"></summary><div class="table-scroll" tabindex="0"><table class="simple-table" data-role="table"></table></div></details>
+          </figure>
         </div>
       </div>
-      <div class="takeaway" data-after="homog-3"><div class="eyebrow" data-copy="story.found"></div><p data-copy="homogenization.takeaway"></p></div>
+
+      <aside class="evidence note" data-target="earth.homogenization">
+        <div>
+          <div class="eyebrow" data-copy="earth.homogenization.eyebrow"></div>
+          <h3 data-copy="earth.homogenization.title"></h3>
+        </div>
+        <div><p data-copy="earth.homogenization.text"></p></div>
+      </aside>
+
+      <aside class="record" data-target="record.homogenization">
+        <div class="record-text">
+          <div class="eyebrow" data-copy="record.eyebrow"></div>
+          <h3 data-copy="record.homogenization.title"></h3>
+          <p data-copy="record.homogenization.p1"></p>
+          <p data-copy="record.homogenization.p2"></p>
+        </div>
+        <div class="record-figure">
+          <figure><div class="plate"><div class="plate-header"><strong data-copy="record.land.title"></strong><span data-copy="record.context"></span></div><canvas id="record-homogenization" width="640" height="270" data-ratio-narrow="0.66" role="img"></canvas><div class="legend" id="record-homogenization-legend"></div></div></figure>
+          <p class="figure-caption" data-copy="record.homogenization.caption"></p>
+        </div>
+      </aside>
     </section>
 
     <section class="chapter" id="weighting" data-target="chapter.weighting">
       <div class="kicker"><i class="short-rule"></i><span data-copy="weighting.kicker"></span></div>
       <div class="chapter-head"><h2 data-copy="weighting.title"></h2><p data-copy="weighting.intro"></p></div>
-      <p class="lead-wide" data-copy="weighting.lead"></p>
-      <figure class="visual lab" data-target="figure.weighting">
-        <div class="plate">
-          <div class="plate-header"><strong data-copy="figures.weighting.title"></strong><span data-copy="figures.weighting.context"></span></div>
-          <div class="invite" data-before="weight-2"><p data-before="weight-1"><b class="tag" data-copy="story.try"></b> <span data-copy="weighting.try1"></span></p><p data-after="weight-1" data-before="weight-2"><b class="tag" data-copy="story.try"></b> <span data-copy="weighting.try2"></span></p><button type="button" class="skip-step" data-skip="weight-1 weight-2" data-do="#area-weight" data-copy="story.skip"></button></div>
-          <div class="lab-grid">
-            <div class="lab-map">
-              <canvas id="weight-map" width="760" height="410" role="img"></canvas>
-              <div class="legend"><span><i class="dot"></i><span data-copy="figures.weighting.legendStation"></span></span><span><i class="dot dot-ring"></i><span data-copy="figures.weighting.legendRing"></span></span><span id="weight-legend-cell" hidden><i class="chip chip-observed"></i><span data-copy="figures.weighting.legendCell"></span></span><span id="weight-legend-pattern" class="scale-entry" hidden><span data-copy="figures.weighting.legendPattern"></span><span id="weight-scale-low"></span><span class="scale-ramp warm-ramp" aria-hidden="true"></span><span id="weight-scale-high"></span></span></div>
-            </div>
-            <div class="lab-panel">
-              <div class="control-label" id="weight-view-label" data-copy="figures.weighting.view"></div>
-              <div class="controls" role="group" aria-labelledby="weight-view-label"><button type="button" id="station-weight" aria-pressed="true" data-copy="figures.weighting.station"></button><button type="button" id="area-weight" aria-pressed="false" data-copy="figures.weighting.area"></button></div>
-              <div data-after="weight-1">
-                <div class="control-label" id="weight-pattern-label" data-copy="figures.weighting.pattern"></div>
-                <div class="controls" role="group" id="weight-patterns" aria-labelledby="weight-pattern-label"></div>
-              </div>
-              <div aria-live="polite">
-                <div class="metric-line" id="weight-station-line"><span data-copy="figures.weighting.stationLabel"></span><b id="weight-station"></b></div>
-                <div data-after="weight-1">
-                  <div class="metric-line" id="weight-area-line"><span data-copy="figures.weighting.areaLabel"></span><b id="weight-area"></b></div>
-                  <div class="metric-line"><span data-copy="figures.weighting.gapLabel"></span><b id="weight-gap"></b></div>
-                  <div class="metric-line minor"><span data-copy="figures.weighting.coverageLabel"></span><b id="weight-coverage"></b></div>
+      <div class="scene wide" data-scene="weighting">
+        <div class="scene-beats">
+          <div class="beat"><div class="beat-text"><p data-copy="weighting.b1"></p></div><div class="beat-frame"></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="weighting.b2"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="weighting.b2.after"></p></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="weighting.b3"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="weighting.b3.after"></p><div class="concept"><strong data-copy="weighting.concept.term"></strong><span data-copy="weighting.concept.text"></span></div></div></div>
+          <div class="beat"><div class="beat-text"><p data-copy="weighting.b4"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="weighting.b4.after"></p></div></div>
+        </div>
+        <div class="scene-stage">
+          <figure class="visual" data-target="figure.weighting">
+            <div class="plate">
+              <div class="plate-header"><strong data-copy="figures.weighting.title"></strong><span data-copy="figures.weighting.context"></span></div>
+              <canvas data-role="map" width="760" height="330" data-ratio-narrow="0.56" role="img"></canvas>
+              <div class="legend"><span><i class="dot"></i><span data-copy="figures.weighting.legendStation"></span></span><span><i class="dot dot-ring"></i><span data-copy="figures.weighting.legendRing"></span></span><span data-role="legend-cell"><i class="chip chip-observed"></i><span data-copy="figures.weighting.legendCell"></span></span></div>
+              <div class="readout">
+                <div class="shares" data-role="shares"></div>
+                <div class="readout-metrics">
+                  <div class="metric-line" data-role="station-line"><span data-copy="figures.weighting.stationLabel"></span><b data-role="station-mean"></b></div>
+                  <div class="metric-line" data-role="area-line"><span data-copy="figures.weighting.areaLabel"></span><b data-role="area-mean"></b></div>
                 </div>
               </div>
+              <div class="controls" role="group" data-live-only data-copy-attr="aria-label:figures.weighting.view"><button type="button" data-mode="plain" aria-pressed="true" data-copy="figures.weighting.station"></button><button type="button" data-mode="area" aria-pressed="false" data-copy="figures.weighting.area"></button></div>
+              <p class="visually-hidden" role="status" data-role="status" data-live-only></p>
             </div>
-          </div>
+            <figcaption class="figure-caption" data-copy="figures.weighting.caption"></figcaption>
+            <details class="figure-data" data-live-only><summary data-copy="data.table"></summary><div class="table-scroll" tabindex="0"><table class="simple-table" data-role="table"></table></div></details>
+          </figure>
         </div>
-        <figcaption class="figure-caption" data-copy="figures.weighting.caption"></figcaption>
-        <details class="figure-data"><summary data-copy="data.table"></summary><div class="table-scroll" tabindex="0"><table class="simple-table" id="weight-table"></table></div></details>
-      </figure>
-      <div class="findings pair" aria-live="polite">
-        <div class="finding" data-after="weight-1"><p data-copy="weighting.found1"></p><p class="next-step" data-after="weight-1" data-before="weight-2"><b class="tag" data-copy="story.next"></b> <span data-copy="weighting.try2"></span></p></div>
-        <p class="finding" data-after="weight-2" data-copy="weighting.found2"></p>
       </div>
-      <div class="compare" data-after="weight-2" data-target="figure.weighting-compare">
-        <div class="table-scroll" tabindex="0"><table class="compare-table" id="weight-compare"></table></div>
-        <p class="figure-caption" data-copy="weighting.found3"></p>
+
+      <div class="subsection">
+        <div class="chapter-grid">
+          <div class="prose">
+            <h3 data-copy="weighting.matter.title"></h3>
+            <p data-copy="weighting.matter.p1"></p>
+            <p data-copy="weighting.matter.p2"></p>
+            <p data-copy="weighting.matter.p3"></p>
+          </div>
+          <figure class="visual" data-target="figure.weighting-compare">
+            <div class="plate">
+              <div class="plate-header"><strong data-copy="figures.weighting.compare.title"></strong><span data-copy="figures.weighting.compare.context"></span></div>
+              <div class="multiples" id="weight-patterns"></div>
+              <div class="legend"><span class="scale-entry"><span data-copy="figures.weighting.compare.less"></span><span class="scale-ramp warm-ramp" aria-hidden="true"></span><span data-copy="figures.weighting.compare.more"></span></span></div>
+              <canvas id="weight-compare" width="640" height="200" data-ratio-narrow="0.74" role="img"></canvas>
+              <div class="legend"><span><i class="dot dot-plain"></i><span data-copy="figures.weighting.compare.station"></span></span><span><i class="chip chip-recon"></i><span data-copy="figures.weighting.compare.area"></span></span></div>
+            </div>
+            <figcaption class="figure-caption" data-copy="figures.weighting.compare.caption"></figcaption>
+          </figure>
+        </div>
       </div>
-      <div class="findings pair" data-after="weight-2">
-        <div class="concept"><strong data-copy="weighting.concept.term"></strong><span data-copy="weighting.concept.text"></span></div>
-        <p data-copy="weighting.limit"></p>
-      </div>
-      <div class="takeaway" data-after="weight-2"><div class="eyebrow" data-copy="story.found"></div><p data-copy="weighting.takeaway"></p></div>
+
+      <aside class="record" data-target="record.weighting">
+        <div class="record-text">
+          <div class="eyebrow" data-copy="record.eyebrow"></div>
+          <h3 data-copy="record.weighting.title"></h3>
+          <p data-copy="record.weighting.p1"></p>
+          <p data-copy="record.weighting.p2"></p>
+        </div>
+        <div class="record-figure">
+          <figure><div class="plate"><div class="plate-header"><strong data-copy="record.land.title"></strong><span data-copy="record.context"></span></div><canvas id="record-weighting" width="640" height="290" data-ratio-narrow="0.7" role="img"></canvas><div class="legend" id="record-weighting-legend"></div></div></figure>
+          <p class="figure-caption" data-copy="record.weighting.caption"></p>
+        </div>
+      </aside>
+
       <aside class="evidence" data-target="earth.network" id="earth-network">
         <div>
           <div class="eyebrow" data-copy="earth.network.eyebrow"></div>
@@ -247,71 +299,197 @@
     <section class="chapter" id="interpolation" data-target="chapter.interpolation">
       <div class="kicker"><i class="short-rule"></i><span data-copy="interpolation.kicker"></span></div>
       <div class="chapter-head"><h2 data-copy="interpolation.title"></h2><p data-copy="interpolation.intro"></p></div>
-      <div class="chapter-grid steps">
-        <div class="prose lead">
+      <div class="chapter-grid reverse">
+        <div class="prose">
           <h3 data-copy="interpolation.grid.title"></h3>
-          <p data-copy="interpolation.grid.lead"></p>
+          <p data-copy="interpolation.grid.p1"></p>
+          <p data-copy="interpolation.grid.p2"></p>
+          <p data-copy="interpolation.grid.p3"></p>
         </div>
         <figure class="visual" data-target="figure.grid-shift">
           <div class="plate">
             <div class="plate-header"><strong data-copy="figures.grid-shift.title"></strong><span data-copy="figures.grid-shift.context"></span></div>
-            <div class="invite" data-before="grid-1"><p data-before="grid-1"><b class="tag" data-copy="story.try"></b> <span data-copy="interpolation.grid.try"></span></p><button type="button" class="skip-step" data-skip="grid-1" data-copy="story.skip"></button></div>
-            <canvas id="grid-map" width="640" height="355" role="img"></canvas>
-            <div class="slider-row"><label for="grid-shift" data-copy="figures.grid-shift.offset"></label><input type="range" id="grid-shift" min="0" max="19" value="0" step="1"><output id="grid-out" for="grid-shift">0°</output></div>
+            <canvas id="grid-map" width="640" height="345" role="img"></canvas>
+            <div class="slider-row with-play"><button type="button" class="play-btn" id="grid-play"></button><label for="grid-shift" data-copy="figures.grid-shift.offset"></label><input type="range" id="grid-shift" min="0" max="19" value="0" step="1"><output id="grid-out" for="grid-shift">0°</output></div>
             <div class="legend"><span><i class="dot"></i><span data-copy="figures.grid-shift.station"></span></span><span><i class="chip chip-observed"></i><span data-copy="figures.grid-shift.occupied"></span></span><span><i class="chip chip-empty"></i><span data-copy="figures.grid-shift.empty"></span></span></div>
-            <div class="metric-line"><span data-copy="figures.grid-shift.result"></span><b id="grid-value" aria-live="polite"></b></div>
+            <div class="metric-line"><span data-copy="figures.grid-shift.result"></span><b id="grid-value"></b></div>
           </div>
           <figcaption class="figure-caption" data-copy="figures.grid-shift.caption"></figcaption>
         </figure>
-        <div class="prose findings" aria-live="polite">
-          <p class="finding" data-after="grid-1" data-copy="interpolation.grid.found"></p>
-        </div>
       </div>
 
       <div class="subsection">
-        <div class="chapter-grid reverse steps">
-          <div class="prose lead">
-            <h3 data-copy="interpolation.correlation.title"></h3>
-            <p data-copy="interpolation.correlation.p1"></p>
-            <details class="more" id="correlation-more"><summary data-copy="interpolation.correlation.more.summary"></summary><div class="more-body">
-              <p data-copy="interpolation.correlation.more.p1"></p>
-              <figure class="side-figure" data-target="figure.correlation">
-                <div class="plate">
-                  <div class="plate-header"><strong data-copy="figures.correlation.title"></strong><span data-copy="figures.correlation.context"></span></div>
-                  <canvas id="correlation-chart" width="400" height="230" role="img" data-copy-attr="aria-label:figures.correlation.alt"></canvas>
+        <h3 class="scene-title" data-copy="interpolation.withheld.title"></h3>
+        <div class="scene" data-scene="withheld">
+          <div class="scene-beats">
+            <div class="beat"><div class="beat-text"><p data-copy="interpolation.w1"></p></div><div class="beat-frame"></div></div>
+            <div class="beat"><div class="beat-text"><p data-copy="interpolation.w2"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="interpolation.w2.after"></p></div></div>
+            <div class="beat"><div class="beat-text"><p data-copy="interpolation.w3"></p></div><div class="beat-frame"></div></div>
+            <div class="beat"><div class="beat-text"><p data-copy="interpolation.w4"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="interpolation.w4.after"></p></div></div>
+            <div class="beat"><div class="beat-text"><p data-copy="interpolation.w5"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="interpolation.w5.after"></p></div></div>
+            <div class="beat"><div class="beat-text"><p data-copy="interpolation.w6"></p></div><div class="beat-frame"></div><div class="beat-after"><p data-copy="interpolation.w6.after"></p><p data-copy="interpolation.w6.limit"></p>
+              <details class="more" id="correlation-more"><summary data-copy="interpolation.correlation.summary"></summary><div class="more-body">
+                <p data-copy="interpolation.correlation.p1"></p>
+                <figure class="side-figure" data-target="figure.correlation">
+                  <div class="plate">
+                    <div class="plate-header"><strong data-copy="figures.correlation.title"></strong><span data-copy="figures.correlation.context"></span></div>
+                    <canvas id="correlation-chart" width="400" height="230" role="img" data-copy-attr="aria-label:figures.correlation.alt"></canvas>
+                  </div>
+                  <figcaption class="figure-caption" data-copy="figures.correlation.caption"></figcaption>
+                </figure>
+              </div></details></div></div>
+          </div>
+          <div class="scene-stage">
+            <figure class="visual" data-target="figure.withheld">
+              <div class="plate">
+                <div class="plate-header"><strong data-copy="figures.withheld.title"></strong><span data-copy="figures.withheld.context"></span></div>
+                <canvas data-role="map" width="640" height="300" data-ratio-narrow="0.62" role="img"></canvas>
+                <div class="legend"><span><i class="dot dot-hidden"></i><span data-copy="figures.withheld.legendHidden"></span></span><span><i class="dot dot-used"></i><span data-copy="figures.withheld.legendUsed"></span></span><span><i class="link-symbol"></i><span data-copy="figures.withheld.legendLink"></span></span></div>
+                <div class="controls" data-live-only><label data-role="select-label" data-copy="figures.withheld.select"></label><select data-role="select"></select><button type="button" data-role="reveal" aria-pressed="false"></button></div>
+                <div class="metric-pair">
+                  <div class="metric-line"><span data-role="estimate-label"></span><b data-role="estimate"></b></div>
+                  <div class="metric-line"><span data-copy="figures.withheld.observed"></span><b data-role="observed"></b></div>
                 </div>
-                <figcaption class="figure-caption" data-copy="figures.correlation.caption"></figcaption>
-              </figure>
-            </div></details>
-          </div>
-          <figure class="visual" data-target="figure.withheld">
-            <div class="plate">
-              <div class="plate-header"><strong data-copy="figures.withheld.title"></strong><span data-copy="figures.withheld.context"></span></div>
-              <div class="invite" data-before="withheld-1"><p data-before="withheld-1"><b class="tag" data-copy="story.try"></b> <span data-copy="interpolation.withheld.try"></span></p><button type="button" class="skip-step" data-skip="withheld-1" data-do="#reveal-observation" data-copy="story.skip"></button></div>
-              <div class="controls"><label for="withheld-select" data-copy="figures.withheld.select"></label><select id="withheld-select"></select><button type="button" id="reveal-observation" aria-pressed="false"></button></div>
-              <canvas id="withheld-map" width="610" height="290" data-ratio-narrow="0.62" role="img"></canvas>
-              <div class="legend"><span><i class="dot dot-hidden"></i><span data-copy="figures.withheld.legendHidden"></span></span><span><i class="dot dot-used"></i><span data-copy="figures.withheld.legendUsed"></span></span><span><i class="dot"></i><span data-copy="figures.withheld.legendOther"></span></span></div>
-              <div aria-live="polite">
-                <div class="metric-line"><span id="withheld-est-label"></span><b id="withheld-est"></b></div>
-                <p class="plate-note" id="withheld-why" hidden></p>
-                <div class="metric-line"><span data-copy="figures.withheld.observed"></span><b id="withheld-obs"></b></div>
-                <div class="metric-line" id="withheld-diff-line" hidden><span data-copy="figures.withheld.difference"></span><b id="withheld-diff"></b></div>
-                <div class="metric-line" id="withheld-local-line" hidden><span data-copy="figures.withheld.local"></span><b id="withheld-local"></b></div>
+                <p class="plate-note" data-role="why"></p>
+                <p class="visually-hidden" role="status" data-role="status" data-live-only></p>
               </div>
-            </div>
-            <figcaption class="figure-caption" data-copy="figures.withheld.caption"></figcaption>
-            <details class="figure-data"><summary data-copy="data.table"></summary><div class="table-scroll" tabindex="0"><table class="simple-table" id="withheld-table"></table></div></details>
-          </figure>
-          <div class="prose findings" aria-live="polite">
-            <p class="finding" data-after="withheld-1" data-copy="interpolation.withheld.found"></p>
+              <figcaption class="figure-caption" data-copy="figures.withheld.caption"></figcaption>
+              <details class="figure-data" data-live-only><summary data-copy="data.table"></summary><div class="table-scroll" tabindex="0"><table class="simple-table" data-role="table"></table></div></details>
+            </figure>
           </div>
         </div>
       </div>
 
       <div class="subsection">
-        <h3 data-copy="interpolation.field.title"></h3>
-        <p class="feature-note" data-copy="interpolation.field.note"></p>
-        <div class="invite" data-before="field-1"><p data-before="field-1"><b class="tag" data-copy="story.try"></b> <span data-copy="interpolation.field.try"></span></p><button type="button" class="skip-step" data-skip="field-1" data-do="#truth-toggle" data-copy="story.skip"></button></div>
+        <div class="chapter-grid wide-figure">
+          <div class="prose">
+            <h3 data-copy="interpolation.fill.title"></h3>
+            <p data-copy="interpolation.fill.p1"></p>
+            <ol class="stage-list" id="fill-list">
+              <li data-copy="interpolation.fill.observed"></li>
+              <li data-copy="interpolation.fill.estimated"></li>
+              <li data-copy="interpolation.fill.unknown"></li>
+            </ol>
+            <p data-copy="interpolation.fill.p2"></p>
+            <p data-copy="interpolation.fill.p3"></p>
+          </div>
+          <figure class="visual" data-target="figure.field-fill">
+            <div class="plate">
+              <div class="plate-header"><strong data-copy="figures.field-fill.title"></strong><span data-copy="figures.field-fill.context"></span></div>
+              <canvas id="fill-map" width="760" height="400" role="img"></canvas>
+              <div class="controls" role="group" id="fill-stages" data-copy-attr="aria-label:figures.field-fill.stages"><button type="button" data-fill="1" aria-pressed="false" data-copy="figures.field-fill.observed"></button><button type="button" data-fill="2" aria-pressed="false" data-copy="figures.field-fill.estimated"></button><button type="button" data-fill="3" aria-pressed="false" data-copy="figures.field-fill.unknown"></button></div>
+              <div class="legend scale-legend"><span data-copy="figures.field-fill.scale"></span><span id="fill-scale-low"></span><span class="scale-ramp" aria-hidden="true"></span><span id="fill-scale-high"></span><span><i class="chip hatched"></i><span data-copy="figures.field-fill.legendMissing"></span></span><span><i class="dot"></i><span data-copy="figures.field-fill.legendStation"></span></span></div>
+              <div class="metric-line"><span data-copy="figures.field-fill.coverage"></span><b id="fill-coverage"></b></div>
+            </div>
+            <figcaption class="figure-caption" data-copy="figures.field-fill.caption"></figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <aside class="record" data-target="record.interpolation">
+        <div class="record-text">
+          <div class="eyebrow" data-copy="record.eyebrow"></div>
+          <h3 data-copy="record.interpolation.title"></h3>
+          <p data-copy="record.interpolation.p1"></p>
+          <p data-copy="record.interpolation.p2"></p>
+        </div>
+        <div class="record-figure">
+          <figure><div class="plate"><div class="plate-header"><strong data-copy="record.land.title"></strong><span data-copy="record.context"></span></div><canvas id="record-interpolation" width="640" height="290" data-ratio-narrow="0.7" role="img"></canvas><div class="legend" id="record-interpolation-legend"></div></div></figure>
+          <p class="figure-caption" data-copy="record.interpolation.caption"></p>
+        </div>
+      </aside>
+    </section>
+
+    <div class="interlude sea" data-target="chapter.sea">
+      <div class="interlude-text">
+        <p class="big-number" data-copy="interlude.sea.number"></p>
+        <h2 data-copy="interlude.sea.title"></h2>
+        <p data-copy="interlude.sea.text"></p>
+      </div>
+      <canvas id="sea-map" width="620" height="330" role="img" data-copy-attr="aria-label:figures.sea.alt"></canvas>
+    </div>
+
+    <section class="chapter after-interlude" id="oceans" data-target="chapter.oceans">
+      <div class="kicker"><i class="short-rule"></i><span data-copy="oceans.kicker"></span></div>
+      <div class="chapter-head"><h2 data-copy="oceans.title"></h2><p data-copy="oceans.intro"></p></div>
+      <div class="chapter-grid reverse">
+        <div class="prose">
+          <p data-copy="oceans.p1"></p>
+          <p data-copy="oceans.p2"></p>
+          <p data-copy="oceans.p3"></p>
+          <p data-copy="oceans.p4"></p>
+          <details class="more"><summary data-copy="oceans.more.summary"></summary><div class="more-body"><p data-copy="oceans.more.p1"></p></div></details>
+        </div>
+        <figure class="visual" data-target="figure.ocean">
+          <div class="plate">
+            <div class="plate-header"><strong data-copy="figures.ocean.title"></strong><span id="ocean-year-label" aria-hidden="true"></span></div>
+            <canvas id="ocean-map" width="650" height="350" role="img"></canvas>
+            <div class="slider-row with-play"><button type="button" class="play-btn" id="ocean-play"></button><label for="ocean-year" data-copy="figures.ocean.year"></label><input type="range" id="ocean-year" min="1900" max="2020" value="1900" step="1"><output id="ocean-year-out" for="ocean-year">1900</output></div>
+            <div class="legend"><span><i class="dot"></i><span data-copy="figures.ocean.legendLand"></span></span><span><i class="diamond"></i><span data-copy="figures.ocean.legendShip"></span></span><span><i class="diamond diamond-buoy"></i><span data-copy="figures.ocean.legendBuoy"></span></span><span><i class="line-symbol dashed route"></i><span data-copy="figures.ocean.legendRoute"></span></span></div>
+            <p class="plate-note" id="ocean-counts"></p>
+            <div class="metric-line"><span data-copy="figures.ocean.coverage"></span><b id="ocean-coverage"></b></div>
+          </div>
+          <figcaption class="figure-caption" data-copy="figures.ocean.caption"></figcaption>
+        </figure>
+      </div>
+
+      <aside class="record" data-target="record.ocean">
+        <div class="record-text">
+          <div class="eyebrow" data-copy="record.eyebrow"></div>
+          <h3 data-copy="record.ocean.title"></h3>
+          <p data-copy="record.ocean.p1"></p>
+          <p data-copy="record.ocean.p2"></p>
+        </div>
+        <div class="record-figure">
+          <figure><div class="plate"><div class="plate-header"><strong data-copy="record.ocean.chart"></strong><span data-copy="record.context"></span></div><canvas id="record-ocean" width="640" height="300" data-ratio-narrow="0.72" role="img"></canvas><div class="legend" id="record-ocean-legend"></div></div></figure>
+          <p class="figure-caption" data-copy="record.ocean.caption"></p>
+        </div>
+      </aside>
+    </section>
+
+    <section class="chapter" id="reconstruction" data-target="chapter.reconstruction">
+      <div class="kicker"><i class="short-rule"></i><span data-copy="reconstruction.kicker"></span></div>
+      <div class="chapter-head"><h2 data-copy="reconstruction.title"></h2><p data-copy="reconstruction.intro"></p></div>
+      <figure data-target="figure.reconstruction">
+        <div class="plate">
+          <div class="plate-header"><strong id="final-title"></strong><span id="final-context"></span></div>
+          <canvas id="final-chart" width="1030" height="390" data-ratio-narrow="0.8" role="img"></canvas>
+          <div class="legend" id="final-legend"></div>
+          <div class="reveal-row"><button type="button" class="reveal-btn" id="final-reveal" aria-pressed="false"></button><p class="plate-note" id="final-coverage"></p></div>
+          <details class="more" id="final-more"><summary data-copy="figures.reconstruction.more"></summary><div class="more-body">
+            <div class="control-label" id="final-domain-label" data-copy="figures.reconstruction.domain"></div>
+            <div class="controls" role="group" aria-labelledby="final-domain-label"><button type="button" data-domain="global" aria-pressed="true" data-copy="figures.reconstruction.global"></button><button type="button" data-domain="land" aria-pressed="false" data-copy="figures.reconstruction.land"></button><button type="button" data-domain="ocean" aria-pressed="false" data-copy="figures.reconstruction.ocean"></button></div>
+            <div class="control-label" id="final-series-label" data-copy="figures.reconstruction.series"></div>
+            <div class="controls" role="group" id="final-series" aria-labelledby="final-series-label"></div>
+            <div class="controls"><button type="button" id="final-error" aria-pressed="false" data-copy="figures.reconstruction.error"></button></div>
+          </div></details>
+        </div>
+        <figcaption class="figure-caption" data-copy="figures.reconstruction.caption"></figcaption>
+        <details class="figure-data"><summary data-copy="data.table"></summary><div class="table-scroll" tabindex="0"><table class="simple-table" id="final-table"></table></div></details>
+      </figure>
+      <div class="findings pair" id="final-findings">
+        <p data-copy="reconstruction.p1"></p>
+        <p data-copy="reconstruction.p2"></p>
+      </div>
+
+      <div class="subsection">
+        <div class="chapter-grid wide-figure">
+          <div class="prose">
+            <h3 data-copy="reconstruction.steps.title"></h3>
+            <p data-copy="reconstruction.steps.p1"></p>
+            <p data-copy="reconstruction.steps.p2"></p>
+            <p data-copy="reconstruction.steps.p3"></p>
+          </div>
+          <figure class="visual" data-target="figure.ablation">
+            <div class="table-scroll plain" tabindex="0"><table class="compare-table" id="ablation-table"></table></div>
+            <figcaption class="figure-caption" data-copy="figures.ablation.caption"></figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="subsection">
+        <h3 data-copy="reconstruction.field.title"></h3>
+        <p class="feature-note" data-copy="reconstruction.field.note"></p>
         <figure data-target="figure.hidden-field">
           <div class="wide-feature">
             <div class="plate">
@@ -328,78 +506,12 @@
           <div class="legend scale-legend"><span data-copy="figures.hidden-field.scale"></span><span id="scale-low"></span><span class="scale-ramp" aria-hidden="true"></span><span id="scale-high"></span><span data-copy="figures.hidden-field.scaleNote"></span></div>
           <figcaption class="figure-caption" data-copy="figures.hidden-field.caption"></figcaption>
         </figure>
-        <div class="findings pair" data-after="field-1" aria-live="polite">
-          <p class="finding" data-copy="interpolation.field.found"></p>
-          <div>
-            <p class="field-summary" id="field-summary"></p>
-            <details class="more"><summary data-copy="figures.hidden-field.more.summary"></summary><div class="more-body"><p data-copy="figures.hidden-field.more.p1"></p></div></details>
-          </div>
+        <div class="findings pair" id="field-findings">
+          <p data-copy="reconstruction.field.p1"></p>
+          <p data-copy="reconstruction.field.p2"></p>
         </div>
       </div>
-      <div class="takeaway" data-after="field-1"><div class="eyebrow" data-copy="story.found"></div><p data-copy="interpolation.takeaway"></p></div>
-    </section>
-
-    <div class="interlude sea" data-target="chapter.sea">
-      <div class="interlude-text">
-        <p class="big-number" data-copy="interlude.sea.number"></p>
-        <h2 data-copy="interlude.sea.title"></h2>
-        <p data-copy="interlude.sea.text"></p>
-      </div>
-      <canvas id="sea-map" width="620" height="330" role="img" data-copy-attr="aria-label:figures.sea.alt"></canvas>
-    </div>
-
-    <section class="chapter after-interlude" id="oceans" data-target="chapter.oceans">
-      <div class="kicker"><i class="short-rule"></i><span data-copy="oceans.kicker"></span></div>
-      <div class="chapter-head"><h2 data-copy="oceans.title"></h2><p data-copy="oceans.intro"></p></div>
-      <div class="chapter-grid reverse steps">
-        <div class="prose lead"><p data-copy="oceans.lead"></p></div>
-        <figure class="visual" data-target="figure.ocean">
-          <div class="plate">
-            <div class="plate-header"><strong data-copy="figures.ocean.title"></strong><span id="ocean-year-label"></span></div>
-            <div class="invite" data-before="ocean-1"><p data-before="ocean-1"><b class="tag" data-copy="story.try"></b> <span data-copy="oceans.try"></span></p><button type="button" class="skip-step" data-skip="ocean-1" data-do="#ocean-years button:last-child" data-copy="story.skip"></button></div>
-            <canvas id="ocean-map" width="650" height="350" role="img"></canvas>
-            <div class="legend"><span><i class="dot"></i><span data-copy="figures.ocean.legendLand"></span></span><span><i class="diamond"></i><span data-copy="figures.ocean.legendShip"></span></span><span><i class="diamond diamond-buoy"></i><span data-copy="figures.ocean.legendBuoy"></span></span></div>
-            <div class="controls" role="group" id="ocean-years" data-copy-attr="aria-label:figures.ocean.year"></div>
-            <p class="plate-note" id="ocean-counts" aria-live="polite"></p>
-            <div class="metric-line"><span data-copy="figures.ocean.coverage"></span><b id="ocean-coverage"></b></div>
-          </div>
-          <figcaption class="figure-caption" data-copy="figures.ocean.caption"></figcaption>
-        </figure>
-        <div class="prose findings" aria-live="polite">
-          <div class="finding" data-after="ocean-1">
-            <p data-copy="oceans.found1"></p>
-            <p data-copy="oceans.found2"></p>
-            <details class="more"><summary data-copy="oceans.more.summary"></summary><div class="more-body"><p data-copy="oceans.more.p1"></p><p data-copy="oceans.more.p2"></p></div></details>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="chapter" id="reconstruction" data-target="chapter.reconstruction">
-      <div class="kicker"><i class="short-rule"></i><span data-copy="reconstruction.kicker"></span></div>
-      <div class="chapter-head"><h2 data-copy="reconstruction.title"></h2><p data-copy="reconstruction.intro"></p></div>
-      <figure data-target="figure.reconstruction">
-        <div class="plate">
-          <div class="plate-header"><strong id="final-title"></strong><span id="final-context"></span></div>
-          <div class="invite" data-before="recon-1"><p><b class="tag" data-copy="story.try"></b> <span data-copy="reconstruction.try"></span></p><button type="button" class="reveal-btn" id="final-reveal" data-copy="figures.reconstruction.reveal"></button></div>
-          <canvas id="final-chart" width="1030" height="360" data-ratio-narrow="0.72" role="img"></canvas>
-          <div class="legend" id="final-legend"></div>
-          <div class="controls" role="group" data-copy-attr="aria-label:figures.reconstruction.domain"><button type="button" data-domain="land" aria-pressed="true" data-copy="figures.reconstruction.land"></button><button type="button" data-domain="ocean" aria-pressed="false" data-copy="figures.reconstruction.ocean"></button><button type="button" data-domain="global" aria-pressed="false" data-copy="figures.reconstruction.global"></button></div>
-          <div class="controls" role="group" id="final-series" data-copy-attr="aria-label:figures.reconstruction.series"></div>
-          <div class="controls" data-after="recon-1"><button type="button" id="final-error" aria-pressed="false" data-copy="figures.reconstruction.error"></button></div>
-          <p class="plate-note" id="final-coverage"></p>
-        </div>
-        <figcaption class="figure-caption" data-copy="figures.reconstruction.caption"></figcaption>
-        <details class="figure-data"><summary data-copy="data.table"></summary><div class="table-scroll" tabindex="0"><table class="simple-table" id="final-table"></table></div></details>
-      </figure>
-      <div class="findings pair" data-after="recon-1" aria-live="polite">
-        <p class="finding" data-copy="reconstruction.p1"></p>
-        <div>
-          <p data-copy="reconstruction.p2"></p>
-          <details class="more"><summary data-copy="reconstruction.more.summary"></summary><div class="more-body"><p data-copy="reconstruction.more.p1"></p><p data-copy="reconstruction.more.p2"></p></div></details>
-        </div>
-      </div>
-      <div class="takeaway" data-after="recon-1"><div class="eyebrow" data-copy="story.found"></div><p data-copy="reconstruction.takeaway"></p></div>
+      <div class="takeaway"><p data-copy="reconstruction.takeaway"></p></div>
     </section>
   </div>
 
@@ -424,6 +536,20 @@
       <figcaption class="figure-caption" data-copy="figures.earth-record.caption"></figcaption>
       <details class="figure-data"><summary data-copy="data.table"></summary><div class="table-scroll" tabindex="0"><table class="simple-table" id="earth-table"></table></div></details>
     </figure>
+    <div class="chain" data-target="chapter.earth-chain">
+      <h3 data-copy="earthrecord.chain.title"></h3>
+      <div class="table-scroll plain"><table class="chain-table">
+        <thead><tr><th scope="col" data-copy="earthrecord.chain.decision"></th><th scope="col" data-copy="earthrecord.chain.world"></th><th scope="col" data-copy="earthrecord.chain.earth"></th></tr></thead>
+        <tbody>
+          <tr><th scope="row" data-copy="earthrecord.chain.1"></th><td data-copy="earthrecord.chain.1.world" data-copy-attr="data-label:earthrecord.chain.world"></td><td data-copy="earthrecord.chain.1.earth" data-copy-attr="data-label:earthrecord.chain.earth"></td></tr>
+          <tr><th scope="row" data-copy="earthrecord.chain.2"></th><td data-copy="earthrecord.chain.2.world" data-copy-attr="data-label:earthrecord.chain.world"></td><td data-copy="earthrecord.chain.2.earth" data-copy-attr="data-label:earthrecord.chain.earth"></td></tr>
+          <tr><th scope="row" data-copy="earthrecord.chain.3"></th><td data-copy="earthrecord.chain.3.world" data-copy-attr="data-label:earthrecord.chain.world"></td><td data-copy="earthrecord.chain.3.earth" data-copy-attr="data-label:earthrecord.chain.earth"></td></tr>
+          <tr><th scope="row" data-copy="earthrecord.chain.4"></th><td data-copy="earthrecord.chain.4.world" data-copy-attr="data-label:earthrecord.chain.world"></td><td data-copy="earthrecord.chain.4.earth" data-copy-attr="data-label:earthrecord.chain.earth"></td></tr>
+          <tr><th scope="row" data-copy="earthrecord.chain.5"></th><td data-copy="earthrecord.chain.5.world" data-copy-attr="data-label:earthrecord.chain.world"></td><td data-copy="earthrecord.chain.5.earth" data-copy-attr="data-label:earthrecord.chain.earth"></td></tr>
+          <tr><th scope="row" data-copy="earthrecord.chain.6"></th><td data-copy="earthrecord.chain.6.world" data-copy-attr="data-label:earthrecord.chain.world"></td><td data-copy="earthrecord.chain.6.earth" data-copy-attr="data-label:earthrecord.chain.earth"></td></tr>
+        </tbody>
+      </table></div>
+    </div>
     <div class="earth-after pair">
       <p data-copy="earthrecord.p3"></p>
       <div>

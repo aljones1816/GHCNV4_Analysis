@@ -70,17 +70,28 @@ All in `public/data/world/`, all written by one run, all listed with SHA-256 in 
 | `validation.json` | Methods, audit | check results, metrics per scenario, withheld errors, step-recovery trials |
 | `manifest.json` | provenance | model version, configuration hash, code hash, seed, grids, mask policy, file hashes |
 
-Anything known only because the world is simulated is stored under a key named `truth` or `evaluation`. The page shows it only when the reader asks for the comparison.
+Anything known only because the world is simulated is stored under a key named `truth` or `evaluation`. The story shows it in three places only, and says so each time: the size of the step put into Hilltown (after the step has been estimated), the pattern of change put into the three alternate runs of the weighting chapter (an input, shown to the reader and never to a method), and the last chapter, where the estimates are finished before the known climate is revealed.
+
+Slices of `story.json` added in model version 1.2.0, none of which changes the field, the records or any method:
+
+| Slice | Used for |
+|---|---|
+| `record` | the "record so far" panels: how far each step moved the record, and the coverage of each version. Estimates only |
+| `weighting.influence` | each landmass's and each station's share of the plain and of the area-weighted average |
+| `field.counts`, `field.byRegion`, `field.observedCoverage` | the three layers of the filled map |
+| `reconstruction.land.stationsUnadjusted` | the plain station average before homogenization, for the record panels and the table of what each step was worth |
+
+`REPORT.md` opens its comparison with an evaluation matrix: for each chapter, what is held fixed, the naive and the changed estimate, the metric, and the favourable and unfavourable results from this run. The story's copy is written from it.
 
 ## Which figures are computed
 
-Every number and every map in the story's Simple World chapters is read from `story.json`. Nothing is recalculated in the browser except choosing which precomputed slice to show (a year, a grid offset, a station) and averaging the bars the reader has ticked in the 1931 figure. The opening map carries no temperature at all: it shows where stations were, by year.
+Every number and every map in the story's Simple World chapters is read from `story.json`. Nothing is recalculated in the browser: a control, a beat of the text or a frame of an animation only chooses which precomputed slice to show (a year, a grid offset, a station, a mean with or without Northhaven). The opening map carries no temperature at all: it shows where stations were, by year.
 
 Conceptual only: the dashed lane lines on the ocean map are the routes the waypoints lie on, drawn for legibility. They are not data.
 
 ## Scenarios
 
-`config.py` defines seven: the canonical warming world, no long-term change, cooling, even warming (the same change everywhere on land), a stronger contrast toward the poles, a sparse network (the twelve stations opened after 1950 removed) and weak spatial correlation. The story is told in the first. Its weighting experiment also offers the even and the stronger-contrast worlds, which differ from it only in where the long-term warming falls: the stations, their weather and the methods are the same, so the gap between a plain station average and an area-weighted one can be seen to follow the pattern (`story.json`, `weighting.patterns`). The others exist to show that the method follows the data: it reports no trend where there is none and cooling where there is cooling.
+`config.py` defines seven: the canonical warming world, no long-term change, cooling, even warming (the same change everywhere on land), a stronger contrast toward the poles, a sparse network (the twelve stations opened after 1950 removed) and weak spatial correlation. The story is told in the first. Its chapter on weighting also shows the even and the stronger-contrast worlds as alternate runs, which differ from it only in where the long-term warming falls: the stations, their weather and the methods are the same, so the gap between a plain station average and an area-weighted one can be seen to follow the pattern (`story.json`, `weighting.patterns`). The others exist to show that the method follows the data: it reports no trend where there is none and cooling where there is cooling.
 
 ## Changing the model
 
