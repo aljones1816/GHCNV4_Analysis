@@ -1,27 +1,24 @@
-# simpleTemp
+# SimpleTemp
 
-simpleTemp rebuilds a record of global temperature change from public archives of land and sea-surface observations, with a method short enough to read in one sitting. It does this twice, from the data before and after corrections for known measurement biases, so that you can see what the observations show and what the corrections change. Then it gives you the tools to test how much the result depends on each analytical choice.
+SimpleTemp is an interactive account of how a global temperature record is made from thermometer readings, built around a record of its own. It rebuilds a record of global temperature change from public archives of land and sea-surface observations with a method short enough to read in one sitting, does so twice (from the data before and after corrections for known measurement biases), and uses the result to explain each step and to let you test how much the answer depends on it.
 
-The site is at https://simpletemp.alanjones.dev. This repository holds everything behind it: the pipeline that builds the data, the website, and the tests.
+The site is at https://simpletemp.alanjones.dev. This repository holds everything behind it: the pipeline that builds the data, the website, the tests, and a private tool for reviewing the site's text and design.
 
-The site has four views:
+The site has three parts:
 
-- **Data.** Five questions in order: what the observations show, how the adjusted and unadjusted records differ, where the anomalies are, how complete the coverage is, and how the results are calculated. Land and ocean together, land only or ocean only; by region and period; with the published records from NASA and from the Met Office and the Climatic Research Unit to compare.
-- **Lab.** Six experiments on the real data. Each changes one choice (how many places are measured, which regions are missing, how stations are weighted, the reference period, the years a trend is fitted to, the adjustments) and works the record out again.
-- **Walkthrough.** A lesson in four parts, from one thermometer to a global record, with a figure to step through for each idea. Invented examples are labelled as invented.
-- **About.** Where the project came from, the data it uses, and the literature behind it.
-
-Every setting is kept in the address, so a copied link reopens the same view.
+- **The story** (`/`). One question, "how do you take the temperature of a planet?", answered in eight chapters: one thermometer, anomalies, the network of stations, changes at a station, weighting by area, what happens between thermometers, the ocean, and the assembled record beside the published ones. Each step is shown with real observations wherever that is possible, and every figure says whether it shows observations, a calculation made for the story, SimpleTemp's record, someone else's published record, or an illustration with invented numbers.
+- **The data explorer** (`/explorer.html`). The record by surface, region, season and period, before and after adjustments, on a map and by coverage; every land station on a map, with its record length and whether the record can use it; and six experiments that each change one choice (how many places are measured, which regions are missing, how stations are weighted, the reference period, the years a trend is fitted to, the adjustments) and work the record out again. Every setting is kept in the address, so a copied link reopens the same view.
+- **Methods & sources** (`/methods.html`). The data, the method, what each demonstration in the story does and does not show, assumptions and limits, how to reproduce it, acknowledgments and references.
 
 ## Acknowledgments
 
 The original simpleTemp analysis, from 2021, was adapted from an earlier analysis by the climate scientist Zeke Hausfather, written in R, which rebuilt a temperature record from unadjusted observations. I no longer have access to that original code, so I cannot say precisely how much of the 2021 analysis was adapted from it and how much was changed in the move to Python.
 
-That reconstruction is the starting point for everything else here. The Lab, the walkthrough and the rest of the site were built around it later.
+That reconstruction is the starting point for everything else here. The story, the data explorer and the rest of the site were built around it later.
 
 ## History
 
-The project began in April 2021 as a Python script that rebuilt a global land record from the GHCN station file; the commit history of this repository records it from there. The method was written up later in 2021, a first dashboard followed in 2024, and in 2026 the sea surface, the combined land and ocean record, the matched comparison of adjusted and unadjusted data, the Lab and the walkthrough were added.
+The project began in April 2021 as a Python script that rebuilt a global land record from the GHCN station file; the commit history of this repository records it from there. The method was written up later in 2021, a first dashboard followed in 2024, and in 2026 the sea surface, the combined land and ocean record, the matched comparison of adjusted and unadjusted data, a set of experiments ("the Lab") and a walkthrough were added. At the end of 2026 the site was rebuilt around a single story, with the experiments and the charts moved to a data explorer.
 
 ## What "unadjusted" means
 
@@ -152,7 +149,7 @@ The Python tests run the same functions on small made-up inputs where the right 
 python3 -m unittest discover tests
 ```
 
-The page's own arithmetic has tests too: baselines, averages and trends; the Lab's grid averages, which are also checked against the published land series; and the invented examples in the walkthrough.
+The pages' own arithmetic has tests too: baselines, averages and trends; the experiments' grid averages, which are also checked against the published land series; and the story's demonstrations (the neighbour estimate, gap filling, the break search, the map projection), which are also checked against what the pipeline wrote.
 
 ```bash
 node --test tests/*.mjs
@@ -180,7 +177,7 @@ There are no fixed stations at sea, and this project does not process individual
 
 **The check is an independent reconstruction from ICOADS.** NOAA's ICOADS archive publishes the plain monthly average of the observations in each 2° box of ocean. `read_icoads` hands each box to the land code as if it were a station: its anomalies are taken from its own 1961–1990 average, and the 2° boxes are averaged into the 5° grid. NOAA builds the box averages from every kind of instrument and from ships alone; the all-instruments file is used, and where it has no value for a box and month (five months in it are nearly empty through a fault in the file) the ships-only value is used. `main.py` prints how many values were filled.
 
-The two unadjusted versions of the global ocean differ in archive, quality control, gridding and coverage, and not in adjustments. Over 1900–2025 they differ by 0.03 °C in a typical year (root mean square), correlate at 0.997, and give changes along the trend of +1.38 °C (HadSST4 unadjusted) and +1.40 °C (ICOADS), against an effect of the adjustments of −0.28 °C. Restricting both to the box-months they share does not bring them closer (0.04 °C), so the remaining difference is mostly processing, not coverage. That difference is real and is shown on the site: the ICOADS line can be switched on in the first chart, and the Lab's last experiment sets it beside the adjustments. The pipeline stops, without publishing, if the two drift further apart than 0.08 °C or their correlation falls below 0.98.
+The two unadjusted versions of the global ocean differ in archive, quality control, gridding and coverage, and not in adjustments. Over 1900–2025 they differ by 0.03 °C in a typical year (root mean square), correlate at 0.997, and give changes along the trend of +1.38 °C (HadSST4 unadjusted) and +1.40 °C (ICOADS), against an effect of the adjustments of −0.28 °C. Restricting both to the box-months they share does not bring them closer (0.04 °C), so the remaining difference is mostly processing, not coverage. That difference is real and is shown on the site: the ICOADS line can be switched on in the explorer's first chart, and its last experiment sets it beside the adjustments. The pipeline stops, without publishing, if the two drift further apart than 0.08 °C or their correlation falls below 0.98.
 
 The Arctic Ocean is not offered as a region, because too few ships went there in too few months of the year to give an unbroken series.
 
@@ -197,7 +194,7 @@ A month is shown once both the land and the ocean have published it. NASA's GIST
 ### What a simple method leaves out
 
 - **Boxes without observations are left out of the average, not estimated.** Institutional analyses estimate them from surrounding data, using the fact that anomalies are correlated over long distances. That matters most in the Arctic, which is thinly observed and has warmed faster than the global average in recent decades, so leaving it out lowers the recent trend. Estimating unobserved regions is a statistical method with its own tested assumptions; it is a different choice, not a guess.
-- **The adjusted line relies on NOAA's and the Met Office's corrections.** This project applies none of its own. Homogenization and marine bias correction are documented, tested methods (see the references on the site's About page); showing the record with and without them is a way to see their size, not a judgement that either version is the true one.
+- **The adjusted line relies on NOAA's and the Met Office's corrections.** This project applies none of its own. Homogenization and marine bias correction are documented, tested methods (see the references on the site's methods page); showing the record with and without them is a way to see their size, not a judgement that either version is the true one.
 - **The record starts in 1900**, so it cannot give warming relative to 1850–1900.
 - **Measurement and bias-correction uncertainty are not estimated.** HadSST4 and HadCRUT5 publish ensembles that do this.
 
@@ -206,21 +203,36 @@ A month is shown once both the land and the ocean have published it. NASA's GIST
 Several different things are called uncertainty, and the site shows two of them.
 
 - **The trend fit.** Each trend comes with a two-sigma interval from the least-squares fit, widened for the fact that one year resembles the next (an AR(1) correction using the lag-one autocorrelation of the residuals). It says how well a straight line is pinned down by scattered values. It says nothing about whether the values are right.
-- **Coverage** (`coverage_uncertainty` in `scripts/regions.py`). For each year, that year's pattern of boxes with data is laid over every year of 1961–1990, the best-observed period, and the average of what is left is compared with the average of the whole field. The root mean square of those differences is the one-sigma error for a year with that coverage. It is a lower bound: the 1961–1990 fields have gaps of their own. The Lab's second experiment does the same thing interactively.
+- **Coverage** (`coverage_uncertainty` in `scripts/regions.py`). For each year, that year's pattern of boxes with data is laid over every year of 1961–1990, the best-observed period, and the average of what is left is compared with the average of the whole field. The root mean square of those differences is the one-sigma error for a year with that coverage. It is a lower bound: the 1961–1990 fields have gaps of their own. The explorer's second experiment does the same thing interactively.
 - **Measurement**, random and systematic: not estimated here.
-- **Method and bias correction**: not estimated here. The published records in the first chart and the Lab's experiments give a sense of its size.
+- **Method and bias correction**: not estimated here. The published records in the first chart and the explorer's experiments give a sense of its size.
 
 None of these is the whole uncertainty, and they do not add up to one number.
 
-### Data made for the Lab
+### Data made for the explorer's experiments
 
-`scripts/lab_data.py` precomputes what the Lab cannot work out in a browser, because it needs the stations themselves:
+`scripts/lab_data.py` precomputes what the experiments cannot work out in a browser, because it needs the stations themselves:
 
 - the global land average by four methods (a plain mean of stations, a mean of grid boxes, area-weighted boxes, and hemispheres averaged separately), with the share of stations and of land in each 30° band of latitude;
 - the land and the ICOADS ocean record with station anomalies recomputed from six reference periods, with the number of stations that qualify for each;
-- the share of area with data in each 5° band of latitude, for the heat map on the Data view.
+- the share of area with data in each 5° band of latitude, for the explorer's coverage heat map.
 
-These are written to `public/data/lab.json`. The first two Lab experiments redo the final area-weighted average in the browser (`public/gridmath.js`) from the yearly box values the map uses. Because those are yearly and the site's series are monthly, Lab totals can differ from the Data view by a few hundredths of a degree; each experiment compares like with like.
+These are written to `public/data/lab.json`. The first two experiments redo the final area-weighted average in the browser (`public/gridmath.js`) from the yearly box values the map uses. Because those are yearly and the site's series are monthly, an experiment's totals can differ from the record's own charts by a few hundredths of a degree; each experiment compares like with like.
+
+### Data made for the story
+
+`scripts/story_data.py` makes what the story's figures draw. **None of it feeds the record.** The record is built by the steps above and does not estimate values for places without observations; the spatial estimates below demonstrate a method the record does not use, and the story says so wherever they appear.
+
+- **Example stations** (`story.json`). Central Park for the first chapter; Yakutsk, Manaus and Alice Springs for anomalies; Garmisch-Partenkirchen and its long-lived neighbours within 100 km for the chapter on station changes, with NOAA's own adjustment of it for comparison. Every station is named in the code. The break example was chosen because it is unusually clear, and the story says that too.
+- **Two regions of equal area** (`story.json`): central Europe and a rectangle of the Congo Basin sized to match it on the sphere, with their stations and their yearly anomalies, for the chapter on weighting.
+- **Correlation against distance** (`story.json`). Pairs of stations drawn at random (seed 20260102) so that every 250 km of separation up to 5,000 km has 1,500 pairs; for each, the correlation of monthly anomalies over 1991–2020 in the months both reported (at least 240), over all months, over each hemisphere's cold and warm seasons, and for pairs inside and outside the tropics.
+- **The withheld-station experiment** (`withheld.json`). Every station with at least 95% of the months of 1991–2020 is withheld in turn and estimated from the nearest eight stations within 1,200 km that reported that month, each weighted by 1 − distance/1,200 km. The radius and the taper are Hansen and Lebedeff's (1987), as used by GISTEMP; the limit of eight is a simplification so that a browser can repeat the calculation. The file holds the summary over all of them and 24 stations to explore, drawn at random (seed 20260101), four from each of six bands of distance to the nearest neighbour, so that poorly estimated stations appear alongside well estimated ones.
+- **Gap filling** (`story.json`, `gap_fill`). The same rule applied to grid boxes: an empty box takes the weighted mean of the nearest eight observed boxes within reach, never of other estimates, and a box with nothing in reach stays unknown. The pipeline records what this does to the yearly global mean of the combined adjusted grid; the story's last figure adds that difference to the record as a separate, labelled line. It is a demonstration of the direction and rough size of the effect, not part of the record and not a reproduction of any published method.
+- **Stations** (`stations.json`, `station-names.json`): position, decades with data, first and last year, elevation, name, country and whether each has 1961–1990 normals, for the story's map of the network and the explorer's station view. Country names come from NOAA's `ghcnm-countries.txt`, kept as `scripts/ghcn_countries.txt`.
+
+`scripts/build_daily_example.py` writes `public/data/daily-example.json`: one year of daily highs and lows at Central Park from NOAA's GHCN-Daily, for the story's first figure. It is run by hand, not by the monthly refresh.
+
+The interactive figures repeat these calculations in the browser (`public/story/estimate.js`), and `tests/story.test.mjs` checks that the browser's results match the pipeline's from the published files. The one figure with invented numbers, the changing fleet in the ocean chapter, is in `public/story/invented.js` and is labelled as an illustration on the page.
 
 ## What changed in the 2026 revision
 
@@ -244,14 +256,37 @@ Two other things changed at the same time. The sign convention for differences i
 
 ## The parts of the repository
 
-- **The pipeline** (`main.py` and `scripts/`), in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region, and the agreement between the two unadjusted ocean versions), `grid-combined.json`, `grid.json` and `grid-ocean.json` (yearly values per grid box, for the maps and the Lab), and `lab.json`. The monthly series are also saved as CSV files in `data/clean/`.
-- **The website** (`public/`), a static page with no server and no build step. `app.js` is the Data view and the routing between views, `lab.js` the Lab, `explain.js` and `explain-data.js` the walkthrough, `chart.js`, `map.js` and `heat.js` the drawing, `stats.js` and `gridmath.js` the arithmetic, `nav.js` the chapter list of the Lab and the walkthrough, and `ui.js` the pieces the phone layout shares (the settings sheet, the full-screen chart, the stepping buttons on sliders). All the words are in `index.html`.
+- **The pipeline** (`main.py` and `scripts/`), in Python with numpy and pandas. It downloads the source files, builds the series and writes `public/data/temperature.json` (monthly series, coverage and uncertainty for each region, and the agreement between the two unadjusted ocean versions), `grid-combined.json`, `grid.json` and `grid-ocean.json` (yearly values per grid box, for the maps and the experiments), `lab.json`, and the story's files described above (`story.json`, `withheld.json`, `stations.json`, `station-names.json`). The monthly series are also saved as CSV files in `data/clean/`.
+- **The website** (`public/`), three static pages with no server and no build step.
+  - `index.html` is the story. Its figures are in `story/`: `story.js` mounts them as they come into view, `stepper.js` holds what stepped figures share, `estimate.js` the arithmetic of the demonstrations, `projection.js` and `worldmap.js` the maps (the world maps are Equal Earth, so that area is drawn truthfully), `plot.js` small SVG plots, and `figures/` one module per chapter.
+  - `explorer.html` is the data explorer: `app.js` the record's charts and the routing between the explorer's three parts, `lab.js` the experiments, `stations.js` the station view, `nav.js` the list of experiments, `ui.js` the pieces the phone layout shares.
+  - `methods.html` is the methods page; `story/page.js` fills in the few figures it quotes from the data files.
+  - Shared: `chart.js`, `map.js` and `heat.js` draw; `stats.js` and `gridmath.js` do the arithmetic; `tokens.css` holds the fonts and colour roles, `site.css` styles the story and the methods page, `styles.css` the explorer.
+- **The tests** (`tests/`): the pipeline on made-up inputs (`test_*.py`), and the pages' arithmetic and the review tool's logic under node (`*.test.mjs`).
+- **The review tool** (`review/`), described below. It is not part of the deployed site.
 
-`#lab`, `#how-it-works` and `#about` in the address open those views; `#lab-baseline`, `#part-3`, `#idea-trend` and the like open them at one section.
+### How the words are kept apart from the code
+
+All of the site's prose is in the three HTML files, not in JavaScript. Every piece of text has a stable `data-id`, every figure a `data-component` with a `data-label` and the `data-source` file that draws it, and every section a `data-section`. Numbers that a figure works out are `<span data-value="name">` inside the sentence that uses them, and the scripts change nothing else in the text. Where a figure's text depends on its state (which step is showing, which view is selected), each version is written out in the HTML with `data-when="group:state"` and the script only shows or hides it. So copy can be rewritten without touching a script, and a figure can be rebuilt without touching the copy.
+
+Colour means the same thing everywhere: blue is unadjusted observations, orange adjusted, green another group's published record, violet something estimated and not observed.
+
+Old addresses still work: `/#lab…` and `/#q-…` open the explorer, and `/#about` the methods page.
+
+## The editorial review tool
+
+`review/` is a private workspace for revising the site: it shows the real pages, lets you rewrite text in place, pin notes to figures at desktop, tablet or phone width, and export everything as a packet (Markdown for reading, JSON for the record) that can be handed to Claude to apply to the source. It never writes to the site's files. `wrangler.jsonc` deploys `public/` only, so the tool and any feedback in it are not part of the public site.
+
+```bash
+node review/serve.mjs      # http://localhost:8787/, reviewing public/ as it is on disk
+node review/build.mjs      # writes review/dist/, a self-contained copy to publish as a private artifact
+```
+
+`review/README.md` has the details: the modes, the packet format, how a later build is checked against earlier feedback, and what has not been verified.
 
 ## To rebuild the site's data
 
-`replicate.py` covers the three global results. `main.py` builds everything the site shows: every region, the monthly series, the coverage figures, the maps, the Lab's data and the published records for comparison.
+`replicate.py` covers the three global results. `main.py` builds everything the site shows: every region, the monthly series, the coverage figures, the maps, the data for the experiments and for the story, and the published records for comparison.
 
 ```bash
 python3 main.py
@@ -302,8 +337,9 @@ The link-preview picture (`public/share.png`) and the map's land outline (`publi
 ## Data sources
 
 - [GHCN-Monthly version 4](https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-monthly), NOAA National Centers for Environmental Information.
+- [GHCN-Daily](https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily), NOAA National Centers for Environmental Information: one station and one year, for the story's first figure.
 - [HadSST.4](https://www.metoffice.gov.uk/hadobs/hadsst4/), Met Office Hadley Centre. © British Crown copyright, Met Office, provided under the Open Government Licence v3.0.
 - [ICOADS 2° monthly summaries](https://psl.noaa.gov/data/gridded/data.coads.2deg.html), provided by NOAA PSL.
 - [GISTEMP v4](https://data.giss.nasa.gov/gistemp/), NASA Goddard Institute for Space Studies; [HadCRUT5](https://www.metoffice.gov.uk/hadobs/hadcrut5/) and [CRUTEM5](https://crudata.uea.ac.uk/cru/data/temperature/), Met Office Hadley Centre and the Climatic Research Unit, University of East Anglia. Shown for comparison.
 
-The papers that describe these datasets and the methods the site explains are listed, with links, under "Sources and further reading" on the site's [About page](https://simpletemp.alanjones.dev/#further-reading).
+The papers that describe these datasets and the methods the site explains are listed, with links, on the site's [methods page](https://simpletemp.alanjones.dev/methods.html#references).
