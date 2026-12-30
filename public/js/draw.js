@@ -186,6 +186,7 @@ const WHOLE_WORLD = { lonWest: -180, lonEast: 180, latSouth: -90, latNorth: 90 }
  *   oceanSites   [{lon, lat, platform}]
  *   stations     [{id, name, lon, lat, kind, labelled}]
  *   links        [[fromLon, fromLat, toLon, toLat], ...]: thin lines, e.g. from a withheld station to its neighbours
+ *   occupancy    {degrees, occupied(lonWest, latSouth)}: veil the cells of a grid that do not count
  *   regionLabels bool; equatorLabel text or null
  *   veil         {title, detail}: cover the map and say why
  *
@@ -305,6 +306,29 @@ export function drawWorld(canvas, options) {
       c.lineTo(...project(view.lonEast, lat));
       c.stroke();
     }
+  }
+
+  // Which cells of a grid count, drawn over whatever colours the land: cells left out are veiled and
+  // the cells that count are outlined.
+  if (options.occupancy) {
+    const { degrees, occupied } = options.occupancy;
+    const firstLon = Math.floor(view.lonWest / degrees) * degrees;
+    const firstLat = Math.floor((view.latSouth + 90) / degrees) * degrees - 90;
+    const kept = [];
+    for (let lon = firstLon; lon < view.lonEast; lon += degrees) {
+      for (let lat = firstLat; lat < view.latNorth; lat += degrees) {
+        const rect = box(lon, lat, degrees, degrees);
+        if (occupied(lon, lat)) kept.push(rect);
+        else {
+          c.fillStyle = 'rgba(247,244,235,.66)';
+          c.fillRect(...rect);
+        }
+        stroke(c, C.gridLine, 0.6);
+        c.strokeRect(...rect);
+      }
+    }
+    stroke(c, C.ink, 1.7);
+    for (const rect of kept) c.strokeRect(...rect);
   }
 
   if (options.regionLabels && w >= 400) {

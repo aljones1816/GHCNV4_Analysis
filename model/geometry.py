@@ -35,7 +35,8 @@ def wrap_longitude(lon):
 
 
 def inside_polygon(polygon, lon, lat):
-    """Even-odd test for points in a polygon given as [[lon, lat], ...]. No polygon crosses the date line."""
+    """Even-odd test for points in a polygon given as [[lon, lat], ...], with edges straight in longitude and
+    latitude. No polygon crosses the date line."""
     lon, lat = np.asarray(lon, dtype=float), np.asarray(lat, dtype=float)
     inside = np.zeros(np.broadcast(lon, lat).shape, dtype=bool)
     for (x1, y1), (x2, y2) in zip(polygon, polygon[1:] + polygon[:1]):
@@ -48,37 +49,48 @@ def inside_polygon(polygon, lon, lat):
     return inside
 
 
+def _one_degree_mask():
+    """Land on one-degree squares, south to north and west to east, and the landmass each square belongs to.
+
+    The coastlines in world.json are polygons with straight edges, some of
+    them slanted. Land is defined once, here: a one-degree square is land
+    when its centre lies inside a coastline. Everything else in the model
+    (stations, cell areas, the points the field is averaged over) reads this
+    mask, so no two parts of it can disagree about where the coast is. The
+    mask differs from the drawn outline by less than a degree, and by under
+    half a percent in area (checked in validate.py).
+    """
+    lat = np.arange(-89.5, 90, 1.0)
+    lon = np.arange(-179.5, 180, 1.0)
+    region = np.full((len(lat), len(lon)), -1)
+    for number, each in enumerate(WORLD['regions']):
+        region[inside_polygon(each['polygon'], lon[None, :], lat[:, None]) & (region < 0)] = number
+    area = cell_area_km2(lat - 0.5, lat + 0.5, 1.0)[:, None] * np.ones((1, 360))
+    return region >= 0, area, region
+
+
+_LAND_1DEG, _AREA_1DEG, _REGION_1DEG = _one_degree_mask()
+
+
+def _square_of(lon, lat):
+    """Row and column of the one-degree square holding each point (west and south edges belong)."""
+    row = np.clip(np.floor(np.asarray(lat, dtype=float) + 90), 0, 179).astype(int)
+    column = np.floor(wrap_longitude(lon) + 180).astype(int) % 360
+    return row, column
+
+
 def is_land(lon, lat):
     """True where a point lies on one of the four landmasses."""
-    result = np.zeros(np.broadcast(np.asarray(lon), np.asarray(lat)).shape, dtype=bool)
-    for region in WORLD['regions']:
-        result |= inside_polygon(region['polygon'], lon, lat)
-    return result
+    lon, lat = np.broadcast_arrays(np.asarray(lon, dtype=float), np.asarray(lat, dtype=float))
+    return _LAND_1DEG[_square_of(lon, lat)]
 
 
 def region_of(lon, lat):
     """Id of the landmass a point is on, or None at sea."""
-    for region in WORLD['regions']:
-        if bool(inside_polygon(region['polygon'], lon, lat)):
-            return region['id']
-    return None
+    number = int(_REGION_1DEG[_square_of(lon, lat)])
+    return WORLD['regions'][number]['id'] if number >= 0 else None
 
 
-def _one_degree_mask():
-    """Land mask on one-degree squares, south to north and west to east.
-
-    Every coastline in world.json runs along whole degrees, so each
-    one-degree square is entirely land or entirely ocean and sums over these
-    squares give exact land areas for any cell with whole-degree edges.
-    """
-    lat = np.arange(-89.5, 90, 1.0)
-    lon = np.arange(-179.5, 180, 1.0)
-    land = is_land(lon[None, :], lat[:, None])
-    area = cell_area_km2(lat - 0.5, lat + 0.5, 1.0)[:, None] * np.ones((1, 360))
-    return land, area
-
-
-_LAND_1DEG, _AREA_1DEG = _one_degree_mask()
 
 
 def land_area_km2(lat_south, lat_north, lon_west, lon_east):
@@ -86,6 +98,28 @@ def land_area_km2(lat_south, lat_north, lon_west, lon_east):
     rows = slice(int(round(lat_south + 90)), int(round(lat_north + 90)))
     columns = np.arange(int(round(lon_west + 180)), int(round(lon_east + 180))) % 360
     return float((_LAND_1DEG[rows][:, columns] * _AREA_1DEG[rows][:, columns]).sum())
+
+
+class CellAverage:
+    """Weights that average the points inside each cell into one value per cell.
+
+    `weights` is cells x points-per-cell, each row summing to one, or to zero
+    where the cell has none of the surface in question. The points of a cell
+    sit together in the point arrays, so `average @ values` (values being
+    points x anything) is a weighted sum within each block of points.
+    """
+
+    def __init__(self, weights):
+        self.weights = weights
+
+    @property
+    def has(self):
+        return self.weights.sum(axis=1) > 0
+
+    def __matmul__(self, values):
+        values = np.asarray(values)
+        cells, per_cell = self.weights.shape
+        return np.einsum('ck,ck...->c...', self.weights, values.reshape(cells, per_cell, *values.shape[1:]))
 
 
 @dataclass(frozen=True)
@@ -104,13 +138,13 @@ class Grid:
     land_lon: np.ndarray
     ocean_lat: np.ndarray
     ocean_lon: np.ndarray
-    # The points inside the cells, and the weights that average them into
-    # each cell's land part and ocean part (cells x points, rows sum to 1 or 0).
+    # The points inside the cells (one per one-degree square, cell by cell), and the weights that
+    # average them into each cell's land part and ocean part.
     point_lat: np.ndarray
     point_lon: np.ndarray
     point_is_land: np.ndarray
-    land_average: np.ndarray
-    ocean_average: np.ndarray
+    land_average: CellAverage
+    ocean_average: CellAverage
 
     @property
     def n_cells(self):
@@ -150,20 +184,17 @@ def build_grid(degrees=CELL_DEGREES, sub=SUBCELL_DEGREES):
     point_lon = (west[:, None, None] + offsets[None, None, :] + np.zeros((1, per_side, 1))).reshape(-1)
     point_area = cell_area_km2(point_lat - sub / 2, point_lat + sub / 2, sub)
     point_is_land = is_land(point_lon, point_lat)
-    point_cell = np.repeat(np.arange(len(area)), per_side * per_side)
 
     def averaging(select):
-        weights = np.zeros((len(area), len(point_lat)))
-        weights[point_cell[select], np.flatnonzero(select)] = point_area[select]
+        weights = np.where(select, point_area, 0.0).reshape(len(area), per_side * per_side)
         totals = weights.sum(axis=1, keepdims=True)
         with np.errstate(invalid='ignore', divide='ignore'):
-            return np.where(totals > 0, weights / totals, 0.0)
+            return CellAverage(np.where(totals > 0, weights / totals, 0.0))
 
     land_average, ocean_average = averaging(point_is_land), averaging(~point_is_land)
 
     def centre(average):
-        has = average.sum(axis=1) > 0
-        return np.where(has, average @ point_lat, np.nan), np.where(has, average @ point_lon, np.nan)
+        return np.where(average.has, average @ point_lat, np.nan), np.where(average.has, average @ point_lon, np.nan)
 
     land_lat, land_lon = centre(land_average)
     ocean_lat, ocean_lon = centre(ocean_average)

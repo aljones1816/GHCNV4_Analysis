@@ -115,3 +115,39 @@ test('every canvas has a text alternative and every figure says whether its data
   assert.match(story['earth.anomaly.source'], /^Real observations/);
   assert.match(story['earth.network.source'], /^Real station positions/);
 });
+
+test('every step of an experiment can be reached, by doing it or by skipping it', () => {
+  const page = read('index.html');
+  const script = read('js/story.js');
+  const attribute = (name) => [...page.matchAll(new RegExp(`data-${name}="([^"]+)"`, 'g'))].map((match) => match[1]);
+  const waitedFor = new Set([...attribute('after'), ...attribute('before')]);
+  const skippable = new Set(attribute('skip').flatMap((list) => list.split(' ')));
+  const discovered = new Set([...script.matchAll(/discover\(([^)]*)\)/g)]
+    .flatMap((match) => [...match[1].matchAll(/'([a-z]+-\d)'/g)].map((id) => id[1])));
+  assert.ok(waitedFor.size >= 10, 'the story has experiments');
+  for (const step of waitedFor) {
+    assert.ok(discovered.has(step), `no control in story.js completes the step "${step}"`);
+    // The last chart's invitation is a single button, which is its own shortcut.
+    if (step !== 'recon-1') assert.ok(skippable.has(step), `no skip button opens the step "${step}"`);
+  }
+  for (const step of [...skippable, ...discovered]) assert.ok(waitedFor.has(step), `"${step}" is completed but nothing waits for it`);
+  for (const list of attribute('do')) {
+    for (const selector of list.split(',')) {
+      const id = selector.match(/^#([a-z-]+)/);
+      if (id) assert.ok(page.includes(`id="${id[1]}"`), `skip presses ${selector}, which is not on the page`);
+    }
+  }
+  // Each invitation's prompt has its text, and each chapter with steps ends on a finding.
+  for (const key of ['story.try', 'story.next', 'story.skip', 'story.found']) assert.ok(CONTENT.story[key], key);
+});
+
+test('the story returns to its opening question and offers the three weighting patterns', () => {
+  const page = read('index.html');
+  for (const id of ['answer', 'weight-patterns', 'weight-compare', 'sea-map']) assert.ok(page.includes(`id="${id}"`), `#${id}`);
+  for (const target of ['chapter.answer', 'chapter.sea', 'figure.weighting-compare']) assert.ok(page.includes(`data-target="${target}"`), target);
+  const patterns = SCOPES.world.weighting.patterns;
+  assert.equal(patterns.order.length, 3);
+  for (const id of patterns.order) assert.ok(CONTENT.story[`figures.weighting.pattern.${id}`], `label for the ${id} pattern`);
+  assert.equal(patterns.canonical, SCOPES.manifest.canonicalScenario);
+  assert.match(CONTENT.story['closing.title'], /temperature of a planet/);
+});

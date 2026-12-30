@@ -278,6 +278,53 @@ def weighting_figure(world, series, year=STORY_YEARS['examples']):
     }
 
 
+# The weighting experiment is repeated on three versions of the long-term change, in this order.
+WEIGHTING_PATTERNS = ('even-warming', CANONICAL.id, 'strong-gradient')
+
+
+def weighting_patterns(worlds, all_series, found, year=STORY_YEARS['examples']):
+    """The weighting figure's numbers under three patterns of long-term change.
+
+    The network, the weather and the methods are the same in all three; only
+    how the long-term change is spread over the surface differs. For each:
+    the change built into every land cell (the premise, a model input), the
+    two averages in the example year, and their trends since 1950 beside the
+    known trend of the whole land.
+    """
+    index = year - FIRST_YEAR
+    patterns = []
+    for scenario_id in WEIGHTING_PATTERNS:
+        world, land, metrics = worlds[scenario_id], all_series[scenario_id]['land'], found[scenario_id]['series']
+        grid = world.grid
+        built_in = grid.land_average @ world.field.signal_pattern(grid.point_lat, grid.point_lon, 'land')
+        cells = np.flatnonzero(grid.land_area > 0)
+        stations, gridded = (metrics[key]['late']['againstWholeDomain'] for key in ('land.stations', 'land.gridded'))
+        patterns.append({
+            'id': scenario_id,
+            'stationMeanC': num(land['stations']['estimate'][index], 2),
+            'areaWeightedC': num(land['gridded']['estimate'][index], 2),
+            'gapC': num(land['stations']['estimate'][index] - land['gridded']['estimate'][index], 2),
+            'coverage': num(land['gridded']['coverage'][index], 4),
+            'builtIn': {
+                'firstYear': FIRST_YEAR, 'lastYear': LAST_YEAR, 'cellDegrees': CELL_DEGREES,
+                'leastC': num(built_in[cells].min(), 1), 'mostC': num(built_in[cells].max(), 1),
+                'cells': [{'lonWest': int(grid.lon_west[i]), 'latSouth': int(grid.lat_south[i]),
+                           'changeC': num(built_in[i], 2)} for i in cells],
+            },
+            'since1950': {
+                'firstYear': stations['firstYear'], 'lastYear': stations['lastYear'],
+                'knownCPerCentury': num(stations['trendReferenceCPerCentury'], 2),
+                'stationMeanCPerCentury': num(stations['trendEstimateCPerCentury'], 2),
+                'areaWeightedCPerCentury': num(gridded['trendEstimateCPerCentury'], 2),
+                'stationMeanErrorCPerCentury': num(stations['trendErrorCPerCentury'], 2),
+                'areaWeightedErrorCPerCentury': num(gridded['trendErrorCPerCentury'], 2),
+            },
+        })
+    return {'year': year, 'order': list(WEIGHTING_PATTERNS), 'canonical': CANONICAL.id,
+            'scaleC': num(max(each['builtIn']['mostC'] for each in patterns), 1),
+            'byId': {each['id']: each for each in patterns}}
+
+
 def grid_shift_figure(world, year=STORY_YEARS['examples']):
     shifts = [gridded_snapshot(world, year, shift) for shift in range(TEACHING_GRID_DEGREES)]
     values = [each['areaWeightedC'] for each in shifts]
@@ -456,8 +503,9 @@ def scenario_summary(all_found, period='late'):
     return rows
 
 
-def story_file(world, series, found, recovery, all_found):
+def story_file(world, series, found, recovery, all_found, worlds, all_series):
     story = story_block(world, series, found)
+    story['weighting']['patterns'] = weighting_patterns(worlds, all_series, all_found)
     story['homogenization']['trials'] = step_trials(recovery)
     story['withheld']['wholeRecord'] = withheld_summary(found)
     story['reconstruction']['scenarios'] = scenario_summary(all_found)
@@ -635,7 +683,8 @@ def manifest_file(files, grid):
             'fieldIntegration': {'degrees': SUBCELL_DEGREES},
             'teaching': {'degrees': TEACHING_GRID_DEGREES},
         },
-        'maskPolicy': 'fractional: land area of a cell is summed exactly from one-degree squares, each wholly land or ocean; a cell holds its west and south edges',
+        'maskPolicy': 'a one-degree square is land when its centre lies inside a coastline; land area of a cell is summed exactly from those squares, so cells are fractional; a cell holds its west and south edges',
+        'landShare': num(TOTAL_LAND_KM2 / SPHERE_AREA_KM2, 4),
         'quantities': {'land': 'near-surface air temperature', 'ocean': 'sea surface temperature',
                        'global': 'land air temperature anomaly over land and sea surface temperature anomaly over ocean, weighted by area'},
         'entities': {
@@ -669,7 +718,7 @@ def generate():
     recovery = step_recovery(canonical)
     gaps = missingness_effect(canonical)
 
-    story = story_file(canonical, all_series[CANONICAL.id], found[CANONICAL.id], recovery, found)
+    story = story_file(canonical, all_series[CANONICAL.id], found[CANONICAL.id], recovery, found, worlds, all_series)
     files = {
         'story.json': encode(story),
         'explorer.json': encode(explorer_file(canonical, all_series[CANONICAL.id], all_series)),
