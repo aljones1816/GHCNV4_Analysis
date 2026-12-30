@@ -153,10 +153,18 @@ def anomaly_figure(world, year=STORY_YEARS['network'], ids=('WP', 'EP', 'LF', 'N
                 'absoluteC': num(recorded[chosen][:, common].mean(axis=1).mean(), 2),
                 'anomalyC': num(anomalies[chosen][:, common].mean(axis=1).mean(), 2)}
 
+    with_all, without = means(lambda site_id: True), means(lambda site_id: site_id != newcomer)
     return {
         'year': year, 'monthsUsed': [int(m) + 1 for m in np.flatnonzero(common)], 'monthCount': int(common.sum()),
         'referencePeriod': list(REFERENCE_PERIOD), 'newcomer': newcomer, 'stations': stations,
-        'withAll': means(lambda site_id: True), 'withoutNewcomer': means(lambda site_id: site_id != newcomer),
+        'withAll': with_all, 'withoutNewcomer': without,
+        # What adding the newcomer does to each mean, from the unrounded means.
+        'effectOfNewcomer': {
+            'absoluteC': num(recorded[:, common].mean(axis=1).mean()
+                             - recorded[[row for row, each in enumerate(ids) if each != newcomer]][:, common].mean(), 2),
+            'anomalyC': num(anomalies[:, common].mean(axis=1).mean()
+                            - anomalies[[row for row, each in enumerate(ids) if each != newcomer]][:, common].mean(), 2),
+        },
     }
 
 
@@ -395,7 +403,8 @@ def reconstruction_figure(series, found):
         block[domain] = series_block(series, domain)
     block['metrics'] = {}
     for key, entry in found['series'].items():
-        block['metrics'][key] = {
+        domain, estimator = key.split('.')
+        block['metrics'].setdefault(domain, {})[estimator] = {
             'coverageMean': num(entry['coverageMean'], 4), 'coverage1995': num(entry['coverage1995'], 4),
             **{period: {against: None if each is None else {name: (num(value, 3) if isinstance(value, float) else value)
                                                              for name, value in each.items()}
@@ -405,7 +414,57 @@ def reconstruction_figure(series, found):
     return block
 
 
-def story_file(world, series, found):
+def step_trials(recovery):
+    """How often a step of known size, added to one station at a time, was found."""
+    return {
+        'stationsTestable': len(recovery['stationsTestable']),
+        'stationsNotTestable': list(recovery['stationsNotTestable']),
+        'bySize': [{'sizeC': float(size), 'trials': each['trials'], 'found': each['detected'],
+                    'meanAbsoluteErrorC': num(each['meanAbsoluteErrorC'], 2)}
+                   for size, each in recovery['bySize'].items()],
+    }
+
+
+def withheld_summary(found):
+    """Withheld-station error over the whole record, monthly, from the validation."""
+    withheld = found['withheld']
+    overall = withheld['overall']
+    never = [row['id'] for row in withheld['stations'] if row['monthsEstimated'] == 0]
+    return {
+        'unit': 'monthly anomaly',
+        'months': None if overall is None else overall['months'],
+        'rmseC': None if overall is None else num(overall['rmseC'], 2),
+        'networkMeanRmseC': None if overall is None else num(overall['rmseOfNetworkMeanC'], 2),
+        'noAnomalyRmseC': None if overall is None else num(overall['rmseOfZeroC'], 2),
+        'stationsNeverEstimable': never,
+    }
+
+
+def scenario_summary(all_found, period='late'):
+    """Each scenario's land trend error since 1950 against the whole land, for the story's closing comparison."""
+    rows = {}
+    for each in SCENARIOS:
+        series = all_found[each.id]['series']
+        spatial, stations = (series[key][period]['againstWholeDomain'] for key in ('land.spatial', 'land.stations'))
+        rows[each.id] = {
+            'name': each.name,
+            'firstYear': spatial['firstYear'], 'lastYear': spatial['lastYear'],
+            'trueTrendCPerCentury': num(spatial['trendReferenceCPerCentury'], 2),
+            'spatial': {'trendErrorCPerCentury': num(spatial['trendErrorCPerCentury'], 2), 'rmseC': num(spatial['rmseC'], 3)},
+            'stations': {'trendErrorCPerCentury': num(stations['trendErrorCPerCentury'], 2), 'rmseC': num(stations['rmseC'], 3)},
+        }
+    return rows
+
+
+def story_file(world, series, found, recovery, all_found):
+    story = story_block(world, series, found)
+    story['homogenization']['trials'] = step_trials(recovery)
+    story['withheld']['wholeRecord'] = withheld_summary(found)
+    story['reconstruction']['scenarios'] = scenario_summary(all_found)
+    return story
+
+
+def story_block(world, series, found):
     return {
         'meta': meta_block(world.scenario.id),
         'world': world_description(world.grid),
@@ -610,7 +669,7 @@ def generate():
     recovery = step_recovery(canonical)
     gaps = missingness_effect(canonical)
 
-    story = story_file(canonical, all_series[CANONICAL.id], found[CANONICAL.id])
+    story = story_file(canonical, all_series[CANONICAL.id], found[CANONICAL.id], recovery, found)
     files = {
         'story.json': encode(story),
         'explorer.json': encode(explorer_file(canonical, all_series[CANONICAL.id], all_series)),
