@@ -92,13 +92,25 @@ async function simpleWorld() {
     });
   }
   if (world) {
-    // How far above the truth each world's reconstruction runs in its early decades.
-    const early = (name) => {
-      const { series, truth } = world.scenarios[name];
-      const errors = series.planet_filled.slice(0, 40).map((value, i) => (value === null ? null : value - truth.planet[i])).filter((value) => value !== null);
-      return degrees(errors.reduce((sum, value) => sum + value, 0) / errors.length);
-    };
-    fill(Object.fromEntries(['canonical', 'flat', 'cooling', 'breaks'].map((name) => [`sw-early-${name}`, early(name)])));
+    // The first thermometer south of the equator, and the reconstruction re-run without its faults
+    // and without any change of instrument.
+    const lone = world.story.lone_station;
+    const move = lone.events.find((event) => event.kind === 'relocation');
+    const run = (name) => lone.runs[name].planet_filled;
+    fill({
+      'sw-lone-station': world.stations.name[lone.station],
+      'sw-lone-first': String(lone.first_year),
+      'sw-lone-until': String(lone.alone_until),
+      'sw-lone-share': `${Math.round(lone.share_percent.land[lone.first_year - 1])}%`,
+      'sw-lone-move-year': move ? String(move.year) : '',
+      'sw-lone-move-shift': move ? `${Math.abs(move.shift_c).toFixed(1)} °C` : '',
+      'sw-early-published': degrees(run('published').early_error, true),
+      'sw-early-fixed': degrees(run('station_faults_removed').early_error, true),
+      'sw-early-instruments': degrees(run('no_instrument_changes').early_error, true),
+      'sw-miss-published': degrees(run('published').rmse),
+      'sw-miss-fixed': degrees(run('station_faults_removed').rmse),
+      'sw-miss-instruments': degrees(run('no_instrument_changes').rmse),
+    });
   }
   if (!world || !checks || checks.model_version !== world.model_version) return;
   const runs = checks.seeds.length;
@@ -112,9 +124,9 @@ async function simpleWorld() {
       degrees(score.trend_error_mean, true), degrees(score.trend_error_worst, true),
     ];
   }));
-  rows(document.getElementById('sw-ladder-rows'), RECORDS.filter(([id]) => checks.scenarios.canonical[id] && world.scores[id]).map(([id, name]) => {
+  rows(document.getElementById('sw-ladder-rows'), RECORDS.filter(([id]) => checks.scenarios.canonical[id]?.common_rmse_mean != null && world.scores[id]?.common).map(([id, name]) => {
     const score = checks.scenarios.canonical[id];
-    return [named(name, score), degrees(world.scores[id].rmse), degrees(score.rmse_mean), degrees(score.rmse_max)];
+    return [named(name, score), degrees(world.scores[id].common.rmse), degrees(score.common_rmse_mean), degrees(score.common_rmse_max)];
   }));
 }
 

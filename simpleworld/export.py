@@ -30,6 +30,7 @@ def _score(score):
     if score is None:
         return None
     return {key: ([None if v is None else round(v, 4) for v in value] if isinstance(value, list)
+                  else _score(value) if isinstance(value, dict)
                   else round(value, 4) if isinstance(value, float) else value) for key, value in score.items()}
 
 
@@ -114,6 +115,7 @@ def core(world, results):
             'correlations': story.correlations(world, results),
             'withheld': story.withheld(world, results),
             'ocean': story.ocean_history(world, results),
+            'lone_station': story.lone_station(world, results),
         },
     }
 
@@ -138,9 +140,9 @@ def fields(world, results):
 
 
 def station_series(world, results):
-    """Every station year by year: what it recorded, as anomalies before and after homogenization, and the truth at its location."""
+    """Every station year by year: what it recorded, as anomalies before and after homogenization, and the true air temperature at its location."""
     s = world.stations
-    truth_here = yearly(reference(world, s.field_c))
+    truth_here = yearly(reference(world, s.place_c()))
     return {
         'schema': SCHEMA, 'fingerprint': world.fingerprint, 'years': world.years,
         'unit': 'hundredths of a degree C; null where there is no value',
@@ -195,9 +197,14 @@ def validate(seeds, log=print):
                 continue
             column = lambda key: [each[key] for each in scored]
             trend_error = np.array(column('trend_c_per_century')) - np.array(column('true_trend_c_per_century'))
+            shared = [each['common']['rmse'] for each in scored if each.get('common')]
             table[name][record] = {
                 # In how many of the runs the record had a value at all; the rest of the row is over those runs only.
                 'runs': len(scored),
+                # The typical miss over the years that every record of the same surface has, which is what lets
+                # one record be compared with another.
+                'common_rmse_mean': round(float(np.mean(shared)), 4) if shared else None,
+                'common_rmse_max': round(float(np.max(shared)), 4) if shared else None,
                 'rmse_mean': round(float(np.mean(column('rmse'))), 4), 'rmse_max': round(float(np.max(column('rmse'))), 4),
                 'bias_mean': round(float(np.mean(column('bias'))), 4),
                 'trend_error_mean': round(float(trend_error.mean()), 4),

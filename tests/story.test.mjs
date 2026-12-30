@@ -299,6 +299,30 @@ test('every figure on the story page has a function that draws it, and says whic
   }
 });
 
+test('records of one surface are scored over the same years, so the story’s table compares like with like', { skip: !haveWorld }, () => {
+  const world = read('simpleworld');
+  const surface = (id) => (id.startsWith('ocean') ? 'ocean' : id.startsWith('planet') || id.endsWith('as_planet') ? 'planet' : 'land');
+  const spans = {};
+  for (const [id, score] of Object.entries(world.scores)) {
+    assert.ok(score.common, `${id} has no score over shared years`);
+    (spans[surface(id)] ||= new Set()).add(`${score.common.first_year}+${score.common.years}`);
+    assert.ok(score.common.years <= score.years, id);
+  }
+  for (const [name, found] of Object.entries(spans)) assert.equal(found.size, 1, `${name} records are scored over different years`);
+  // The repeat runs about the lone southern station start from the published record's own score.
+  const lone = world.story.lone_station;
+  for (const [id, score] of Object.entries(lone.runs.published)) close(score.rmse, world.scores[id].common.rmse, 1e-3);
+  assert.ok(world.stations.lat[lone.station] < 0);
+  assert.ok(lone.alone_until >= lone.first_year);
+});
+
+test('every Simple World number the methods page quotes is filled by its script', () => {
+  const page = readFileSync(new URL('../public/methods.html', import.meta.url), 'utf8');
+  const script = readFileSync(new URL('../public/story/page.js', import.meta.url), 'utf8');
+  const wanted = new Set([...page.matchAll(/data-value="(sw-[a-z-]+)"/g)].map((match) => match[1]));
+  for (const name of wanted) assert.ok(script.includes(`'${name}'`), `the methods page quotes ${name}, which nothing fills`);
+});
+
 test('the validation file belongs to this model and says how many runs each row rests on', { skip: !(haveWorld && have('simpleworld-validation')) }, () => {
   const world = read('simpleworld');
   const checks = read('simpleworld-validation');
@@ -309,6 +333,7 @@ test('the validation file belongs to this model and says how many runs each row 
     for (const [record, score] of Object.entries(records)) {
       assert.ok(score.runs >= 1 && score.runs <= checks.seeds.length, `${name} ${record}`);
       assert.ok(score.rmse_max >= score.rmse_mean - 1e-9, `${name} ${record}`);
+      if (score.common_rmse_mean !== null) assert.ok(score.common_rmse_max >= score.common_rmse_mean - 1e-9, `${name} ${record}`);
     }
   }
 });

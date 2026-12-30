@@ -180,15 +180,16 @@ export async function createSimple(root) {
     byId('simple-record-sub').textContent = `${scenario.title}. ${surface.name}, yearly, in °C ${state.difference ? 'above or below the true average' : `from the average of years ${world.baseline.join('–')}`}. ${scenario.stations_used} of ${scenario.station_count} stations used.`;
 
     byId('simple-record-table').replaceChildren(table(
-      ['Record', 'From year', 'Typical miss', 'Average miss', 'Trend a century', 'True trend'],
+      ['Record', 'From year', 'Typical miss', 'Typical miss, shared years', 'Average miss', 'Trend a century', 'True trend'],
       methods.map((method) => (method.score ? [
         method.name,
         String(method.score.first_year),
         plain(method.score.rmse),
+        method.score.common ? plain(method.score.common.rmse) : '–',
         signed(method.score.bias),
         signed(method.score.trend_c_per_century),
         signed(method.score.true_trend_c_per_century),
-      ] : [method.name, 'No value', '–', '–', '–', '–'])),
+      ] : [method.name, 'No value', '–', '–', '–', '–', '–'])),
     ));
     // A record with no value in any year is a result too, and is said, not hidden.
     const empty = methods.filter((method) => !method.score && !method.values.some(isNumber));

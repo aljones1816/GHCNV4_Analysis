@@ -181,13 +181,17 @@ export async function swLadder(figure, { load }) {
   const world = await load('simpleworld');
   const values = {};
   const shares = {};
-  const longest = Math.max(...Object.values(world.scores).map((score) => score.rmse));
-  for (const [id, score] of Object.entries(world.scores)) {
+  // Each record over the years that every record of the same surface has, so that the rows can be compared.
+  const common = Object.entries(world.scores).map(([id, score]) => [id, score.common]);
+  const longest = Math.max(...common.map(([, score]) => score.rmse));
+  for (const [id, score] of common) {
     values[`${id}-miss`] = plain(score.rmse, 2);
     values[`${id}-trend`] = signed(score.trend_c_per_century, 2);
     values[`${id}-true`] = signed(score.true_trend_c_per_century, 2);
     shares[id] = score.rmse / longest;
   }
+  values['land-first'] = world.scores.land_filled.common.first_year;
+  values['ocean-first'] = world.scores.ocean_corrected.common.first_year;
   fill(figure, values);
   bars(figure, shares);
   return null;

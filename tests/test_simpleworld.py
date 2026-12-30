@@ -282,6 +282,45 @@ class KnownAnswer(unittest.TestCase):
         _, results = world('canonical')
         scores = results['scores']
         self.assertGreater(scores['naive_absolute']['rmse'], 2 * scores['land_filled']['rmse'])
+        # And still clearly worse over the years that every land record has.
+        self.assertGreater(scores['naive_absolute']['common']['rmse'], 1.5 * scores['land_filled']['common']['rmse'])
+
+    def test_records_of_one_surface_are_also_scored_over_the_same_years(self):
+        _, results = world('canonical')
+        scores, series = results['scores'], results['series']
+        for surface in ('land', 'ocean', 'planet'):
+            names = [name for name in series if name.startswith(surface) or (surface == 'land' and name.startswith('naive'))]
+            spans = {(scores[name]['common']['first_year'], scores[name]['common']['years']) for name in names}
+            self.assertEqual(len(spans), 1, surface)
+            # The shared years are a subset of each record's own.
+            for name in names:
+                self.assertLessEqual(scores[name]['common']['years'], scores[name]['years'])
+                self.assertAlmostEqual(scores[name]['common']['true_trend_c_per_century'],
+                                       scores[names[0]]['common']['true_trend_c_per_century'])
+
+    def test_the_lone_southern_station_is_weighed_and_its_reruns_change_only_what_they_say(self):
+        from simpleworld import story
+        built, results = world('canonical')
+        lone = story.lone_station(built, results)
+        s = built.stations
+        self.assertLess(s.lat[lone['station']], 0)
+        self.assertEqual(lone['first_year'], int(s.opened[lone['station']]) // 12 + 1)
+        # While it is alone it is the whole southern half of the land record: the south's share of the land.
+        grid = built.grid
+        south_share = 100 * grid.land_area[grid.lat < 0].sum() / grid.land_area.sum()
+        alone = lone['share_percent']['land'][lone['first_year'] - 1:lone['alone_until']]
+        np.testing.assert_allclose(alone, south_share, atol=0.1)
+        self.assertLess(lone['share_percent']['land'][lone['alone_until']], south_share / 2)
+        # The published run is scored here exactly as everywhere else.
+        for name, score in lone['runs']['published'].items():
+            self.assertAlmostEqual(score['rmse'], results['scores'][name]['common']['rmse'], places=3)
+
+    def test_the_truth_at_a_station_is_the_air_there_without_site_or_instrument(self):
+        built, _ = world('canonical')
+        s = built.stations
+        np.testing.assert_allclose(s.place_c() + s.site_effect_c, s.actual_c)
+        # It differs from the smooth field by the weather only that spot feels.
+        self.assertAlmostEqual(float(np.std(s.place_c() - s.field_c)), built.config['climate']['local_c'], delta=0.01)
 
     def test_removing_steps_brings_the_land_record_closer_to_the_truth(self):
         for name in ('canonical', 'breaks'):

@@ -6,13 +6,17 @@ the canonical world picks the same examples, and a different world would give
 the same story about different places.
 """
 
+import copy
+import dataclasses
+
 import numpy as np
 
+from scripts.combined_grid import blend_by_area
 from scripts.story_data import MAX_NEIGHBOURS, RADIUS_KM, leave_one_out
 from simpleworld.config import RADIUS_KM as PLANET_RADIUS_KM
 from simpleworld.geography import distance_km
 from simpleworld.network import METHODS
-from simpleworld.reconstruct import reference, yearly
+from simpleworld.reconstruct import average, filled, gridded, reconstruct, reference, yearly
 
 # Chapter 4 compares two boxes of the same area. The crowded one is found by rule;
 # the other is this stretch of Quadra, which holds the continent's one northern
@@ -142,7 +146,7 @@ def relocation(world, results):
     event, near, distance = best
     station, year = event['station'], event['month'] // 12
     found = [each for each in results['breaks'] if each['station'] == station and abs(each['year'] - event['month'] / 12) <= 2]
-    truth_here = yearly(reference(world, s.field_c[:, [station]]))[:, 0]
+    truth_here = yearly(reference(world, s.place_c()[:, [station]]))[:, 0]
     return {
         'station': int(station),
         'year': year + 1, 'month': int(event['month'] % 12) + 1,
@@ -242,15 +246,16 @@ def withheld(world, results):
     The estimate is the one the site uses for Earth's stations (the nearest
     eight within 1,200 km, weighted by distance), made from the homogenized
     records over the last forty years. Each station's miss is measured
-    twice: against what the station recorded, and against the true field at
-    its location, which no reading on Earth can be compared with. Six
+    twice: against what the station recorded, and against the true air
+    temperature at its location (the field plus the weather only that spot
+    feels), which no reading on Earth can be compared with. Six
     stations are shown in full: those at the 5th, 25th, 50th, 75th, 95th and
     100th percentile of distance to the nearest neighbour.
     """
     s = world.stations
     first_year, shown_years = 111, (121, 140)
     table = results['adjusted_anomalies'][(first_year - 1) * 12:].T          # stations x months
-    truth_table = reference(world, s.field_c)[(first_year - 1) * 12:].T
+    truth_table = reference(world, s.place_c())[(first_year - 1) * 12:].T
     share = np.isfinite(table).mean(axis=1)
     candidates, targets = np.flatnonzero(share >= 0.5), np.flatnonzero(share >= 0.9)
     records = [record for record in leave_one_out(table, s.lat, s.lon, targets, candidates) if np.isfinite(record['rmse'])]
@@ -318,4 +323,78 @@ def ocean_history(world, results):
         # Where readings were ever made: each visited fine box, the year it was first visited, and whether a buoy sits there.
         'boxes': {'lat': [int(v) for v in ocean.lat], 'lon': [int(v) for v in ocean.lon],
                   'first_year': [int(v) for v in first_seen], 'lane': [int(v) for v in ocean.lane], 'buoy': [int(v) for v in buoy]},
+    }
+
+
+LONE_RECORDS = ('naive_anomaly', 'land_raw', 'land_homogenized', 'land_filled', 'planet_filled')
+EARLY_YEARS = 40
+
+
+def lone_station(world, results):
+    """Chapter 7: what one thermometer can do to the record. The first one south of the equator.
+
+    For years it is all that is known of the land in its half of the planet,
+    so the record leans on it, and it has no neighbour near enough to be
+    checked against. To see how much of the record's error is its doing, the
+    whole reconstruction is run twice more: once with the effects of this one
+    station's site and instrument taken out of its readings, and once with
+    every station's change of instrument taken out instead. Nothing else
+    differs between the runs, and each is scored over the same years.
+    """
+    s, grid = world.stations, world.grid
+    # The years in which one box is all the land record has south of the equator, and the station in that box.
+    southern = np.isfinite(results['boxes']['land_raw'][:, grid.lat < 0]).sum(axis=1)
+    first_year = int(np.argmax(southern > 0)) + 1
+    alone_until = first_year + int(np.argmax(southern[first_year - 1:] != 1)) - 1
+    opened = np.where(s.lat < 0, s.opened, np.inf)
+    station = int(np.argmin(opened))
+
+    # Its share of each record: what a degree more at this station alone, before the reference years, adds to the average.
+    start = (world.config['baseline'][0] - 1) * 12
+    warmer = s.recorded_c.copy()
+    warmer[:start, station] += 1.0
+    boxes = filled(world, gridded(world, warmer, s.lat, s.lon), grid.land_area)
+    base = filled(world, results['boxes']['land_raw'], grid.land_area)
+    sea = results['boxes']['ocean_filled']
+    share = {
+        'land': average(world, boxes, grid.land_area) - average(world, base, grid.land_area),
+        'planet': average(world, blend_by_area(boxes, sea, grid.land_area, grid.ocean_area), grid.area)
+                  - average(world, blend_by_area(base, sea, grid.land_area, grid.ocean_area), grid.area),
+    }
+
+    def rerun(recorded):
+        other = copy.copy(world)
+        other.stations = dataclasses.replace(s, recorded_c=recorded)
+        return reconstruct(other)
+
+    own_faults = np.zeros_like(s.recorded_c)
+    own_faults[:, station] = s.site_effect_c[:, station] + s.instrument_effect_c[:, station]
+    runs = {'published': results, 'station_faults_removed': rerun(s.recorded_c - own_faults),
+            'no_instrument_changes': rerun(s.recorded_c - s.instrument_effect_c)}
+    shared = np.all([np.isfinite(run['series'][name]) for run in runs.values() for name in LONE_RECORDS], axis=0)
+    years = np.flatnonzero(shared)
+    early = shared & (np.arange(world.years) < EARLY_YEARS)
+
+    def scored(run):
+        table = {}
+        for name in LONE_RECORDS:
+            known = run['truth'][run['against'][name]]
+            error = run['series'][name] - known
+            table[name] = {
+                'rmse': round(float(np.sqrt(np.mean(error[shared] ** 2))), 4),
+                'trend_error_c_per_century': round(float(100 * np.polyfit(years, error[shared], 1)[0]), 4),
+                'early_error': round(float(error[early].mean()), 4),
+            }
+        return table
+
+    return {
+        'station': station, 'first_year': first_year, 'alone_until': alone_until,
+        'events': [{'year': event['month'] // 12 + 1, 'kind': event['kind'], 'shift_c': round(event['shift_c'], 3),
+                    'documented': bool(event['documented'])} for event in s.events if event['station'] == station],
+        # The steps the method removed from its record: none, if nothing was near enough to compare it with.
+        'breaks_found': sum(1 for each in results['breaks'] if each['station'] == station),
+        'share_percent': {key: rounded(np.where(np.arange(world.years) < start // 12, 100 * values, np.nan), 1)
+                          for key, values in share.items()},
+        'scored_years': [int(years[0]) + 1, int(years[-1]) + 1], 'early_years': [int(years[0]) + 1, EARLY_YEARS],
+        'runs': {name: scored(run) for name, run in runs.items()},
     }

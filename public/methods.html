@@ -102,8 +102,8 @@
         <p data-id="sw-p1">
           Simple World is a simulated planet. A program generates its temperature at every place
           and month for 150 years, then generates the thermometers that measure it, with the
-          faults real thermometers have. The reconstruction is given only what the thermometers
-          recorded. Because the program also knows the temperature that was really there, the
+          faults real thermometers have. The reconstruction is given what the thermometers
+          recorded and, where one was kept, the dates in a station’s logbook. Because the program also knows the temperature that was really there, the
           reconstruction can be compared with the right answer, which is never possible on
           Earth.
         </p>
@@ -162,7 +162,8 @@
           sum of separate parts: the field at its location, local weather that no neighbour
           shares, the effect of its site, the bias of its instrument, and measurement noise.
           Some months are missing. Stations move, which changes their height and exposure;
-          every station changes instrument once, to one that reads slightly colder; some sit in
+          every station open in years 78 to 91 changes instrument once in those years, to one that
+          reads slightly colder; some sit in
           towns that warm slowly for local reasons. Six in ten of the moves and instrument
           changes are written in a station’s logbook. The reconstruction may read the logbook’s
           dates. It never sees the size of any change.
@@ -197,9 +198,9 @@
           intending it, so that the method wins. Four things guard against that.
         </p>
         <ul data-component="sw-honest-list" data-label="List: safeguards against a rigged test">
-          <li data-id="sw-honest-seed">The method was developed on a world made with a different random seed. The story’s world (seed <span data-value="sw-seed">1816</span>) was run afterwards, and the method’s settings were not changed in response to it.</li>
+          <li data-id="sw-honest-seed">The method was developed while running the story’s world (seed <span data-value="sw-seed">1816</span>), so that world by itself is not an independent test of it. The worlds made with other seeds, in the table below, were first run after the method was finished, and the method has not been changed since.</li>
           <li data-id="sw-honest-examples">The story’s examples are picked from the generated history by rules written in the code: the first station to open, the documented move with the largest effect among those with neighbours close enough, stations spaced evenly by isolation. None was chosen for how its figure turned out.</li>
-          <li data-id="sw-honest-results">Results are reported as they came out, including the unflattering ones. Dividing the land into boxes barely improves on a plain average of anomalies in this world. The record with no corrections at all has almost exactly the right trend, because two opposite biases cancel. The finished record’s trend over its whole length is too low, because its first decades are too warm.</li>
+          <li data-id="sw-honest-results">Results are reported as they came out, including the unflattering ones. Dividing the land into boxes and weighting them by area makes the land record slightly worse than a plain average of anomalies in this world. Over the other runs in the second table below, the two come out level on average. The record with no corrections at all has almost exactly the right trend, because two opposite biases cancel. The finished record’s trend over its whole length is too low, because its first decades are too warm.</li>
           <li data-id="sw-honest-others">The same method, unchanged, is run on six other kinds of world, including one with no long-term change and one that cools, and on several random versions of each. The table below gives every result.</li>
         </ul>
 
@@ -210,7 +211,7 @@
           estimated) was run on each. Typical miss is the root-mean-square difference between
           the reconstructed and true yearly average of the planet. Trend error is the
           reconstructed trend minus the true one, in °C a century, over the years the record
-          covers.
+          covers. Every run of a kind of world has its own stations, faults and weather.
         </p>
         <div class="table-wrap" data-component="sw-validation-table" data-label="Table: the method on seven kinds of world">
           <table class="figures">
@@ -235,25 +236,46 @@
           </table>
         </div>
         <p data-id="sw-validation-bias">
-          The trend error is negative, or nil, in every row. The method’s early decades come out
-          too warm, even in a world with no change at all. The three versions of the story’s
-          world that share stations and weather show where that comes from. Up to year 40 the
-          reconstruction runs <span data-value="sw-early-canonical">0.20 °C</span> too warm in
-          the warming world, <span data-value="sw-early-flat">0.18 °C</span> in the world with no
-          change and <span data-value="sw-early-cooling">0.15 °C</span> in the cooling one, so
-          little of it depends on which way the planet is heading. In the world with larger
-          station faults it is <span data-value="sw-early-breaks">0.37 °C</span>. That points to
-          station shifts the method failed to remove, and above all to the change of
-          instrument. Every station changes, within the same fifteen years, to an instrument
-          that reads colder. A comparison between neighbours cannot see a change the neighbours
-          share, so the method removes it only where a logbook gives the date. This is a known
-          weakness of the approach, and a reason the groups that publish records of Earth study
-          network-wide changes of instrument and practice separately.
+          The trend error is negative, or nil, in every row: the early decades tend to come out
+          too warm. In the story’s world the first cause is one station.
+          <span data-value="sw-lone-station">Torcrest</span>, on an island, is the only land thermometer south of
+          the equator from year <span data-value="sw-lone-first">14</span> to year <span data-value="sw-lone-until">29</span>.
+          Because the two halves of the planet are averaged separately, it carries
+          <span data-value="sw-lone-share">35%</span> of the land record in those years. It was moved in year
+          <span data-value="sw-lone-move-year">71</span>, which changed its readings by
+          <span data-value="sw-lone-move-shift">0.9 °C</span>; no logbook records the move, and no neighbour is
+          near enough for the method to find it. Every earlier year of its record is too warm by
+          that much.
+        </p>
+        <p data-id="sw-validation-bias-2">
+          The model measures this by running the reconstruction twice more
+          (<code>lone_station</code> in <code>simpleworld/story.py</code>). Up to year 40 the
+          reconstruction of the planet runs <span data-value="sw-early-published">+0.20 °C</span> from the truth
+          as published, <span data-value="sw-early-fixed">−0.02 °C</span> with that one station’s faults taken
+          out of its readings, and <span data-value="sw-early-instruments">+0.12 °C</span> with every station’s
+          change of instrument taken out instead. The typical miss over the whole record is
+          <span data-value="sw-miss-published">0.14 °C</span>, <span data-value="sw-miss-fixed">0.08 °C</span> and
+          <span data-value="sw-miss-instruments">0.11 °C</span>. So the lone station comes first and the change
+          of instrument second. Every station open at the time changes, within fourteen years,
+          to an instrument that reads colder. A comparison between neighbours cannot see a
+          change the neighbours share, so the method removes it only where a logbook gives the
+          date.
+        </p>
+        <p data-id="sw-validation-bias-3">
+          The seven worlds of the story’s last chapter are weaker evidence than seven sounds.
+          Five of them have the same stations and the same faults as the story’s world, this
+          station included, so they repeat one error. The runs in the table above each have
+          their own network. Both weaknesses are known ones: a record weighted by area leans on
+          whatever stands alone, and neighbours cannot reveal what they share, which is why the
+          groups that publish records of Earth study network-wide changes of instrument and
+          practice separately.
         </p>
         <p data-id="sw-validation-2">
           The second table asks whether the world the story uses is unusual. Each row is one
           record from the story’s last chapter: first its typical miss in the story’s world,
-          then the same over the other runs of a warming world.
+          then the same over the other runs of a warming world. Within a run, the records of
+          one surface are scored over the same years, those in which all of them have a value,
+          so that the rows can be compared.
         </p>
         <div class="table-wrap" data-component="sw-ladder-table" data-label="Table: each step, in the story’s world and in others like it">
           <table class="figures">
@@ -266,15 +288,15 @@
               </tr>
             </thead>
             <tbody id="sw-ladder-rows">
-              <tr><th scope="row">Land: average of every thermometer</th><td>0.86 °C</td><td>1.22 °C</td><td>1.85 °C</td></tr>
-              <tr><th scope="row">Land: average of every anomaly</th><td>0.44 °C</td><td>0.38 °C</td><td>0.43 °C</td></tr>
+              <tr><th scope="row">Land: average of every thermometer</th><td>0.50 °C</td><td>0.98 °C</td><td>1.71 °C</td></tr>
+              <tr><th scope="row">Land: average of every anomaly</th><td>0.34 °C</td><td>0.35 °C</td><td>0.39 °C</td></tr>
               <tr><th scope="row">Land: boxes, weighted by area</th><td>0.40 °C</td><td>0.34 °C</td><td>0.47 °C</td></tr>
               <tr><th scope="row">Land: … with station shifts removed</th><td>0.28 °C</td><td>0.24 °C</td><td>0.34 °C</td></tr>
               <tr><th scope="row">Land: … and gaps estimated</th><td>0.27 °C</td><td>0.23 °C</td><td>0.32 °C</td></tr>
               <tr><th scope="row">Sea: boxes, as measured</th><td>0.33 °C</td><td>0.31 °C</td><td>0.34 °C</td></tr>
               <tr><th scope="row">Sea: … with instrument offsets removed</th><td>0.10 °C</td><td>0.09 °C</td><td>0.10 °C</td></tr>
               <tr><th scope="row">Planet: land and sea, nothing corrected</th><td>0.19 °C</td><td>0.20 °C</td><td>0.27 °C</td></tr>
-              <tr><th scope="row">Planet: land and sea, every step</th><td>0.14 °C</td><td>0.14 °C</td><td>0.22 °C</td></tr>
+              <tr><th scope="row">Planet: land and sea, every step</th><td>0.14 °C</td><td>0.13 °C</td><td>0.22 °C</td></tr>
             </tbody>
           </table>
         </div>

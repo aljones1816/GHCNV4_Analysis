@@ -152,7 +152,7 @@ sea, a combined record with the planet.
 region's first station opens with it; the rest follow over the decades. Three
 in four new stations open near an existing one (about 150 km away), so
 settlement clusters. 22% of stations later close. The canonical world has 267
-stations in all, 222 reporting at the peak, and large areas with none.
+stations in all, 223 reporting at the peak, and large areas with none.
 
 What a station records is the sum of parts that the model keeps separate:
 
@@ -167,8 +167,8 @@ recorded = field at the station's location     the underlying climate
 
 - **Moves.** About 0.9 per station per century. The new site differs in
   height (90 m, one standard deviation) and exposure (−0.10 ± 0.25 °C).
-- **A change of instrument.** Every station changes once, at its own date
-  between years 78 and 92. The new instrument reads −0.30 ± 0.12 °C against
+- **A change of instrument.** Every station open at the time changes once,
+  at its own date between years 78 and 91 (191 of the 267). The new instrument reads −0.30 ± 0.12 °C against
   the old.
 - **Growing towns.** 12% of stations warm slowly for a local reason
   (0.8 ± 0.3 °C per century).
@@ -224,8 +224,8 @@ the truth for the same surface; trends are in °C per century):
 
 | Record | Error, °C | Trend | True trend |
 | --- | --- | --- | --- |
-| Plain average of station readings | 0.86 | +0.22 | +1.12 |
-| Plain average of station anomalies | 0.44 | +0.68 | +1.13 |
+| Plain average of station readings | 0.50 | +0.64 | +1.25 |
+| Plain average of station anomalies | 0.34 | +0.86 | +1.25 |
 | Land, gridded and area-weighted | 0.40 | +0.71 | +1.25 |
 | Land, homogenized | 0.28 | +0.99 | +1.25 |
 | Land, homogenized, empty boxes estimated | 0.27 | +0.98 | +1.25 |
@@ -234,20 +234,35 @@ the truth for the same surface; trends are in °C per century):
 | Planet, nothing corrected | 0.19 | +0.98 | +0.99 |
 | Planet, corrected, empty boxes estimated | 0.14 | +0.81 | +0.99 |
 
-The methods were not tuned to this. Things worth noticing:
+Records of one surface are scored over the same years, those in which all of
+them have a value (land and planet from year 14, sea from year
+18), so that the rows can be compared. Each record's score over
+its own years is in the files as well.
 
-- Gridding alone barely improves on a plain average of anomalies here. Most
-  of the land record's error is not sampling: it is the change of instrument,
-  which every station shares.
-- Homogenization removes about half of that. It finds 235 of the 381 true
-  changes with the help of station histories, and 109 without them. It cannot
-  help the isolated stations that carry the most weight in the average.
+These are the results as they came out. The method was developed while
+running this world, so this world is not an independent test of it; the
+other seeds (`--validate`) were first run after the method was finished.
+Things worth noticing:
+
+- Gridding makes the land record slightly worse than a plain average of
+  anomalies here. Averaging each hemisphere by area gives the first southern
+  station, Torcrest, 35% of the land record from year 14 to
+  year 29, when it is the only one south of the equator. Its record has an
+  undocumented move that nothing is near enough to reveal. From year
+  30 gridding is slightly ahead.
+- `story.lone_station` measures that by running the reconstruction twice
+  more. The planet's record is 0.14 °C from the truth as published,
+  0.08 °C with that one station's faults taken out of its readings, and
+  0.11 °C with every station's change of instrument taken out instead. So the
+  early warm bias is first this station and second the change of instrument,
+  which neighbours share and so cannot reveal.
+- Homogenization finds 235 of the 381 true changes with the help of station
+  histories, and 109 without them. It cannot help an isolated station, and
+  8 of its 20 false alarms are at stations in growing towns.
 - The uncorrected planet record has almost exactly the right trend. That is
   an accident: the land instruments' cold bias and the fleet's warm one
   cancel. Its year-by-year error is larger than the corrected record's.
 - Estimating empty boxes helps a little on land and a little for the planet.
-- The land record is poor in its first decades. Until year 25 the whole
-  Southern Hemisphere is one island station, with a third of the weight.
 
 ## Scenarios
 
@@ -261,7 +276,7 @@ scenarios that change the network keep the same climate.
 | `flat` | No long-term change |
 | `cooling` | The canonical signal with its sign reversed |
 | `regional` | The signal's regional pattern is eight times stronger: some regions cool while the planet warms |
-| `sparse` | A third of the stations, in four regions of the Northern Hemisphere only |
+| `sparse` | A quarter of the stations, in four regions of the Northern Hemisphere only |
 | `breaks` | Nearly three times as many moves, nearly twice as large; an instrument change twice as large |
 | `rough` | Weather correlated over 350 km instead of 700, and four times the local variation |
 

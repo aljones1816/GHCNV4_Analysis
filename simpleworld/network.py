@@ -55,6 +55,14 @@ class Stations:
     def __len__(self):
         return len(self.ids)
 
+    def place_c(self):
+        """The true air temperature at each station's location: the field plus the weather only that spot feels.
+
+        It leaves out what belongs to the site and the instrument, which are
+        the things a correction tries to remove, and the measurement noise.
+        """
+        return self.actual_c - self.site_effect_c
+
 
 def _place_names(rng, count):
     names = [start + end for start in NAME_STARTS for end in NAME_ENDS]

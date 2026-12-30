@@ -205,6 +205,17 @@ def reconstruct(world, stations=None):
     scores = {name: compare(values, known[against[name]]) for name, values in series.items()}
     # A land-only record is also what one might mistake for the planet's.
     scores['land_filled_as_planet'] = compare(series['land_filled'], known['planet'])
+    # The same scores over the years that every record of a surface has. Records start in different years, and
+    # the early years are the hard ones, so only these let one record be compared with another.
+    compared = {name: (values, against[name]) for name, values in series.items()}
+    compared['land_filled_as_planet'] = (series['land_filled'], 'planet')
+    for surface in ('land', 'ocean', 'planet'):
+        names = [name for name, (_, measures) in compared.items() if measures == surface and scores[name]]
+        if not names:
+            continue
+        shared = np.all([np.isfinite(compared[name][0]) for name in names], axis=0)
+        for name in names:
+            scores[name]['common'] = compare(np.where(shared, compared[name][0], np.nan), known[surface])
 
     # --- by landmass: the final land record against the truth of each
     from simpleworld.config import LANDMASSES
