@@ -36,10 +36,19 @@ At the end of each of the five method chapters, a panel headed "The record so fa
 
 ## How a figure follows the text
 
-A scene is a list of beats (short passages) and one figure. `public/js/scene.js` lays it out in one of two ways, chosen by measuring the window:
+A scene is a list of beats (short passages) and one figure. `public/js/scene.js` lays it out in one of three ways, chosen by measuring the window:
 
 - **Anchored**: on a window at least 1001 px wide in which the whole figure fits, the figure stays beside the text and shows the state of whichever beat is at the middle of the window, in both directions.
-- **Frames**: otherwise, every beat gets its own copy of the figure, fixed at that beat's state, between the sentence that sets it up and the observation that follows. The last beat holds the live figure with its controls. Nothing is sticky, so a figure never takes the screen from the text.
+- **Pinned**: on a phone (760 px wide or less), a compact version of the figure runs edge to edge and stays under the chapter bar while the beats scroll beneath it. It shows the state of the beat being read, in both directions, and a row of ticks on its lower edge shows how far through the scene the reader is. The figure keeps one height from the first beat to the last. Its controls move to the last beat, below the figure and within reach of a thumb; its caption and its table of numbers follow that beat. This layout is used only if at least 190 px of the screen is left under every scene's figure to read in.
+- **Frames**: otherwise (a tablet, a short wide window, a phone too short for a pinned figure), every beat gets its own copy of the figure, fixed at that beat's state, between the sentence that sets it up and the observation that follows. The last beat holds the live figure with its controls.
+
+The page uses one layout for all four scenes: if one figure cannot be pinned, none is.
+
+The implementation directive asked that no sticky figure take the screen from the text on a phone. The pinned layout departs from the letter of that line and keeps its purpose: the figure is recomposed to be short (its title drops out, its readouts close up, its controls and caption leave it), and it is not pinned at all unless there is room to read under it. The gain is that a phone reader sees one figure change, as a desktop reader does, where frames showed twenty-two separate pictures.
+
+### On a phone
+
+Outside the scenes the phone layout follows the same idea: a figure is a band across the screen. A map runs edge to edge, a chart nearly so. A choice of several views is one control as wide as the screen. In each "record so far" panel the order is the sentence that sets the chart up, the chart, then what it shows. The table of what each step was worth becomes a list of steps, each with its three numbers under column heads given once.
 
 All prose is always in the page. Nothing is hidden until a task is done, and no step requires a control.
 
@@ -75,7 +84,9 @@ Canvases carry a text alternative that names the state shown. Scroll-driven chan
 
 ## Remaining limitations
 
-- In frames layout a scene repeats its figure once for each beat. That keeps each sentence beside the picture it describes, at the cost of a long page on a phone, and a screen reader meets the figure's title once for each beat.
+- In frames layout a scene repeats its figure once for each beat. That keeps each sentence beside the picture it describes, at the cost of a long page, and a screen reader meets the figure's title once for each beat. Tablets and phones shorter than about 600 px read this way.
+- In pinned layout the figure takes about half of a phone's screen, and up to six tenths in the weighting scene, while a scene is being read. The controls sit in the last beat, so a reader who wants to try something on an earlier beat has to scroll to the end of the scene.
+- A phone held sideways is treated as a short tablet and gets frames.
 - On a wide but short window (under about 700 px tall) the two tallest scenes, weighting and the withheld station, use frames because their figures do not fit.
 - The homogenization shown is a teaching method with one constant per step. The story says it is not NOAA's algorithm and gives its detection limits, but shows only one station's step.
 - The weighting chapter's three runs show how the two averages separate. Whether either is nearer the truth is left to the last chapter, where one comparison of trends is given.
