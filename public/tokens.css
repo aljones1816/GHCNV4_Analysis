@@ -1,0 +1,178 @@
+/* Fonts and colour roles shared by every page. Layout is in site.css (the story
+   and the methods page) and styles.css (the data explorer). */
+
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("fonts/source-serif-4-latin.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Serif 4";
+  src: url("fonts/source-serif-4-italic-latin.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Archivo";
+  src: url("fonts/archivo-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+/* Colour roles.
+
+   Lines: colour says which kind of record a line is. Blue is this site's
+   unadjusted record, orange its adjusted one, green a record published by
+   someone else. Within a kind, lines differ by dash. The three hues were
+   checked for separation under protanopia, deuteranopia and tritanopia, in
+   both themes, against the page colour.
+
+   Maps: a blue and a red ramp matched in lightness around a neutral grey, and
+   a hatch for "no data", which is never the same as the grey for "near zero".
+   Coverage uses a separate one-hue ramp so it is not read as warm or cool.
+
+   Estimates: violet marks a value that was calculated for a place or time
+   with no observation of its own. It is never used for an observation.
+
+   Light values first; the dark set is declared twice below so the toggle beats
+   the OS setting in both directions. */
+:root {
+  --gutter: clamp(1rem, 4vw, 2.5rem);
+  --serif: "Source Serif 4", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+  --page: #f5f7f8;
+  --surface: #ffffff;
+  --ink: #13212c;
+  --ink-secondary: #50606c;
+  --grid: #e2e7eb;
+  --axis: #b5c0c8;
+  --border: rgba(19, 33, 44, 0.2);
+  --rule: rgba(19, 33, 44, 0.13);
+  --wash: rgba(19, 33, 44, 0.06);
+  --focus: #1b64be;
+  --series-unadjusted: #1f6fd0;
+  --series-adjusted: #d9601f;
+  --series-published: #0a9478;
+  --estimate: #7a4fd0;
+  --estimate-wash: rgba(122, 79, 208, 0.14);
+  --context: #8b98a3;
+  --mark: #13212c;
+  --place-1: #1f6fd0;
+  --place-2: #c2407a;
+  --place-3: #96790a;
+  --seq-1: #dbe3e9;
+  --seq-2: #b3c2cd;
+  --seq-3: #8499a8;
+  --seq-4: #556c7c;
+  --seq-5: #2a4152;
+  --map-land: #e7ecef;
+  --map-coast: #96a3ad;
+  --map-missing: #c3cdd4;
+  --map-middle: #d2d9df;
+  --map-cool-1: #b6d5f8;
+  --map-cool-2: #84b9f3;
+  --map-cool-3: #338ced;
+  --map-cool-4: #1b64be;
+  --map-cool-5: #0e3d7e;
+  --map-warm-1: #fbc1bb;
+  --map-warm-2: #f6978f;
+  --map-warm-3: #e94d4a;
+  --map-warm-4: #b8262a;
+  --map-warm-5: #790e14;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #10171d;
+    --surface: #1a242d;
+    --ink: #e9eef2;
+    --ink-secondary: #9aa7b1;
+    --grid: #222d37;
+    --axis: #45535f;
+    --border: rgba(233, 238, 242, 0.22);
+    --rule: rgba(233, 238, 242, 0.14);
+    --wash: rgba(233, 238, 242, 0.08);
+    --focus: #84b9f3;
+    --series-unadjusted: #4a9bf0;
+    --series-adjusted: #e8792f;
+    --series-published: #22b598;
+    --estimate: #b197f5;
+    --estimate-wash: rgba(177, 151, 245, 0.2);
+    --context: #6f7d88;
+    --mark: #e9eef2;
+    --place-1: #4a9bf0;
+    --place-2: #ec6fa3;
+    --place-3: #c9aa2e;
+    --seq-1: #22303a;
+    --seq-2: #364a58;
+    --seq-3: #54707f;
+    --seq-4: #86a2b1;
+    --seq-5: #c3d5df;
+    --map-land: #1d2832;
+    --map-coast: #5a6975;
+    --map-missing: #34424d;
+    --map-middle: #3a4650;
+    --map-cool-1: #0f4a96;
+    --map-cool-2: #1b64be;
+    --map-cool-3: #257de0;
+    --map-cool-4: #6aabf1;
+    --map-cool-5: #b6d5f8;
+    --map-warm-1: #90121a;
+    --map-warm-2: #b8262a;
+    --map-warm-3: #da3a3c;
+    --map-warm-4: #f28079;
+    --map-warm-5: #fbc1bb;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #10171d;
+  --surface: #1a242d;
+  --ink: #e9eef2;
+  --ink-secondary: #9aa7b1;
+  --grid: #222d37;
+  --axis: #45535f;
+  --border: rgba(233, 238, 242, 0.22);
+  --rule: rgba(233, 238, 242, 0.14);
+  --wash: rgba(233, 238, 242, 0.08);
+  --focus: #84b9f3;
+  --series-unadjusted: #4a9bf0;
+  --series-adjusted: #e8792f;
+  --series-published: #22b598;
+  --estimate: #b197f5;
+  --estimate-wash: rgba(177, 151, 245, 0.2);
+  --context: #6f7d88;
+  --mark: #e9eef2;
+  --place-1: #4a9bf0;
+  --place-2: #ec6fa3;
+  --place-3: #c9aa2e;
+  --seq-1: #22303a;
+  --seq-2: #364a58;
+  --seq-3: #54707f;
+  --seq-4: #86a2b1;
+  --seq-5: #c3d5df;
+  --map-land: #1d2832;
+  --map-coast: #5a6975;
+  --map-missing: #34424d;
+  --map-middle: #3a4650;
+  --map-cool-1: #0f4a96;
+  --map-cool-2: #1b64be;
+  --map-cool-3: #257de0;
+  --map-cool-4: #6aabf1;
+  --map-cool-5: #b6d5f8;
+  --map-warm-1: #90121a;
+  --map-warm-2: #b8262a;
+  --map-warm-3: #da3a3c;
+  --map-warm-4: #f28079;
+  --map-warm-5: #fbc1bb;
+}
+

@@ -98,9 +98,9 @@ const MAP_EDGES = {
 const DEFAULT_VISIBLE = [RAW_ID, ADJUSTED_ID];
 const DEFAULT_REGION = 'combined';
 
-// Settings that belong to the Lab. They live in the same address as the rest,
-// so that a link to an experiment reopens it as it was left.
-const LAB_KEYS = ['lsurf', 'keep', 'omit', 'seed', 'cover', 'shares', 'ref', 'lfrom', 'lto', 'lstart'];
+// Settings that belong to the experiments and the station map. They live in the same
+// address as the rest, so that a link to an experiment or a station reopens it as it was left.
+const LAB_KEYS = ['lsurf', 'keep', 'omit', 'seed', 'cover', 'shares', 'ref', 'lfrom', 'lto', 'lstart', 'station'];
 
 const state = {
   region: DEFAULT_REGION,
@@ -125,8 +125,8 @@ let anchor = null;
 
 let data = null;
 let dataFailed = false;
-let explainer = null; // the walkthrough's examples, once it has been opened
-let lab = null;       // the Lab's experiments, once it has been opened
+let lab = null;       // the experiments, once they have been opened
+let stationsView = null; // the station map, once it has been opened
 let grid = null;      // the map data of the surface on show, once it has loaded
 let land = null;
 const grids = {};     // surface -> its map data, or 'loading' or 'failed'
@@ -1517,13 +1517,14 @@ function setUpTheme() {
     return chosen ? chosen === 'dark' : media.matches;
   };
   const label = () => {
-    button.textContent = isDark() ? 'Light mode' : 'Dark mode';
+    button.textContent = isDark() ? 'Light' : 'Dark';
+    button.setAttribute('aria-label', isDark() ? 'Switch to light colours' : 'Switch to dark colours');
   };
   const redraw = () => {
     label();
     render();
-    if (explainer) explainer.render();
     if (lab) lab.render();
+    if (stationsView) stationsView.render();
   };
   button.addEventListener('click', () => {
     const next = isDark() ? 'light' : 'dark';
@@ -1539,20 +1540,19 @@ function setUpTheme() {
   label();
 }
 
-/* ---------- The four views: the data, the Lab, the walkthrough and About ---------- */
+/* ---------- The three parts of the explorer: the record, the stations and the experiments ---------- */
 
-// Which view is on show is held in the address, after the #. "#lab" opens the
-// Lab and "#lab-baseline" opens it at one experiment; "#how-it-works" opens the
-// walkthrough and "#idea-trend" opens it at one idea; "#about" opens About.
-// Anything else is the data, whose own sections ("#q-method") scroll into view.
+// Which part is on show is held in the address, after the #. "#lab" opens the
+// experiments and "#lab-baseline" opens them at one; "#stations" opens the
+// station map. Anything else is the record, whose own sections ("#q-map")
+// scroll into view.
 const VIEWS = {
   data: { id: 'the-data', title: null },
-  lab: { id: 'lab', title: 'The Lab: experiments on the temperature record | simpleTemp' },
-  explain: { id: 'how-it-works', title: 'From local weather to a global temperature record | simpleTemp' },
-  about: { id: 'about', title: 'About simpleTemp' },
+  stations: { id: 'stations', title: 'Stations | SimpleTemp data explorer' },
+  lab: { id: 'lab', title: 'Experiments on the temperature record | SimpleTemp data explorer' },
 };
 
-/** What the Lab and the walkthrough need from the page that hosts them. */
+/** What the experiments and the station map need from the page that hosts them. */
 const pageHost = {
   data: () => data,
   failed: () => dataFailed,
@@ -1571,85 +1571,11 @@ const pageHost = {
   },
 };
 
-/**
- * How far the reader has got through the walkthrough, kept on their device so
- * that a second visit can pick up where the first one stopped. A lesson is
- * finished when its figure has been stepped to the end.
- */
-function readingProgress(root) {
-  const KEY = 'walkthrough';
-  const lessons = [...root.querySelectorAll('.idea[data-nav]')];
-  const known = new Set(lessons.map((lesson) => lesson.id));
-  let saved = { done: [], last: null };
-  try {
-    const stored = JSON.parse(localStorage.getItem(KEY));
-    if (stored && Array.isArray(stored.done)) {
-      saved = { done: stored.done.filter((id) => known.has(id)), last: known.has(stored.last) ? stored.last : null };
-    }
-  } catch (error) {
-    // No storage, or something else's data under the key: start afresh.
-  }
-  const save = () => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(saved));
-    } catch (error) {
-      // Private browsing can refuse storage; the progress still holds for this visit.
-    }
-  };
-
-  let chapters = null;
-  const note = byId('resume');
-  // Offer the way back in once, when the page opens, to a reader who left part-way.
-  const offer = () => {
-    if (!saved.done.length) return;
-    const next = lessons.find((lesson) => !saved.done.includes(lesson.id));
-    const again = element('button', { type: 'button', className: 'step-quiet', textContent: 'Start over' });
-    again.addEventListener('click', () => {
-      saved = { done: [], last: null };
-      save();
-      chapters?.setDone([]);
-      note.hidden = true;
-    });
-    note.replaceChildren(...(next
-      ? [
-        `You have finished ${saved.done.length} of the ${lessons.length} lessons on this device. `,
-        element('a', { href: `#${next.id}`, textContent: `Continue with \u201c${next.dataset.nav}\u201d` }),
-      ]
-      : [`You have finished all ${lessons.length} lessons on this device.`]), again);
-    note.hidden = false;
-  };
-  offer();
-
-  /** The lesson holding `node` has been stepped through to its end. */
-  const finish = (node) => {
-    const lesson = node.closest('.idea[data-nav]');
-    if (!lesson || saved.done.includes(lesson.id)) return;
-    saved.done.push(lesson.id);
-    save();
-    chapters?.setDone(saved.done);
-  };
-  return {
-    attach(list) {
-      chapters = list;
-      chapters.setDone(saved.done);
-    },
-    finish,
-    visit(section) {
-      if (!section || !known.has(section.id)) return;
-      // A lesson with nothing to step through is finished by being read.
-      if (!section.querySelector('.steps')) finish(section);
-      if (saved.last === section.id) return;
-      saved.last = section.id;
-      save();
-    },
-  };
-}
-
 function setUpViews() {
   const links = [...document.querySelectorAll('.views a')];
   VIEWS.data.title = document.title;
   const roots = Object.fromEntries(Object.entries(VIEWS).map(([name, view]) => [name, byId(view.id)]));
-  let building = { lab: null, explain: null };
+  let building = { lab: null, stations: null };
   let chapters = {};
   let showing = null;
 
@@ -1678,18 +1604,12 @@ function setUpViews() {
       chapters[name]?.refresh();
     };
 
-    // The Lab and the walkthrough are only fetched and drawn when someone opens them.
-    if (name === 'explain') {
-      building.explain ??= import('./explain.js').then((module) => {
-        const progress = readingProgress(roots.explain);
-        explainer = module.createExplainer(roots.explain, { ...pageHost, onDone: progress.finish });
-        chapters.explain = createChapters(byId('explain-nav'), roots.explain, {
-          label: 'Contents', noun: 'Lesson', home: 'how-it-works', onChange: progress.visit,
-        });
-        progress.attach(chapters.explain);
+    // The station map and the experiments are only fetched and drawn when someone opens them.
+    if (name === 'stations') {
+      building.stations ??= import('./stations.js').then((module) => module.createStations(roots.stations, pageHost)).then((view) => {
+        stationsView = view;
       });
-      // The examples change the height of the page, so find the place once they are drawn.
-      building.explain.then(settle).catch((error) => console.error(error));
+      building.stations.then(settle).catch((error) => console.error(error));
     } else if (name === 'lab') {
       building.lab ??= import('./lab.js').then((module) => {
         lab = module.createLab(roots.lab, pageHost);
@@ -1715,10 +1635,10 @@ function setUpViews() {
       window.scrollTo(0, 0);
     });
   }
-  // A link that carries settings for the data or the Lab, such as "./?region=ocean"
-  // or "./?lfrom=1998&lto=2012#lab-interval", applies them without loading the page again.
+  // A link that carries settings for the record or the experiments, such as "?region=ocean"
+  // or "?lfrom=1998&lto=2012#lab-interval", applies them without loading the page again.
   document.addEventListener('click', (event) => {
-    const link = event.target.closest('a[href^="./?"]');
+    const link = event.target.closest('a[href^="?"]');
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || !data) return;
     event.preventDefault();
     const url = new URL(link.href);
@@ -1928,7 +1848,6 @@ async function start() {
   } catch (error) {
     console.error(error);
     dataFailed = true;
-    if (explainer) explainer.render();
     if (lab) lab.render();
     document.querySelector('#figure-series .plot-message').textContent =
       'The temperature data didn’t load. Reload the page to try again.';
@@ -1967,7 +1886,6 @@ async function start() {
     setTimeout(release, 5000);
   }
   render();
-  if (explainer) explainer.render();
   if (lab) {
     lab.readSettings();
     lab.render();

@@ -7,16 +7,18 @@ from pathlib import Path
 
 import numpy as np
 
-from scripts.ghcn_grid import BASELINE, GRID_SIZE, MIN_BASELINE_YEARS, cell_centres, station_anomalies
+from scripts.ghcn_grid import (BASELINE, GRID_SIZE, MIN_BASELINE_YEARS, cell_centres, match_releases, read_release,
+                               station_anomalies)
 from scripts.lab_data import (BAND_NAMES, agreement, annual, baseline_variants, shares_by_band,
                               weighting_methods)
 from scripts.ocean_grid import read_icoads
 from scripts.periods import FIRST_YEAR, latest_complete_year
 from scripts.regions import COMBINED_REGIONS, OCEAN_REGIONS, REGIONS, coverage_by_latitude
+from scripts.story_data import story_files
 from scripts.transform_combined import transform_combined_data
 from scripts.transform_crutem_adjusted import FILES as UK_RECORD_REGIONS
 from scripts.transform_crutem_adjusted import transform_crutem_data
-from scripts.transform_ghcn import read_matched_releases, transform_ghcn_data
+from scripts.transform_ghcn import transform_ghcn_data
 from scripts.transform_gistemp_adjusted import transform_giss_data
 from scripts.transform_ocean import transform_ocean_data
 
@@ -25,6 +27,8 @@ GRID_PATH = Path('public') / 'data' / 'grid.json'
 OCEAN_GRID_PATH = Path('public') / 'data' / 'grid-ocean.json'
 COMBINED_GRID_PATH = Path('public') / 'data' / 'grid-combined.json'
 LAB_PATH = Path('public') / 'data' / 'lab.json'
+# The story's files: story.json, withheld.json, stations.json and station-names.json (see story_data).
+STORY_DIR = Path('public') / 'data'
 SCHEMA = 5
 
 # Order is the order the site lists them in. "baseline" is the reference
@@ -321,7 +325,10 @@ def build_site_data():
     last_complete_year = latest_complete_year()
     n_years = last_complete_year - FIRST_YEAR + 1
 
-    releases = read_matched_releases()
+    # The two files as NOAA publishes them, for the story's single-station
+    # examples, and cut to the station-months they share, for the record.
+    as_published = read_release('qcu'), read_release('qcf')
+    releases = dict(zip(('raw', 'adjusted'), match_releases(*as_published)))
     ghcn = {kind: transform_ghcn_data(kind, release) for kind, release in releases.items()}
     icoads = read_icoads(datetime.date.today().year)
     ocean = transform_ocean_data(icoads)
@@ -420,8 +427,11 @@ def build_site_data():
     write(OUTPUT_PATH, output)
     write(GRID_PATH, grid_file(raw, ghcn['adjusted'], n_years))
     write(OCEAN_GRID_PATH, grid_file(ocean['raw'], ocean['adjusted'], n_years))
-    write(COMBINED_GRID_PATH, grid_file(combined['raw'], combined['adjusted'], n_years))
+    combined_grid = grid_file(combined['raw'], combined['adjusted'], n_years)
+    write(COMBINED_GRID_PATH, combined_grid)
     write(LAB_PATH, lab_file(releases, ghcn, ocean, combined, icoads, n_years))
+    for name, content in story_files(*as_published, last_complete_year, combined_grid).items():
+        write(STORY_DIR / name, content)
     return output
 
 

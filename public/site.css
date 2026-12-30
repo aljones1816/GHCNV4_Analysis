@@ -1,0 +1,1300 @@
+/* Layout and type for the story (index.html) and the methods page.
+
+   The page is one reading column. Prose is set in the serif at a comfortable
+   measure; figures are wider than the prose and everything inside a figure
+   (titles, keys, axes, controls, notes) is in the sans, so that words about
+   the subject and words about a picture are never confused.
+
+   A chapter's body is a grid (.flow). Its children sit in the text column
+   unless they ask for more: a figure takes the wide column. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: 1.5rem;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.1875rem;
+  line-height: 1.6;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+@media (max-width: 40rem) {
+  body {
+    font-size: 1.125rem;
+    line-height: 1.58;
+  }
+}
+
+:root {
+  --measure: 39rem;
+  --wide: 58rem;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  text-decoration-color: var(--axis);
+}
+
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  left: -100vw;
+  top: 0.5rem;
+  z-index: 10;
+  padding: 0.5rem 0.75rem;
+  background: var(--ink);
+  color: var(--page);
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+}
+
+.skip:focus {
+  left: 0.5rem;
+}
+
+/* ---------- Masthead and footer ---------- */
+
+.masthead {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 1.75rem;
+  flex-wrap: wrap;
+  max-width: calc(var(--wide) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding: 1rem var(--gutter) 0.875rem;
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+}
+
+.wordmark {
+  font-weight: 750;
+  font-stretch: 92%;
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.site-nav {
+  display: flex;
+  gap: 0.25rem 1.25rem;
+  flex-wrap: wrap;
+  margin-right: auto;
+}
+
+.site-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink-secondary);
+  font-weight: 550;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.site-nav a:hover {
+  color: var(--ink);
+}
+
+.site-nav a[aria-current="page"] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.theme-toggle {
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  color: var(--ink);
+}
+
+.colophon {
+  max-width: calc(var(--wide) + 2 * var(--gutter));
+  margin: 5rem auto 0;
+  padding: 1.5rem var(--gutter) 3rem;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-secondary);
+  font-family: var(--sans);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.colophon p {
+  max-width: 44rem;
+  margin: 0 0 0.5rem;
+}
+
+/* ---------- The reading column ---------- */
+
+.flow {
+  display: grid;
+  grid-template-columns:
+    [full-start] minmax(var(--gutter), 1fr)
+    [wide-start] minmax(0, calc((var(--wide) - var(--measure)) / 2))
+    [text-start] min(var(--measure), 100% - 2 * var(--gutter)) [text-end]
+    minmax(0, calc((var(--wide) - var(--measure)) / 2)) [wide-end]
+    minmax(var(--gutter), 1fr) [full-end];
+}
+
+.flow > * {
+  grid-column: text;
+  min-width: 0;
+}
+
+.flow > .fig {
+  grid-column: wide;
+}
+
+.flow > p,
+.flow > ul,
+.flow > ol {
+  margin: 0 0 1.05em;
+}
+
+.flow > ul,
+.flow > ol {
+  padding-left: 1.2em;
+}
+
+.flow li + li {
+  margin-top: 0.35em;
+}
+
+.flow > p:last-child {
+  margin-bottom: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.flow > h3 {
+  margin: 2.2rem 0 0.6rem;
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+
+.flow > h3 + p {
+  margin-top: 0;
+}
+
+/* An aside that says what a method leaves unsolved. It is part of the argument, so it is set as text, with a rule to mark it. */
+.flow > .caveat {
+  margin: 0.4rem 0 1.3rem;
+  padding-left: 1rem;
+  border-left: 2px solid var(--axis);
+  color: var(--ink-secondary);
+  font-size: 0.94em;
+}
+
+/* ---------- Opening ---------- */
+
+.opening {
+  padding: clamp(3.5rem, 13vh, 8rem) 0 clamp(3rem, 9vh, 6rem);
+}
+
+.opening h1 {
+  margin: 0 0 clamp(1.75rem, 5vh, 3rem);
+  font-size: clamp(2.5rem, 2rem + 4.2vw, 4.75rem);
+  font-weight: 560;
+  line-height: 1.02;
+  letter-spacing: -0.028em;
+  /* The headline is allowed to run wider than the prose. */
+  grid-column: text-start / wide-end;
+  max-width: 13em;
+}
+
+.opening p {
+  max-width: 31rem;
+  font-size: 1.12em;
+  line-height: 1.5;
+}
+
+.opening .turn {
+  margin-top: 1.6em;
+  font-style: italic;
+}
+
+/* ---------- Chapters ---------- */
+
+.chapter {
+  padding-top: clamp(3.5rem, 10vh, 6.5rem);
+}
+
+.chapter-number {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 0.9rem;
+  color: var(--ink-secondary);
+  font-family: var(--sans);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.chapter-number::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--rule);
+}
+
+.chapter h2 {
+  margin: 0 0 1.5rem;
+  font-size: clamp(2rem, 1.6rem + 2.2vw, 3rem);
+  font-weight: 580;
+  letter-spacing: -0.022em;
+  grid-column: text-start / wide-end;
+  max-width: 16em;
+}
+
+.coda {
+  padding-top: clamp(3rem, 8vh, 5rem);
+}
+
+.onward {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  font-family: var(--sans);
+}
+
+/* A small list of chapters in the margin, on screens with a margin to spare. */
+.rail {
+  display: none;
+}
+
+@media (min-width: 86rem) {
+  .rail {
+    display: block;
+    position: fixed;
+    top: 50%;
+    left: max(1.25rem, calc(50vw - var(--wide) / 2 - 15.5rem));
+    width: 12.5rem;
+    transform: translateY(-50%);
+    font-family: var(--sans);
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 200ms ease-out, visibility 200ms;
+  }
+
+  .rail.is-shown {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .rail ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: chapter;
+  }
+
+  .rail a {
+    display: grid;
+    grid-template-columns: 1.4rem 1fr;
+    padding: 0.32rem 0;
+    color: var(--ink-secondary);
+    text-decoration: none;
+    counter-increment: chapter;
+  }
+
+  .rail a::before {
+    content: counter(chapter);
+    font-variant-numeric: tabular-nums;
+    color: var(--axis);
+  }
+
+  .rail a:hover {
+    color: var(--ink);
+  }
+
+  .rail a[aria-current="true"] {
+    color: var(--ink);
+    font-weight: 650;
+  }
+
+  .rail a[aria-current="true"]::before {
+    color: var(--ink);
+  }
+}
+
+/* ---------- Figures ---------- */
+
+.fig {
+  margin: 2.1rem 0 2.4rem;
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.fig-head {
+  max-width: 44rem;
+  margin-bottom: 0.75rem;
+}
+
+.fig-title {
+  margin: 0 0 0.2rem;
+  font-family: var(--sans);
+  font-size: 1.0625rem;
+  font-weight: 680;
+  font-stretch: 96%;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+}
+
+.fig-sub {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+
+/* What kind of numbers a figure shows. Plain words, set small. */
+.kind {
+  margin-right: 0.5em;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.fig-note,
+.fig figcaption {
+  max-width: 44rem;
+  margin: 0.75rem 0 0;
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+}
+
+.fig-note + .fig-note {
+  margin-top: 0.35rem;
+}
+
+.readout {
+  max-width: 44rem;
+  margin: 0.9rem 0 0;
+  font-size: 1rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.readout strong,
+.steps strong {
+  font-weight: 680;
+}
+
+[data-value] {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plot {
+  position: relative;
+}
+
+.plot svg,
+.plot canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.plot svg {
+  overflow: visible;
+  touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.plot svg:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.plot svg:focus-visible {
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.plot-message {
+  margin: 0;
+  padding: 3.5rem 1rem;
+  text-align: center;
+  color: var(--ink-secondary);
+}
+
+.fig.is-waiting .fig-body {
+  min-height: 14rem;
+}
+
+.pair {
+  display: grid;
+  gap: 1.25rem 2rem;
+}
+
+@media (min-width: 46rem) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pair.uneven {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.panel-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+/* ---------- Keys ---------- */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.1rem;
+  margin: 0 0 0.5rem;
+  min-height: 1.4rem;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.legend-key {
+  flex: none;
+  width: 1.375rem;
+  height: 0;
+  border-top: 3px solid var(--key);
+}
+
+.legend-key.thin {
+  border-top-width: 1.5px;
+}
+
+.legend-key.dashed,
+.legend-key.short {
+  border-top: 0;
+  height: 2px;
+  background: repeating-linear-gradient(to right, var(--key) 0 5px, transparent 5px 8px);
+}
+
+.legend-key.long {
+  border-top: 0;
+  height: 1.5px;
+  background: repeating-linear-gradient(to right, var(--key) 0 9px, transparent 9px 11.5px, var(--key) 11.5px 13.5px, transparent 13.5px 16px);
+}
+
+.legend-key.dot {
+  border-top: 0;
+  height: 2px;
+  background: repeating-linear-gradient(to right, var(--key) 0 2px, transparent 2px 5px);
+}
+
+.legend-swatch {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 2px;
+  background: var(--key);
+}
+
+.legend-swatch.round {
+  border-radius: 50%;
+}
+
+.legend-swatch.hollow {
+  background: none;
+  border: 1.5px solid var(--key);
+}
+
+.legend-swatch.hatched {
+  background: repeating-linear-gradient(135deg, var(--key) 0 1.5px, transparent 1.5px 4px);
+  border: 1px solid var(--key);
+}
+
+.legend-swatch.dotted {
+  background: none;
+  border: 1px dotted var(--key);
+}
+
+.scale {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scale-steps {
+  display: flex;
+}
+
+.scale-steps span {
+  width: 1.15rem;
+  height: 0.6rem;
+}
+
+/* ---------- Readout that follows the pointer (drawn by chart.js) ---------- */
+
+.tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  min-width: 10rem;
+  max-width: 100%;
+  padding: 0.45rem 0.7rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgba(8, 16, 24, 0.14);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.tooltip-title {
+  margin-bottom: 0.2rem;
+  font-weight: 650;
+  color: var(--ink-secondary);
+}
+
+.tooltip-row {
+  display: grid;
+  grid-template-columns: 1.125rem 3.9rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.tooltip-key {
+  height: 0;
+  border-top: 2px solid var(--key);
+}
+
+.tooltip-key.dashed {
+  border-top-style: dashed;
+}
+
+.tooltip-key.long {
+  border-top-style: dotted;
+}
+
+.tooltip-value {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.tooltip-name {
+  color: var(--ink-secondary);
+}
+
+/* ---------- Controls ---------- */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.9rem;
+}
+
+.control {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.control.grow {
+  flex: 1 1 15rem;
+  max-width: 28rem;
+}
+
+.control > label,
+.control-label {
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.control output {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.btn,
+.segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn:hover,
+.segmented button:hover {
+  background: var(--wash);
+}
+
+.btn:disabled {
+  color: var(--ink-secondary);
+  border-color: var(--rule);
+  cursor: default;
+  background: none;
+}
+
+.btn.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--page);
+}
+
+.btn.primary:hover {
+  opacity: 0.9;
+}
+
+.btn.primary:disabled {
+  opacity: 0.45;
+}
+
+.btn[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.btn.small {
+  min-height: 2.25rem;
+  padding: 0 0.7rem;
+  font-size: 0.875rem;
+}
+
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+.segmented button + button {
+  margin-left: -1px;
+}
+
+.segmented button {
+  border-radius: 0;
+}
+
+.segmented button:first-child {
+  border-radius: 3px 0 0 3px;
+}
+
+.segmented button:last-child {
+  border-radius: 0 3px 3px 0;
+}
+
+.segmented button[aria-pressed="true"] {
+  position: relative;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--page);
+}
+
+input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--ink);
+  background: none;
+  touch-action: pan-y;
+}
+
+select {
+  min-height: 2.75rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+}
+
+/* ---------- A figure that is stepped through ---------- */
+
+.ghost {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+}
+
+.stage {
+  position: relative;
+}
+
+.steps {
+  max-width: 41rem;
+  margin: 0.875rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.steps li + li {
+  margin-top: 0.5rem;
+}
+
+.step-text {
+  display: grid;
+  max-width: 41rem;
+  margin-top: 0.125rem;
+}
+
+.steps.is-stepped,
+.step-own {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+
+.steps.is-stepped {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+
+.steps.is-stepped li {
+  grid-area: 1 / 1;
+  margin: 0;
+  visibility: hidden;
+  opacity: 0;
+}
+
+.steps.is-stepped li.current {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 250ms ease-out;
+}
+
+.step-own {
+  visibility: hidden;
+  font-size: 1rem;
+}
+
+.has-own .step-own {
+  visibility: visible;
+}
+
+.has-own .steps.is-stepped li.current {
+  visibility: hidden;
+}
+
+.step-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2rem;
+  max-width: 41rem;
+  margin-top: 0.5rem;
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.step-pips {
+  display: flex;
+  gap: 3px;
+}
+
+.step-pips span {
+  width: 1.125rem;
+  height: 3px;
+  border-radius: 1.5px;
+  background: var(--axis);
+}
+
+.step-pips .is-seen {
+  background: var(--ink-secondary);
+}
+
+.step-pips .is-current {
+  background: var(--ink);
+}
+
+.step-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
+
+.step-row .step-next {
+  flex: 0 1 22rem;
+  padding: 0 1.25rem;
+  text-align: center;
+}
+
+.step-play {
+  flex: 1 1 14rem;
+  max-width: 26rem;
+  min-height: 2.75rem;
+}
+
+.step-quiet {
+  min-height: 2rem;
+  margin-left: auto;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.predict {
+  max-width: 41rem;
+  margin-top: 0.75rem;
+  color: var(--ink-secondary);
+  font-size: 0.9375rem;
+}
+
+.predict .row {
+  margin-top: 0.4rem;
+}
+
+.predict-outcome {
+  margin: 0;
+}
+
+/* ---------- Pieces particular to one figure ---------- */
+
+/* Hide a thermometer: the three numbers side by side. */
+.verdict {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem 1.5rem;
+  max-width: 34rem;
+  margin: 0.9rem 0 0;
+}
+
+.verdict div {
+  border-top: 2px solid var(--key, var(--rule));
+  padding-top: 0.4rem;
+}
+
+.verdict dt {
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.verdict dd {
+  margin: 0.1rem 0 0;
+  font-size: 1.5rem;
+  font-weight: 680;
+  font-stretch: 92%;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.verdict dd.is-hidden {
+  color: var(--axis);
+}
+
+/* Two regions: the arithmetic set out as a small table. */
+.sums {
+  width: 100%;
+  max-width: 34rem;
+  margin-top: 0.9rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.sums th,
+.sums td {
+  padding: 0.4rem 0.75rem 0.4rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  font-weight: 400;
+  vertical-align: baseline;
+}
+
+.sums th:first-child,
+.sums td:first-child {
+  text-align: left;
+}
+
+.sums thead th {
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.sums tbody th {
+  font-weight: 600;
+}
+
+.sums tr.total th,
+.sums tr.total td {
+  font-weight: 680;
+}
+
+.sums td:last-child,
+.sums th:last-child {
+  padding-right: 0;
+}
+
+/* The globe of grid boxes drawn to scale. */
+.globe {
+  max-width: 30rem;
+}
+
+/* ---------- The methods page ---------- */
+
+.doc-head {
+  padding: clamp(2.5rem, 8vh, 5rem) 0 1rem;
+}
+
+.doc-head h1 {
+  margin: 0 0 1rem;
+  font-size: clamp(2.2rem, 1.8rem + 2.4vw, 3.4rem);
+  font-weight: 580;
+  letter-spacing: -0.024em;
+  grid-column: text-start / wide-end;
+}
+
+.doc-head p {
+  font-size: 1.1em;
+  line-height: 1.5;
+}
+
+.doc h2 {
+  margin: 3rem 0 0.9rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--rule);
+  font-size: 1.75rem;
+  letter-spacing: -0.018em;
+  grid-column: text-start / wide-end;
+}
+
+.doc h3 {
+  margin: 1.9rem 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.doc .toc {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  columns: 2 14rem;
+}
+
+.doc .toc li {
+  margin: 0;
+  padding: 0.2rem 0;
+}
+
+.doc table {
+  width: 100%;
+  margin: 0.5rem 0 1.4rem;
+  border-collapse: collapse;
+  font-family: var(--sans);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  grid-column: text-start / wide-end;
+}
+
+.doc th,
+.doc td {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc th {
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.doc code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.86em;
+}
+
+.table-wrap {
+  grid-column: text-start / wide-end;
+  overflow-x: auto;
+}
+
+.references {
+  padding-left: 0;
+  list-style: none;
+  font-size: 0.94em;
+  line-height: 1.45;
+}
+
+.references li {
+  margin: 0 0 0.7em;
+  padding-left: 1.5em;
+  text-indent: -1.5em;
+  overflow-wrap: anywhere;
+}
+
+.noscript {
+  max-width: var(--measure);
+  margin: 2rem auto;
+  padding: 0 var(--gutter);
+  font-family: var(--sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .masthead,
+  .rail,
+  .controls,
+  .step-row,
+  .step-progress {
+    display: none;
+  }
+}
+
+/* ---------- Added with the figures ---------- */
+
+/* Words beside an axis, written in the page so they can be edited like any other copy. */
+.axis-y,
+.axis-x {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+}
+
+.axis-y {
+  margin-bottom: 0.15rem;
+}
+
+.axis-x {
+  margin-top: 0.1rem;
+  text-align: center;
+}
+
+/* Two regions: two small maps at one scale. */
+.mini-maps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.mini-caption {
+  margin: 0.35rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+/* One station against four others. */
+.panels-four {
+  display: grid;
+  gap: 1rem 1.5rem;
+}
+
+@media (min-width: 40rem) {
+  .panels-four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.panel-detail {
+  color: var(--ink-secondary);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The invented fleet: who was measuring, under the chart of what they measured. */
+.fleet {
+  margin-top: 1rem;
+}
+
+.step-count {
+  white-space: nowrap;
+}
+
+.step-row .btn {
+  min-height: 2.75rem;
+}
+
+.step-row .step-again {
+  margin-left: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.pair > * {
+  min-width: 0;
+}
+
+.sums th,
+.sums td {
+  padding-right: 0.5rem;
+}
+
+.globe {
+  max-width: 38rem;
+}
+
+@media (max-width: 40rem) {
+  /* The name and the theme on one line, the three destinations under them. */
+  .masthead {
+    gap: 0 1rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.25rem;
+  }
+
+  .masthead .theme-toggle {
+    order: 2;
+    margin-left: auto;
+  }
+
+  .masthead .site-nav {
+    order: 3;
+    flex: 1 0 100%;
+    gap: 0 1.125rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* A whole sentence quoted from the data files wraps like any other. */
+.doc [data-value] {
+  white-space: normal;
+}
+
+.doc .kind {
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  /* On a phone a table's rows are read one under another, the first cell as a heading. */
+  .doc table,
+  .doc tbody,
+  .doc tr,
+  .doc td {
+    display: block;
+  }
+
+  .doc thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .doc tr {
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .doc td {
+    padding: 0.1rem 0;
+    border: 0;
+  }
+
+  .doc td:first-child {
+    font-weight: 650;
+  }
+
+  .doc td:not(:first-child) {
+    color: var(--ink-secondary);
+  }
+}

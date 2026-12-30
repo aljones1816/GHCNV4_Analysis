@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" data-page="story">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fixture: the story</title>
+    <link rel="stylesheet" href="fixture.css" />
+  </head>
+  <body>
+    <nav class="site-nav" data-component="site-nav" data-label="Site navigation">
+      <a href="index.html" data-id="nav-story">The story</a>
+      <a href="explorer.html" data-id="nav-explorer">Data explorer</a>
+      <a href="methods.html" data-id="nav-methods">Methods &amp; sources</a>
+    </nav>
+    <main>
+      <section data-section="opening">
+        <h1 data-id="opening-title">How do you take the temperature of a planet?</h1>
+        <p data-id="opening-lede">We have thousands of thermometers, scattered unevenly across the world.</p>
+        <p class="wide-only" data-id="opening-wide-note">This line is only shown on wide screens.</p>
+      </section>
+
+      <section data-section="anomalies">
+        <h2 data-id="anomalies-title">Temperature is relative</h2>
+        <div data-flow="anomalies-body">
+          <p data-id="anomalies-p1">An <em>anomaly</em> is the difference between a reading and what is usual for that place, as <a href="methods.html">the methods page</a> explains. Right now the station reads <span data-value="reading">12.4 °C</span>, which is warm.</p>
+          <figure id="stepper" data-component="anomaly-stations" data-label="Three stations, absolute and anomaly" data-source="public/story/figures/anomaly-stations.js">
+            <div class="plot" data-component="anomaly-stations-chart" data-label="Station chart">chart</div>
+            <div class="controls" data-component="anomaly-stations-controls" data-label="Stepper controls">
+              <button type="button" id="next-step" data-id="anomaly-next">Next step</button>
+              <button type="button" id="tick"><span data-id="tick-label">Pressed</span> <span data-value="presses">0</span></button>
+              <span>Step <span data-value="step">1</span></span>
+            </div>
+            <ol class="steps">
+              <li data-id="anomaly-step-1" class="current">Three stations in very different climates. The warmest reads <span data-value="reading">12.4 °C</span> today.</li>
+              <li data-id="anomaly-step-2">Each has its own <strong>reference climatology</strong>, month by month.</li>
+              <li data-id="anomaly-step-3">Subtract it and the three lines sit on the same footing.</li>
+            </ol>
+            <figcaption data-id="anomaly-caption">Monthly mean temperature at three stations. Invented data.</figcaption>
+          </figure>
+          <p data-id="anomalies-p2">An anomaly is relative to a reference period. It is not an absolute temperature.</p>
+          <p data-id="anomalies-p3">Not every place warms at the same rate.</p>
+          <ul>
+            <li data-id="anomalies-li1">A list item inside an unnamed list.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section data-section="interpolation">
+        <h2 data-id="interpolation-title">What happens between thermometers?</h2>
+        <div data-flow>
+          <p data-id="interpolation-p1">Do we really know nothing about a region because no thermometer falls inside its boundaries?</p>
+          <figure id="lazy-figure" data-component="grid-shift-demonstration" data-label="Grid shift demonstration" data-source="public/story/figures/grid-shift.js"></figure>
+          <p data-id="interpolation-p2">Moving an arbitrary boundary changes what counts as observed. It changes nothing about the measurements.</p>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="fixture.js"></script>
+  </body>
+</html>

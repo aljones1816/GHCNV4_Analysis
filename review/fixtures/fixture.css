@@ -1,0 +1,23 @@
+/* A stand-in for the site, for testing the review tool. Not part of the site. */
+body { margin: 0; font: 17px/1.6 Georgia, serif; color: #13212c; background: #f5f7f8; }
+.site-nav { display: flex; gap: 18px; padding: 14px 24px; border-bottom: 1px solid #d5dbe0; font: 15px system-ui, sans-serif; }
+.site-nav a { color: inherit; }
+main { max-width: 680px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 40px; line-height: 1.1; }
+h2 { font-size: 26px; margin-top: 56px; }
+figure { margin: 28px 0; padding: 16px 0; border-top: 1px solid #d5dbe0; border-bottom: 1px solid #d5dbe0; }
+figcaption { font: 14px/1.4 system-ui, sans-serif; color: #50606c; }
+.plot { height: 180px; background: repeating-linear-gradient(90deg, #e2e7eb 0 1px, transparent 1px 60px), #fff; display: grid; place-items: center; }
+.controls { display: flex; gap: 12px; align-items: center; margin: 10px 0; font: 15px system-ui, sans-serif; }
+.controls button { padding: 8px 14px; }
+/* Captions sit on top of one another and only the current one shows. */
+.steps { list-style: none; margin: 10px 0; padding: 0; display: grid; }
+.steps li { grid-area: 1 / 1; visibility: hidden; }
+.steps li.current { visibility: visible; }
+.wide-only { font: 13px system-ui, sans-serif; color: #50606c; }
+@media (max-width: 600px) {
+  body { font-size: 16px; }
+  h1 { font-size: 30px; }
+  .controls { flex-direction: column; align-items: stretch; }
+  .wide-only { display: none; }
+}

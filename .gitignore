@@ -9,3 +9,6 @@ __pycache__/
 # Wrangler
 .wrangler/
 node_modules/
+
+# The review tool, built for publishing (rebuilt by review/build.mjs)
+/review/dist/

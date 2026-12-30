@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" data-page="explorer">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fixture: data explorer</title>
+    <link rel="stylesheet" href="fixture.css" />
+  </head>
+  <body>
+    <nav class="site-nav" data-component="site-nav" data-label="Site navigation">
+      <a href="index.html" data-id="nav-story">The story</a>
+      <a href="explorer.html" data-id="nav-explorer">Data explorer</a>
+      <a href="methods.html" data-id="nav-methods">Methods &amp; sources</a>
+    </nav>
+    <main>
+      <section data-section="records">
+        <h1 data-id="explorer-title">Data explorer</h1>
+        <p data-id="explorer-lede">Station records, coverage and comparisons between datasets.</p>
+        <figure data-component="record-chart" data-label="Record chart" data-source="public/app.js">
+          <div class="plot">chart</div>
+          <figcaption data-id="record-caption">Global land and ocean.</figcaption>
+        </figure>
+      </section>
+    </main>
+    <script type="module" src="fixture.js"></script>
+  </body>
+</html>

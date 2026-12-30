@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en" data-page="methods">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Methods &amp; sources | SimpleTemp</title>
+    <meta
+      name="description"
+      content="How the SimpleTemp temperature record is calculated, which data it uses, what each demonstration in the story does, what the method leaves out, and how to reproduce it."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SimpleTemp" />
+    <meta property="og:title" content="SimpleTemp: methods and sources" />
+    <meta
+      property="og:description"
+      content="Data sources, methodology, assumptions and limitations, reproducibility and references."
+    />
+    <meta property="og:url" content="https://simpletemp.alanjones.dev/methods.html" />
+    <meta property="og:image" content="https://simpletemp.alanjones.dev/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="canonical" href="https://simpletemp.alanjones.dev/methods.html" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2313212c'/%3E%3Cpath d='M5 23l6-3 5 2 5-8 6-5' fill='none' stroke='%234a9bf0' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link rel="preload" href="fonts/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="site.css" />
+    <script>
+      // Apply a saved theme before first paint so the page doesn't flash.
+      try {
+        const saved = localStorage.getItem('theme');
+        if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved;
+      } catch (error) {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to the content</a>
+
+    <header class="masthead" data-component="masthead" data-label="Site header">
+      <a class="wordmark" href="./" data-id="nav-wordmark">SimpleTemp</a>
+      <nav class="site-nav" aria-label="Site" data-component="site-nav" data-label="Site navigation">
+        <a href="./" data-id="nav-story">The story</a>
+        <a href="explorer.html" data-id="nav-explorer">Data explorer</a>
+        <a href="methods.html" aria-current="page" data-id="nav-methods">Methods &amp; sources</a>
+      </nav>
+      <button type="button" class="theme-toggle" id="theme-toggle">Dark</button>
+    </header>
+
+    <main id="content" class="doc">
+      <section class="doc-head flow" id="top" data-section="methods-head" data-flow="methods-head-flow">
+        <h1 data-id="methods-title">Methods &amp; sources</h1>
+        <p data-id="methods-deck">
+          What SimpleTemp calculates and what it borrows, which parts of the story are
+          demonstrations and which are the record, what the method leaves out, and how to check
+          all of it yourself.
+        </p>
+        <ul class="toc" data-component="methods-contents" data-label="Contents list">
+          <li><a href="#what" data-id="toc-what">What SimpleTemp is</a></li>
+          <li><a href="#data" data-id="toc-data">Data sources</a></li>
+          <li><a href="#record" data-id="toc-record">How the record is calculated</a></li>
+          <li><a href="#demonstrations" data-id="toc-demonstrations">Demonstrations in the story</a></li>
+          <li><a href="#decisions" data-id="toc-decisions">Three decisions worth explaining</a></li>
+          <li><a href="#uncertainty" data-id="toc-uncertainty">Uncertainty</a></li>
+          <li><a href="#limits" data-id="toc-limits">Assumptions and limits</a></li>
+          <li><a href="#reproduce" data-id="toc-reproduce">Reproduce it</a></li>
+          <li><a href="#acknowledgments" data-id="toc-acknowledgments">Acknowledgments</a></li>
+          <li><a href="#references" data-id="toc-references">References</a></li>
+        </ul>
+      </section>
+
+      <section class="flow" id="what" data-section="what" data-flow="what-flow" aria-labelledby="what-title">
+        <h2 id="what-title" data-id="what-title">What SimpleTemp is</h2>
+        <p data-id="what-p1">
+          SimpleTemp rebuilds a record of global temperature change from public archives of land
+          and sea-surface observations, with a method short enough to read in one sitting, and
+          uses that record to explain how such records are made. Everything on the site is
+          computed by code in a public repository from files anyone can download.
+        </p>
+        <p data-id="what-p2">
+          The method is deliberately simple. Simple here means easy to inspect; it does not mean
+          more accurate. The records published by NOAA, NASA, the Met Office and Berkeley Earth do
+          considerably more, and the story tries to show why. SimpleTemp is not a replacement for
+          any of them.
+        </p>
+        <p data-id="what-p3">
+          The site has three parts. <a href="./">The story</a> explains the problem one step at a
+          time. <a href="explorer.html">The data explorer</a> lets you take the record apart and
+          test how much it depends on each choice. This page is the reference for both.
+        </p>
+      </section>
+
+      <section class="flow" id="data" data-section="data" data-flow="data-flow" aria-labelledby="data-title">
+        <h2 id="data-title" data-id="data-title">Data sources</h2>
+        <p data-id="data-p1">
+          SimpleTemp makes no measurements and applies no corrections of its own. It reads six
+          public datasets. Four go into its calculations; two are other groups’ finished records,
+          drawn for comparison exactly as published.
+        </p>
+        <div class="table-wrap" data-component="data-table" data-label="Table of data sources">
+          <table>
+            <thead>
+              <tr><th data-id="data-th-1">Dataset</th><th data-id="data-th-2">What it holds</th><th data-id="data-th-3">How SimpleTemp uses it</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-id="data-ghcnm-1"><a href="https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-monthly">GHCN-Monthly v4</a>, NOAA NCEI</td>
+                <td data-id="data-ghcnm-2">Monthly mean temperature at about 28,000 land stations, in an unadjusted (QCU) and an adjusted (QCF) version.</td>
+                <td data-id="data-ghcnm-3">The land half of the record, and every real-data figure in chapters 2 to 6 of the story. Calculated here.</td>
+              </tr>
+              <tr>
+                <td data-id="data-ghcnd-1"><a href="https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily">GHCN-Daily</a>, NOAA NCEI</td>
+                <td data-id="data-ghcnd-2">Daily maximum and minimum temperature at individual stations.</td>
+                <td data-id="data-ghcnd-3">One station and one year (Central Park, New York) for the story’s first figure. Not part of the record.</td>
+              </tr>
+              <tr>
+                <td data-id="data-hadsst-1"><a href="https://www.metoffice.gov.uk/hadobs/hadsst4/">HadSST.4.2.0.0</a>, Met Office Hadley Centre</td>
+                <td data-id="data-hadsst-2">Sea surface temperature anomalies on a 5° grid, built from ship and buoy reports, with and without bias adjustments.</td>
+                <td data-id="data-hadsst-3">The ocean half of the record. The gridding and the bias adjustments are the Met Office’s; the area average is calculated here.</td>
+              </tr>
+              <tr>
+                <td data-id="data-icoads-1"><a href="https://psl.noaa.gov/data/gridded/data.coads.2deg.html">ICOADS 2° monthly summaries</a>, NOAA PSL</td>
+                <td data-id="data-icoads-2">The plain monthly average of marine observations in each 2° box of ocean.</td>
+                <td data-id="data-icoads-3">An independent check on the unadjusted ocean record, taken through SimpleTemp’s own land method. Calculated here.</td>
+              </tr>
+              <tr>
+                <td data-id="data-giss-1"><a href="https://data.giss.nasa.gov/gistemp/">GISTEMP v4</a>, NASA GISS</td>
+                <td data-id="data-giss-2">A finished global record.</td>
+                <td data-id="data-giss-3">Comparison only. Shown as published, moved onto the 1961–1990 reference period.</td>
+              </tr>
+              <tr>
+                <td data-id="data-hadcrut-1"><a href="https://crudata.uea.ac.uk/cru/data/temperature/">HadCRUT5 and CRUTEM5</a>, Met Office Hadley Centre and the Climatic Research Unit</td>
+                <td data-id="data-hadcrut-2">Finished global, hemispheric and land records.</td>
+                <td data-id="data-hadcrut-3">Comparison only. Shown as published.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p data-id="data-p2">
+          The land outline on the maps is from <a href="https://www.naturalearthdata.com/">Natural Earth</a>.
+          HadSST4 is Crown copyright, used under the Open Government Licence v3.
+          <span data-value="updated"></span>
+        </p>
+        <p data-id="data-p3">
+          HadCRUT5 uses the same sea-surface dataset as SimpleTemp, and GISTEMP uses the same land
+          stations. The comparison at the end of the story is therefore a comparison of methods
+          applied to largely shared observations, not of independent measurements. Agreement
+          between them is not independent confirmation of the measurements themselves.
+        </p>
+      </section>
+
+      <section class="flow" id="record" data-section="record" data-flow="record-flow" aria-labelledby="record-title">
+        <h2 id="record-title" data-id="record-title">How the record is calculated</h2>
+        <p data-id="record-p1">
+          This is the calculation behind every chart labelled “SimpleTemp’s record”, and behind
+          the data explorer. It is run twice, once from each dataset’s unadjusted version and once
+          from its adjusted version, and nothing else differs between the two runs.
+        </p>
+
+        <h3 data-id="record-land-title">Land</h3>
+        <ol data-component="record-land-steps" data-label="Land method steps">
+          <li data-id="record-land-1">
+            <strong>Read the stations.</strong> Every monthly mean in the GHCN-Monthly
+            unadjusted file is used, except the values NOAA’s quality control has flagged as
+            failing a check (about 2% of them).
+          </li>
+          <li data-id="record-land-2">
+            <strong>Match the two versions.</strong> The adjusted file has no value for about one
+            station-month in twenty of the unadjusted file’s, mostly where NOAA’s homogenization
+            could not adjust a stretch of record. Those station-months are set aside, so that both
+            lines are made from exactly the same stations in the same months. Without this, part
+            of the gap between the lines would be a difference in which data went in.
+          </li>
+          <li data-id="record-land-3">
+            <strong>Turn values into anomalies.</strong> Each value becomes its difference from
+            that station’s own 1961–1990 average for the same calendar month. A station needs at
+            least 15 of those 30 years, month by month, to be used.
+          </li>
+          <li data-id="record-land-4">
+            <strong>Average stations into grid boxes.</strong> The stations in each 5° box of
+            latitude and longitude are averaged, so that a region dense with stations counts once.
+          </li>
+          <li data-id="record-land-5">
+            <strong>Average the boxes by area.</strong> Boxes are weighted by their true area,
+            which shrinks towards the poles, and by how much of each is land. The two hemispheres
+            are averaged separately and then combined, so that the better-observed north does not
+            stand in for gaps in the south.
+          </li>
+        </ol>
+
+        <h3 data-id="record-sea-title">The sea surface</h3>
+        <p data-id="record-sea-1">
+          There are no fixed stations at sea, and SimpleTemp does not process individual ship and
+          buoy reports. It starts from the Met Office’s HadSST4, which has already turned those
+          reports into anomalies on a 5° grid, in two versions built from the same reports with
+          the same quality control: one with bias corrections and one without. SimpleTemp keeps
+          the box-months both versions have and takes the same area-weighted average as on land.
+          The gap between its two ocean lines is therefore the Met Office’s bias corrections and
+          nothing else this project can identify.
+        </p>
+        <p data-id="record-sea-2">
+          As a check, the unadjusted ocean record is also rebuilt from a different archive.
+          NOAA’s ICOADS publishes the plain average of the observations in each 2° box of ocean;
+          each box is handed to the land code as if it were a station. Over 1900 to the present
+          the two versions of the global ocean average differ by
+          <span data-value="icoads-rms">0.03</span> °C in a typical year and correlate at
+          <span data-value="icoads-correlation">0.997</span>. The monthly data refresh stops
+          without publishing if they drift further apart than 0.08 °C or their correlation falls
+          below 0.98.
+        </p>
+
+        <h3 data-id="record-combined-title">Land and ocean together</h3>
+        <p data-id="record-combined-1">
+          Most boxes have only a land value or only a sea value, and that value stands for the
+          whole box. A box on a coast or with an island can have both; there the land value
+          counts by the box’s land area and the sea value by its ocean area. A box with neither
+          stays empty. The boxes are then weighted by their whole area, one hemisphere at a time.
+        </p>
+        <p data-id="record-combined-2">
+          <strong>Boxes with no observations are left out of the average. Nothing is estimated
+          for them.</strong> This is the main way SimpleTemp differs from the published records,
+          and the reason for it is given <a href="#decisions">below</a>.
+        </p>
+      </section>
+
+      <section class="flow" id="demonstrations" data-section="demonstrations" data-flow="demonstrations-flow" aria-labelledby="demonstrations-title">
+        <h2 id="demonstrations-title" data-id="demonstrations-title">Demonstrations in the story</h2>
+        <p data-id="demonstrations-p1">
+          Every figure in the story carries a label saying what kind of thing it is. There are
+          five kinds, and they should not be confused with one another.
+        </p>
+        <div class="table-wrap" data-component="kinds-table" data-label="Table of figure labels">
+          <table>
+            <thead>
+              <tr><th data-id="kinds-th-1">Label</th><th data-id="kinds-th-2">What it means</th></tr>
+            </thead>
+            <tbody>
+              <tr><td data-id="kinds-observations-1"><span class="kind">Observations</span></td><td data-id="kinds-observations-2">Measurements as archived, drawn without further calculation beyond averaging days into months or months into years.</td></tr>
+              <tr><td data-id="kinds-calculated-1"><span class="kind">Calculated from observations</span></td><td data-id="kinds-calculated-2">A calculation made for the story from real measurements. It demonstrates a method; it is not a step in SimpleTemp’s record.</td></tr>
+              <tr><td data-id="kinds-record-1"><span class="kind">SimpleTemp’s record</span></td><td data-id="kinds-record-2">The calculation described above.</td></tr>
+              <tr><td data-id="kinds-published-1"><span class="kind">Published by others</span></td><td data-id="kinds-published-2">Another group’s finished result, drawn as they published it. Where a published dataset is averaged here, or a figure mixes kinds, its label says so.</td></tr>
+              <tr><td data-id="kinds-illustration-1"><span class="kind">Illustration</span></td><td data-id="kinds-illustration-2">Geometry or invented numbers, used where real measurements cannot show the idea in isolation: the grid boxes drawn to scale in chapter 5, and the changing fleet in chapter 7.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 data-id="demo-stations-title">The example stations</h3>
+        <p data-id="demo-stations-1">
+          Every example station is named in the code. Central Park, Yakutsk, Manaus and Alice
+          Springs were chosen for long records and contrasting climates. The station with a break
+          in chapter 4 is Garmisch-Partenkirchen in Germany, chosen because its record contains a
+          step that is visible by eye, that NOAA’s algorithm also finds, and that its long-lived
+          neighbours within 100 km do not share. It is an unusually clear case, and the chapter
+          says so: most adjustments are smaller and harder to see.
+        </p>
+
+        <h3 data-id="demo-break-title">Finding a break (chapter 4)</h3>
+        <p data-id="demo-break-1">
+          The figure subtracts the average of the neighbours’ yearly anomalies from the
+          station’s, then finds the year at which splitting that difference into a “before” and
+          an “after”, each with its own mean, leaves the least scatter. The size of the step is
+          the difference of the two means. This is the core idea of pairwise homogenization and
+          nothing more. NOAA’s algorithm (Menne and Williams, 2009) compares each station with
+          each neighbour separately, month by month, tests whether a break is statistically
+          distinguishable from noise, looks for several breaks at once, and works out which
+          station of a pair the break belongs to. The figure draws NOAA’s actual adjustment
+          beside the demonstration’s so the two can be compared.
+        </p>
+
+        <h3 data-id="demo-correlation-title">How far a thermometer’s information reaches (chapter 6)</h3>
+        <p data-id="demo-correlation-1">
+          Pairs of stations are drawn at random, with a fixed seed, so that every 250 km of
+          separation up to 5,000 km has 1,500 pairs. For each pair the correlation of monthly
+          anomalies over 1991–2020 is calculated from the months both reported, with at least
+          240 shared months. The curves are the median in each band of distance and the shading
+          is the middle half of pairs. Seasons are December to February and June to August,
+          swapped south of the equator; pairs astride the equator are left out of the seasonal
+          curves. The tropical curve rests on far fewer pairs than the others because the
+          tropics have far fewer stations.
+        </p>
+
+        <h3 data-id="demo-withheld-title">Hiding a thermometer (chapter 6)</h3>
+        <p data-id="demo-withheld-1">
+          A station’s monthly anomaly is estimated from the nearest eight stations within
+          1,200 km that reported that month, each weighted by one minus its distance divided by
+          1,200 km, so that a station next door counts fully and one at the edge counts for
+          nothing. The radius and the straight-line taper are those introduced by Hansen and
+          Lebedeff (1987) and still used by NASA’s GISTEMP. Limiting the average to the nearest
+          eight is a simplification made here, so that a browser can repeat the calculation.
+        </p>
+        <p data-id="demo-withheld-2">
+          The test is run for every station with at least 95% of the months of 1991–2020,
+          <span data-value="loo-count">several thousand</span> in all, each withheld in turn. The
+          page reports the typical miss across all of them. The 24 stations that can be explored
+          individually were drawn at random with a fixed seed, four from each of six bands of
+          distance to the nearest neighbour, so that isolated stations appear alongside
+          well-surrounded ones. They were not chosen for how well they turned out.
+        </p>
+        <p data-id="demo-withheld-3">
+          This is an illustration of why estimation from neighbours is reasonable, not a
+          validation of any published method. Stations that have survived with nearly complete
+          records are not a random sample of the places a real analysis has to fill: the
+          hardest places to estimate are those with no station to withhold.
+        </p>
+
+        <h3 data-id="demo-fill-title">Filling empty boxes (chapters 6 and 8)</h3>
+        <p data-id="demo-fill-1">
+          The same rule is applied to grid boxes instead of stations: an empty box is given the
+          weighted average of the nearest eight <em>observed</em> boxes whose centres lie within
+          the chosen reach, and an estimate is never built from other estimates. A box with no
+          observed box in reach is left empty and shown as unknown. The hatching on the map marks
+          estimated boxes; it does not encode how uncertain each one is, and the caption says so.
+        </p>
+        <p data-id="demo-fill-2">
+          In the final figure, the line labelled as gap-filled is SimpleTemp’s record plus the
+          difference this filling makes to the yearly average of the combined land and ocean
+          boxes. It is there to show the direction and rough size of the effect of estimating
+          unobserved regions. It is not SimpleTemp’s record and not a reproduction of any
+          published method, all of which are considerably more careful.
+        </p>
+
+        <h3 data-id="demo-fleet-title">The changing fleet (chapter 7)</h3>
+        <p data-id="demo-fleet-1">
+          The real ocean record cannot show what a change of measuring method does in isolation,
+          because the true temperature is not known separately. So this figure invents an ocean
+          with a known, steady warming and measures it with a fleet whose mix of buckets, engine
+          intakes and buoys changes over the century, roughly as the real fleet’s did. The biases
+          assigned to each method are of about the size reported in the literature (Kennedy and
+          co-authors, 2011; Kent and co-authors, 2017) but every number in the figure is made up,
+          and it is labelled as an illustration throughout.
+        </p>
+      </section>
+
+      <section class="flow" id="decisions" data-section="decisions" data-flow="decisions-flow" aria-labelledby="decisions-title">
+        <h2 id="decisions-title" data-id="decisions-title">Three decisions worth explaining</h2>
+
+        <h3 data-id="decisions-fill-title">Why the record does not fill gaps, though the story shows how</h3>
+        <p data-id="decisions-fill-1">
+          Estimating unobserved regions is the right thing to do if the aim is the best estimate
+          of the global average, and every major published record does it. SimpleTemp’s aim is
+          different: a baseline short enough to inspect, showing how much of the published result
+          is already present in a plain area-weighted average of the observations. Adding an
+          interpolation scheme would mean either a crude one, which would be worse than the
+          published records while looking similar, or a careful one, which would no longer be
+          simple. So the record leaves gaps as gaps, the story demonstrates the idea separately
+          with real data, and the last figure shows what the simple version of filling does to
+          the result.
+        </p>
+
+        <h3 data-id="decisions-ocean-title">Why the ocean comes from someone else’s grid</h3>
+        <p data-id="decisions-ocean-1">
+          Building a sea-surface record from individual ship and buoy reports means identifying
+          how each measurement was made, often from incomplete logbooks, and correcting for it.
+          That is years of specialist work and is not something to imitate superficially.
+          SimpleTemp uses HadSST4’s gridded values, says so wherever the ocean appears, and limits
+          its own contribution to the area average and to an independent check against ICOADS.
+          The bias corrections in the adjusted ocean line are entirely the Met Office’s.
+        </p>
+
+        <h3 data-id="decisions-browser-title">What is calculated in advance and what in your browser</h3>
+        <p data-id="decisions-browser-1">
+          The record itself is calculated by the Python pipeline and published as data files. The
+          interactive figures recompute their results in the browser from those files: the
+          neighbour estimates, the break search, the gap filling and the explorer’s experiments
+          all run on your device when you move a control. Where both exist, automated tests check
+          that the browser’s arithmetic and the pipeline’s agree.
+        </p>
+      </section>
+
+      <section class="flow" id="uncertainty" data-section="uncertainty" data-flow="uncertainty-flow" aria-labelledby="uncertainty-title">
+        <h2 id="uncertainty-title" data-id="uncertainty-title">Uncertainty</h2>
+        <p data-id="uncertainty-p1">
+          Several different things are called uncertainty. SimpleTemp estimates two of them and
+          says so where it does not estimate the others.
+        </p>
+        <ul data-component="uncertainty-kinds" data-label="Kinds of uncertainty">
+          <li data-id="uncertainty-fit">
+            <strong>The trend fit.</strong> Each trend in the explorer comes with a two-sigma
+            interval from the least-squares fit, widened for the fact that one year resembles
+            the next. It says how well a straight line is pinned down by scattered values. It
+            says nothing about whether the values are right.
+          </li>
+          <li data-id="uncertainty-coverage">
+            <strong>Coverage.</strong> For each year, that year’s pattern of boxes with data is
+            laid over every year of 1961–1990, the best-observed period, and the average of what
+            is left is compared with the average of the whole field. The spread of those
+            differences is the error to expect from a year with that coverage. It is a lower
+            bound, because the 1961–1990 fields have gaps of their own.
+          </li>
+          <li data-id="uncertainty-measurement">
+            <strong>Measurement.</strong> Individual readings carry random and systematic
+            errors. SimpleTemp does not estimate them. HadSST4 and HadCRUT5 publish ensembles
+            that do.
+          </li>
+          <li data-id="uncertainty-method">
+            <strong>Method.</strong> Reasonable choices about gridding, reference periods,
+            gap-filling and corrections give somewhat different results. This is sensitivity to
+            method, and it is not the same as measurement uncertainty. The spread between
+            SimpleTemp and the published records, and the explorer’s experiments, give a sense of
+            its size.
+          </li>
+        </ul>
+        <p data-id="uncertainty-p2">
+          None of these is the whole uncertainty, and they do not add up to one number. Changing
+          a setting in the explorer until the answer moves is a third thing again: it shows what
+          a choice does, and says nothing on its own about which choice is right.
+        </p>
+      </section>
+
+      <section class="flow" id="limits" data-section="limits" data-flow="limits-flow" aria-labelledby="limits-title">
+        <h2 id="limits-title" data-id="limits-title">Assumptions and limits</h2>
+        <ul data-component="limits-list" data-label="List of limits">
+          <li data-id="limits-gaps">
+            <strong>Unobserved boxes are left out, not estimated.</strong> Leaving a region out
+            of an average is the same as assuming it changed as the average of everywhere else
+            did. That matters most in the Arctic, which is thinly observed and has warmed faster
+            than the global average in recent decades, so SimpleTemp’s recent trend is somewhat
+            lower than records that estimate it.
+          </li>
+          <li data-id="limits-start">
+            <strong>The record starts in 1900.</strong> It cannot give warming relative to
+            1850–1900, the reference behind the 1.5 °C and 2 °C targets. The change along a trend
+            from 1900 is a different quantity.
+          </li>
+          <li data-id="limits-adjustments">
+            <strong>The adjusted lines rely on NOAA’s and the Met Office’s corrections.</strong>
+            SimpleTemp applies none of its own. Showing the record with and without them is a way
+            to see their size, not a judgement that either version is the true one.
+          </li>
+          <li data-id="limits-unadjusted">
+            <strong>Unadjusted does not mean untouched.</strong> Before SimpleTemp sees them the
+            observations were collected, digitised, merged from many national archives and
+            quality-controlled, and a monthly station value is already an average of daily
+            readings.
+          </li>
+          <li data-id="limits-baseline">
+            <strong>A station needs data in 1961–1990 to be used.</strong> Stations that closed
+            before then or opened after are left out. Methods that avoid a fixed reference period
+            can use them.
+          </li>
+          <li data-id="limits-box">
+            <strong>A box with one station is treated like a box with fifty.</strong> Its value
+            is noisier, and the average does not know that.
+          </li>
+          <li data-id="limits-demos">
+            <strong>The demonstrations are demonstrations.</strong> The break search, the
+            neighbour estimates and the gap filling are the simplest working versions of ideas
+            that operational methods implement with far more care. They show why the ideas work;
+            they are not evidence about how well any published method performs.
+          </li>
+          <li data-id="limits-arctic">
+            <strong>The Arctic Ocean is not offered as a region,</strong> because too few ships
+            went there in too few months of the year to give an unbroken series.
+          </li>
+        </ul>
+      </section>
+
+      <section class="flow" id="reproduce" data-section="reproduce" data-flow="reproduce-flow" aria-labelledby="reproduce-title">
+        <h2 id="reproduce-title" data-id="reproduce-title">Reproduce it</h2>
+        <p data-id="reproduce-p1">
+          The code is public and needs only Python with numpy, pandas and netCDF4. One command
+          downloads the source files and rebuilds every number on the site; the last digit can
+          differ by one because the pages work from rounded values.
+        </p>
+        <ul data-component="reproduce-links" data-label="Links to the code">
+          <li data-id="reproduce-code"><a href="https://github.com/aljones1816/GHCNV4_Analysis">Source code on GitHub</a></li>
+          <li data-id="reproduce-steps"><a href="https://github.com/aljones1816/GHCNV4_Analysis#replicate-it-yourself">Replication steps</a></li>
+          <li data-id="reproduce-method"><a href="https://github.com/aljones1816/GHCNV4_Analysis#how-the-record-is-built">The method in full</a>, with what changed between versions and why</li>
+        </ul>
+        <p data-id="reproduce-p2">
+          The random draws behind the story’s figures use fixed seeds, recorded in the code and
+          in the data files, so a rebuild from the same source files draws the same stations and
+          pairs. The data refreshes monthly, a few days after NOAA and the Met Office publish.
+          <span data-value="release"></span>
+        </p>
+      </section>
+
+      <section class="flow" id="acknowledgments" data-section="acknowledgments" data-flow="acknowledgments-flow" aria-labelledby="acknowledgments-title">
+        <h2 id="acknowledgments-title" data-id="acknowledgments-title">Acknowledgments</h2>
+        <p data-id="acknowledgments-p1">
+          The original simpleTemp analysis, from 2021, was adapted from an earlier analysis by
+          the climate scientist Zeke Hausfather, written in R, which rebuilt a temperature record
+          from unadjusted observations. I no longer have access to that original code, so I
+          cannot say precisely how much of the 2021 analysis was adapted from it and how much was
+          changed in the move to Python.
+        </p>
+        <p data-id="acknowledgments-p2">
+          That reconstruction is the starting point for everything else here. The story, the data
+          explorer and the rest of the site were built around it later.
+        </p>
+        <p data-id="acknowledgments-p3">
+          SimpleTemp is made by <a href="https://alanjones.dev">Alan Jones</a>, a software
+          engineer with a background in earth science and data engineering and a master’s degree
+          in Earth Science. It is an independent project. Its
+          <a href="https://github.com/aljones1816/GHCNV4_Analysis/commits/main">history on GitHub</a>
+          records how it grew from a few hundred lines of Python in April 2021.
+        </p>
+      </section>
+
+      <section class="flow" id="references" data-section="references" data-flow="references-flow" aria-labelledby="references-title">
+        <h2 id="references-title" data-id="references-title">References</h2>
+        <p data-id="references-p1">
+          The papers below describe the datasets used here and the science the story explains.
+          They are where to go for the full treatment.
+        </p>
+
+        <h3 data-id="references-datasets-title">The datasets and how they are built</h3>
+        <ul class="references" data-component="references-datasets" data-label="References: datasets">
+          <li data-id="ref-datasets-1">Menne, M. J., Williams, C. N., Gleason, B. E., Rennie, J. J. and Lawrimore, J. H. (2018). The Global Historical Climatology Network Monthly Temperature Dataset, Version 4. <i>Journal of Climate</i>, 31, 9835–9854. <a href="https://doi.org/10.1175/JCLI-D-18-0094.1">doi:10.1175/JCLI-D-18-0094.1</a></li>
+          <li data-id="ref-datasets-2">Kennedy, J. J., Rayner, N. A., Atkinson, C. P. and Killick, R. E. (2019). An ensemble data set of sea surface temperature change from 1850: the Met Office Hadley Centre HadSST.4.0.0.0 data set. <i>Journal of Geophysical Research: Atmospheres</i>, 124, 7719–7763. <a href="https://doi.org/10.1029/2018JD029867">doi:10.1029/2018JD029867</a></li>
+          <li data-id="ref-datasets-3">Freeman, E. and co-authors (2017). ICOADS Release 3.0: a major update to the historical marine climate record. <i>International Journal of Climatology</i>, 37, 2211–2232. <a href="https://doi.org/10.1002/joc.4775">doi:10.1002/joc.4775</a></li>
+          <li data-id="ref-datasets-4">Morice, C. P. and co-authors (2021). An updated assessment of near-surface temperature change from 1850: the HadCRUT5 data set. <i>Journal of Geophysical Research: Atmospheres</i>, 126, e2019JD032361. <a href="https://doi.org/10.1029/2019JD032361">doi:10.1029/2019JD032361</a></li>
+          <li data-id="ref-datasets-5">Osborn, T. J. and co-authors (2021). Land surface air temperature variations across the globe updated to 2019: the CRUTEM5 data set. <i>Journal of Geophysical Research: Atmospheres</i>, 126, e2019JD032352. <a href="https://doi.org/10.1029/2019JD032352">doi:10.1029/2019JD032352</a></li>
+          <li data-id="ref-datasets-6">Lenssen, N. J. L. and co-authors (2019). Improvements in the GISTEMP uncertainty model. <i>Journal of Geophysical Research: Atmospheres</i>, 124, 6307–6326. <a href="https://doi.org/10.1029/2018JD029522">doi:10.1029/2018JD029522</a></li>
+          <li data-id="ref-datasets-7">Hansen, J., Ruedy, R., Sato, M. and Lo, K. (2010). Global surface temperature change. <i>Reviews of Geophysics</i>, 48, RG4004. <a href="https://doi.org/10.1029/2010RG000345">doi:10.1029/2010RG000345</a></li>
+          <li data-id="ref-datasets-8">Menne, M. J., Durre, I., Vose, R. S., Gleason, B. E. and Houston, T. G. (2012). An overview of the Global Historical Climatology Network-Daily database. <i>Journal of Atmospheric and Oceanic Technology</i>, 29, 897–910. <a href="https://doi.org/10.1175/JTECH-D-11-00103.1">doi:10.1175/JTECH-D-11-00103.1</a></li>
+          <li data-id="ref-datasets-9">Rohde, R. A. and Hausfather, Z. (2020). The Berkeley Earth land/ocean temperature record. <i>Earth System Science Data</i>, 12, 3469–3479. <a href="https://doi.org/10.5194/essd-12-3469-2020">doi:10.5194/essd-12-3469-2020</a></li>
+        </ul>
+
+        <h3 data-id="references-bias-title">Measurement biases and adjustments</h3>
+        <ul class="references" data-component="references-bias" data-label="References: biases">
+          <li data-id="ref-bias-1">Menne, M. J. and Williams, C. N. (2009). Homogenization of temperature series via pairwise comparisons. <i>Journal of Climate</i>, 22, 1700–1717. <a href="https://doi.org/10.1175/2008JCLI2263.1">doi:10.1175/2008JCLI2263.1</a></li>
+          <li data-id="ref-bias-2">Williams, C. N., Menne, M. J. and Thorne, P. W. (2012). Benchmarking the performance of pairwise homogenization of surface temperatures in the United States. <i>Journal of Geophysical Research</i>, 117, D05116. <a href="https://doi.org/10.1029/2011JD016761">doi:10.1029/2011JD016761</a></li>
+          <li data-id="ref-bias-3">Vose, R. S., Williams, C. N., Peterson, T. C., Karl, T. R. and Easterling, D. R. (2003). An evaluation of the time of observation bias adjustment in the U.S. Historical Climatology Network. <i>Geophysical Research Letters</i>, 30, 2046. <a href="https://doi.org/10.1029/2003GL018111">doi:10.1029/2003GL018111</a></li>
+          <li data-id="ref-bias-4">Hausfather, Z., Cowtan, K., Menne, M. J. and Williams, C. N. (2016). Evaluating the impact of U.S. Historical Climatology Network homogenization using the U.S. Climate Reference Network. <i>Geophysical Research Letters</i>, 43, 1695–1701. <a href="https://doi.org/10.1002/2015GL067640">doi:10.1002/2015GL067640</a></li>
+          <li data-id="ref-bias-5">Folland, C. K. and Parker, D. E. (1995). Correction of instrumental biases in historical sea surface temperature data. <i>Quarterly Journal of the Royal Meteorological Society</i>, 121, 319–367. <a href="https://doi.org/10.1002/qj.49712152206">doi:10.1002/qj.49712152206</a></li>
+          <li data-id="ref-bias-6">Kennedy, J. J., Rayner, N. A., Smith, R. O., Parker, D. E. and Saunby, M. (2011). Reassessing biases and other uncertainties in sea surface temperature observations measured in situ since 1850: 2. Biases and homogenization. <i>Journal of Geophysical Research</i>, 116, D14104. <a href="https://doi.org/10.1029/2010JD015220">doi:10.1029/2010JD015220</a></li>
+          <li data-id="ref-bias-7">Thompson, D. W. J., Kennedy, J. J., Wallace, J. M. and Jones, P. D. (2008). A large discontinuity in the mid-twentieth century in observed global-mean surface temperature. <i>Nature</i>, 453, 646–649. <a href="https://doi.org/10.1038/nature06982">doi:10.1038/nature06982</a></li>
+          <li data-id="ref-bias-8">Kent, E. C. and co-authors (2017). A call for new approaches to quantifying biases in observations of sea surface temperature. <i>Bulletin of the American Meteorological Society</i>, 98, 1601–1616. <a href="https://doi.org/10.1175/BAMS-D-15-00251.1">doi:10.1175/BAMS-D-15-00251.1</a></li>
+          <li data-id="ref-bias-9">Hausfather, Z. and co-authors (2017). Assessing recent warming using instrumentally homogeneous sea surface temperature records. <i>Science Advances</i>, 3, e1601207. <a href="https://doi.org/10.1126/sciadv.1601207">doi:10.1126/sciadv.1601207</a></li>
+        </ul>
+
+        <h3 data-id="references-coverage-title">Coverage, interpolation, trends and reference periods</h3>
+        <ul class="references" data-component="references-coverage" data-label="References: coverage">
+          <li data-id="ref-coverage-1">Hansen, J. and Lebedeff, S. (1987). Global trends of measured surface air temperature. <i>Journal of Geophysical Research</i>, 92, 13345–13372. <a href="https://doi.org/10.1029/JD092iD11p13345">doi:10.1029/JD092iD11p13345</a> (the 1,200 km radius and the taper used in the story’s neighbour estimates)</li>
+          <li data-id="ref-coverage-2">Jones, P. D., Osborn, T. J. and Briffa, K. R. (1997). Estimating sampling errors in large-scale temperature averages. <i>Journal of Climate</i>, 10, 2548–2568. <a href="https://doi.org/10.1175/1520-0442(1997)010%3C2548:ESEILS%3E2.0.CO;2">doi:10.1175/1520-0442(1997)010&lt;2548:ESEILS&gt;2.0.CO;2</a></li>
+          <li data-id="ref-coverage-3">Cowtan, K. and Way, R. G. (2014). Coverage bias in the HadCRUT4 temperature series and its impact on recent temperature trends. <i>Quarterly Journal of the Royal Meteorological Society</i>, 140, 1935–1944. <a href="https://doi.org/10.1002/qj.2297">doi:10.1002/qj.2297</a></li>
+          <li data-id="ref-coverage-4">Santer, B. D. and co-authors (2008). Consistency of modelled and observed temperature trends in the tropical troposphere. <i>International Journal of Climatology</i>, 28, 1703–1722. <a href="https://doi.org/10.1002/joc.1756">doi:10.1002/joc.1756</a> (the correction for year-to-year persistence used in the ± on trends here)</li>
+          <li data-id="ref-coverage-5">Hawkins, E. and co-authors (2017). Estimating changes in global temperature since the preindustrial period. <i>Bulletin of the American Meteorological Society</i>, 98, 1841–1856. <a href="https://doi.org/10.1175/BAMS-D-16-0007.1">doi:10.1175/BAMS-D-16-0007.1</a></li>
+          <li data-id="ref-coverage-6">Gulev, S. K. and co-authors (2021). Changing state of the climate system. Chapter 2 of <i>Climate Change 2021: The Physical Science Basis</i>, IPCC Sixth Assessment Report. <a href="https://doi.org/10.1017/9781009157896.004">doi:10.1017/9781009157896.004</a></li>
+          <li data-id="ref-coverage-7">Šavrič, B., Patterson, T. and Jenny, B. (2019). The Equal Earth map projection. <i>International Journal of Geographical Information Science</i>, 33, 454–465. <a href="https://doi.org/10.1080/13658816.2018.1504949">doi:10.1080/13658816.2018.1504949</a> (the projection of the world maps)</li>
+        </ul>
+
+        <h3 data-id="references-other-title">Other explanations of the same subject</h3>
+        <p data-id="references-other-p1">
+          SimpleTemp is one of several public efforts to explain how temperature records are made
+          and what adjustments do. These are independent of this site and well worth reading
+          alongside it.
+        </p>
+        <ul class="references" data-component="references-other" data-label="References: other explainers">
+          <li data-id="ref-other-1">Zeke Hausfather, <a href="https://hausfath.github.io/global-temperature-explainer/">Does a “global temperature” even exist? Build one and find out</a>: an interactive explainer.</li>
+          <li data-id="ref-other-2">Carbon Brief, <a href="https://www.carbonbrief.org/explainer-how-data-adjustments-affect-global-temperature-records/">Explainer: How data adjustments affect global temperature records</a>.</li>
+          <li data-id="ref-other-3">The Climate Brink, <a href="https://www.theclimatebrink.com/p/the-raw-temperature-deal">The raw temperature deal</a>.</li>
+          <li data-id="ref-other-4">Berkeley Earth, <a href="https://berkeleyearth.org/methodology/">methodology</a>: an independent record built with a different statistical approach.</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="colophon" data-component="footer" data-label="Page footer">
+      <p data-id="footer-sources">
+        Data: NOAA GHCN-Monthly and GHCN-Daily, Met Office HadSST4, NOAA ICOADS; HadCRUT5 and NASA
+        GISTEMP for comparison.
+      </p>
+      <p data-id="footer-credit">
+        SimpleTemp is made by <a href="https://alanjones.dev">Alan Jones</a>. Code and replication
+        steps are on <a href="https://github.com/aljones1816/GHCNV4_Analysis">GitHub</a>.
+      </p>
+    </footer>
+
+    <script type="module" src="story/page.js"></script>
+  </body>
+</html>

@@ -47,7 +47,8 @@ def main():
     for surface, found in output['validation'].items():
         print(f"  {surface}: ICOADS reconstruction against HadSST4 unadjusted, annual global means: "
               f"rms {found['all_boxes']['rms']:.3f} deg C, correlation {found['all_boxes']['correlation']:.3f}")
-    print(f'Wrote {OUTPUT_PATH}, {COMBINED_GRID_PATH}, {GRID_PATH}, {OCEAN_GRID_PATH} and {LAB_PATH}')
+    print(f'Wrote {OUTPUT_PATH}, {COMBINED_GRID_PATH}, {GRID_PATH}, {OCEAN_GRID_PATH}, {LAB_PATH} '
+          'and the story files (story.json, withheld.json, stations.json, station-names.json)')
 
 
 if __name__ == '__main__':

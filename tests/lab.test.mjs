@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { FLEET_BIASES, correctedFleet, fleetBias, fleetShares, inventedOcean, measuredByFleet } from '../public/explain-data.js';
+import { FLEET_BIASES, correctedFleet, fleetBias, fleetShares, inventedOcean, measuredByFleet } from '../public/story/invented.js';
 import {
   coverageOf, coveragePercent, outsideAreas, parseRow, percentiles, randomBoxes, regionParts, regionalMean, regionalSeries,
   seededRandom, weightedMean,

@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en" data-page="explorer">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Data explorer | SimpleTemp</title>
+    <meta
+      name="description"
+      content="Explore the SimpleTemp temperature record: by region and season, before and after adjustments, on a map, station by station, and under experiments that change one analytical choice at a time."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SimpleTemp" />
+    <meta property="og:title" content="SimpleTemp data explorer" />
+    <meta property="og:description" content="The temperature record behind the story, to take apart and test." />
+    <meta property="og:url" content="https://simpletemp.alanjones.dev/explorer.html" />
+    <meta property="og:image" content="https://simpletemp.alanjones.dev/share.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="canonical" href="https://simpletemp.alanjones.dev/explorer.html" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2313212c'/%3E%3Cpath d='M5 23l6-3 5 2 5-8 6-5' fill='none' stroke='%234a9bf0' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script>
+      // Apply a saved theme before first paint so the page doesn't flash.
+      try {
+        const saved = localStorage.getItem('theme');
+        if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved;
+      } catch (error) {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to the content</a>
+    <div class="page">
+      <header class="masthead" data-component="masthead" data-label="Site header">
+        <a class="wordmark" href="./" data-id="nav-wordmark">SimpleTemp</a>
+        <nav class="site-nav" aria-label="Site" data-component="site-nav" data-label="Site navigation">
+          <a href="./" data-id="nav-story">The story</a>
+          <a href="explorer.html" aria-current="page" data-id="nav-explorer">Data explorer</a>
+          <a href="methods.html" data-id="nav-methods">Methods &amp; sources</a>
+        </nav>
+        <button type="button" class="theme-toggle" id="theme-toggle">Dark</button>
+      </header>
+
+      <div id="content">
+      <header class="lede explorer-head" data-section="explorer-head">
+        <h1 data-id="explorer-title">Data explorer</h1>
+        <p class="deck" data-id="explorer-deck">
+          The record behind <a href="./">the story</a>, to take apart: by region and season,
+          before and after corrections, box by box on a map, station by station, and under
+          experiments that change one choice at a time.
+        </p>
+        <nav class="views" aria-label="Parts of the explorer" data-component="explorer-views" data-label="Explorer sections">
+          <a href="explorer.html" data-view="data" aria-current="page" data-id="explorer-view-data">The record</a>
+          <a href="#stations" data-view="stations" data-id="explorer-view-stations">Stations</a>
+          <a href="#lab" data-view="lab" data-id="explorer-view-lab">Experiments</a>
+        </nav>
+      </header>
+
+      <!-- ================= The record ================= -->
+      <main id="the-data">
+        <button type="button" class="viewbar" id="open-settings" aria-haspopup="dialog">
+          <span class="viewbar-summary" id="settings-summary">Global land and ocean</span>
+          <span class="viewbar-action">Change</span>
+        </button>
+
+        <form class="toolbar" id="controls" aria-label="What the charts show">
+          <fieldset class="control">
+            <legend>Surface</legend>
+            <div class="segmented surfaces">
+              <button type="button" data-choose-surface="combined">Land and ocean</button>
+              <button type="button" data-choose-surface="land">Land</button>
+              <button type="button" data-choose-surface="ocean">Ocean</button>
+            </div>
+          </fieldset>
+
+          <div class="control">
+            <label for="region">Region</label>
+            <select id="region"></select>
+          </div>
+
+          <fieldset class="control">
+            <legend>Years</legend>
+            <div class="segmented presets">
+              <button type="button" data-from="all">Since 1900</button>
+              <button type="button" data-from="1950">Since 1950</button>
+              <button type="button" data-from="1980">Since 1980</button>
+            </div>
+          </fieldset>
+
+          <div class="control control-end">
+            <button type="button" class="text-button" id="copy-link">Copy link to this view</button>
+          </div>
+
+          <details class="more-options" id="more-options">
+            <summary>More options</summary>
+            <div class="options">
+              <fieldset class="control">
+                <legend>Exact years</legend>
+                <div class="control-row">
+                  <input type="number" id="from-year" aria-label="First year" inputmode="numeric" />
+                  <span class="between">to</span>
+                  <input type="number" id="to-year" aria-label="Last year" inputmode="numeric" />
+                </div>
+              </fieldset>
+
+              <div class="control">
+                <label for="period">One point for</label>
+                <select id="period">
+                  <option value="year" selected>Each year</option>
+                  <option value="month">Each month</option>
+                  <optgroup label="One season a year">
+                    <option value="djf">December–February</option>
+                    <option value="mam">March–May</option>
+                    <option value="jja">June–August</option>
+                    <option value="son">September–November</option>
+                  </optgroup>
+                </select>
+              </div>
+
+              <div class="control">
+                <label for="baseline">Anomalies measured from</label>
+                <select id="baseline">
+                  <option value="1951-1980">The 1951–1980 average</option>
+                  <option value="1961-1990" selected>The 1961–1990 average</option>
+                  <option value="1991-2020">The 1991–2020 average</option>
+                </select>
+              </div>
+
+              <div class="control">
+                <label for="smoothing">Smoothing</label>
+                <select id="smoothing">
+                  <option value="0" selected>None</option>
+                  <option value="5">5-year average</option>
+                  <option value="10">10-year average</option>
+                  <option value="20">20-year average</option>
+                </select>
+              </div>
+
+              <fieldset class="control">
+                <legend>Draw</legend>
+                <div class="control-row">
+                  <label class="check"><input type="checkbox" id="show-annual" checked /> <span id="show-annual-label">Yearly values</span></label>
+                  <label class="check"><input type="checkbox" id="show-trend" /> Fitted trend line</label>
+                  <label class="check" id="show-band-holder"><input type="checkbox" id="show-band" /> Coverage uncertainty</label>
+                </div>
+              </fieldset>
+            </div>
+          </details>
+
+          <p class="control-message" id="controls-message" role="status"></p>
+        </form>
+
+        <!-- 1 -->
+        <section class="question" id="q-observations" data-section="q-observations" aria-labelledby="q1-title">
+          <h2 data-id="q1-title" id="q1-title"><span class="q-number" aria-hidden="true">1</span>What do the observations show?</h2>
+          <figure class="figure with-rail" id="figure-series">
+            <div class="figure-main">
+              <div class="figure-head">
+                <p class="figure-sub" data-role="subtitle"></p>
+                <div class="figure-actions">
+                  <button type="button" class="text-button expand-button" data-role="expand">Full screen</button>
+                  <button type="button" class="text-button" data-role="table-toggle" aria-pressed="false">Show table</button>
+                  <button type="button" class="text-button" data-role="download-png" aria-label="Download PNG"><span class="label-long">Download </span>PNG</button>
+                  <button type="button" class="text-button" data-role="download-csv" aria-label="Download CSV"><span class="label-long">Download </span>CSV</button>
+                </div>
+              </div>
+              <div class="legend" data-role="legend"></div>
+              <div class="plot" data-role="plot"><p class="plot-message">Loading temperature data…</p></div>
+              <div class="table-view" data-role="table" hidden></div>
+            </div>
+
+            <aside class="rail" id="headline" aria-labelledby="headline-title" hidden>
+              <h3 id="headline-title">Change along the fitted trend</h3>
+              <p class="rail-span" id="headline-span"></p>
+              <dl class="results" id="headline-results"></dl>
+              <p class="rail-sentence" id="headline-sentence"></p>
+              <p class="rail-note" id="headline-rounding" hidden>
+                The difference is taken before rounding, so it can be 0.01 away from the gap
+                between the two rounded figures above.
+              </p>
+              <p class="rail-note">
+                This is the rise of a straight line fitted to the values in the chart. It is
+                not warming since 1850–1900, the reference behind the 1.5 °C and 2 °C
+                targets, which needs data from before this record begins.
+                <a href="#q-method">More on what the numbers mean</a>
+              </p>
+            </aside>
+
+            <figcaption data-role="caption"></figcaption>
+          </figure>
+
+          <details class="detail" id="detail">
+            <summary>Trends and extremes for each line</summary>
+            <section class="numbers" aria-labelledby="numbers-title">
+              <h3 id="numbers-title">Numbers for the selected years</h3>
+              <div class="table-scroll" id="numbers-table" tabindex="0" role="region" aria-label="Table of trends and extremes for each line"></div>
+              <p class="table-note" id="numbers-note"></p>
+            </section>
+            <section class="numbers" id="so-far" aria-labelledby="so-far-title" hidden>
+              <h3 id="so-far-title">This year so far</h3>
+              <div class="table-scroll" id="so-far-table" tabindex="0" role="region" aria-label="Table of the year so far"></div>
+              <p class="table-note" id="so-far-note"></p>
+            </section>
+          </details>
+        </section>
+
+        <!-- 2 -->
+        <section class="question" id="q-adjustments" data-section="q-adjustments" aria-labelledby="q2-title">
+          <h2 data-id="q2-title" id="q2-title"><span class="q-number" aria-hidden="true">2</span>How do the adjusted and unadjusted records differ?</h2>
+          <p data-id="q-adjustments-lead" class="q-lead">
+            Both records start from the same observations. The adjusted one adds corrections
+            for known measurement biases: NOAA’s for station moves, instrument changes and
+            observing times on land, and the Met Office’s for changes in how ships and buoys
+            measure the sea. Throughout this site a difference is the other record
+            <em>minus</em> the unadjusted one, so a positive number means warmer than the
+            unadjusted record.
+          </p>
+          <p data-id="q-adjustments-see-also" class="see-also">
+            Why observations are adjusted at all:
+            <a href="./#homogenization">chapter 4 of the story</a>.
+            How the effect depends on the years chosen:
+            <a href="#lab-adjustments">experiment 6</a>.
+          </p>
+
+          <figure class="figure" id="figure-difference">
+            <div class="figure-head">
+              <div>
+                <h3>Each record minus the unadjusted one</h3>
+                <p class="figure-sub" data-role="subtitle"></p>
+              </div>
+              <div class="figure-actions">
+                <button type="button" class="text-button expand-button" data-role="expand">Full screen</button>
+                <button type="button" class="text-button" data-role="table-toggle" aria-pressed="false">Show table</button>
+                <button type="button" class="text-button" data-role="download-png" aria-label="Download PNG"><span class="label-long">Download </span>PNG</button>
+                <button type="button" class="text-button" data-role="download-csv" aria-label="Download CSV"><span class="label-long">Download </span>CSV</button>
+              </div>
+            </div>
+            <div class="legend" data-role="legend"></div>
+            <div class="plot" data-role="plot"></div>
+            <div class="table-view" data-role="table" hidden></div>
+            <figcaption data-role="caption"></figcaption>
+          </figure>
+
+          <figure class="figure" id="figure-surfaces">
+            <div class="figure-head">
+              <div>
+                <h3>Land and ocean adjustments pull in different directions</h3>
+                <p class="figure-sub" data-role="subtitle"></p>
+              </div>
+            </div>
+            <div class="panels three" data-role="panels"></div>
+            <div class="one-chart" data-role="together" hidden>
+              <div class="legend" data-role="legend"></div>
+              <div class="plot" data-role="plot"></div>
+              <div class="panel-links" data-role="links"></div>
+            </div>
+            <div class="table-scroll" data-role="table" tabindex="0" role="region" aria-label="Table of the change on each surface"></div>
+            <p class="table-note" data-role="rounding" hidden>
+              Differences are taken before rounding, so a row’s last column can be 0.01 away
+              from the gap between the other two.
+            </p>
+            <figcaption data-role="caption"></figcaption>
+          </figure>
+        </section>
+
+        <!-- 3 -->
+        <section class="question" id="q-map" data-section="q-map" aria-labelledby="q3-title">
+          <h2 data-id="q3-title" id="q3-title"><span class="q-number" aria-hidden="true">3</span>Where are the anomalies?</h2>
+          <p data-id="q-map-lead" class="q-lead">
+            An anomaly is how much warmer or cooler a place was than is usual for it: here,
+            than its own 1961–1990 average. The map shows one for each grid box, a square 5°
+            of latitude by 5° of longitude.
+            <a href="./#anomalies">Why anomalies, and not temperatures</a>
+          </p>
+          <figure class="figure" id="figure-map">
+            <div class="figure-head">
+              <div>
+                <h3 data-role="title">Anomaly in each grid box</h3>
+                <p class="figure-sub" data-role="subtitle"></p>
+              </div>
+              <div class="figure-actions">
+                <button type="button" class="text-button expand-button" data-role="expand" disabled>Full screen</button>
+                <button type="button" class="text-button" data-role="download-csv" aria-label="Download CSV" disabled><span class="label-long">Download </span>CSV</button>
+              </div>
+            </div>
+            <div class="map-controls">
+              <div class="control">
+                <label for="map-show">Show</label>
+                <select id="map-show">
+                  <option value="anomaly" selected>Anomaly in one year</option>
+                  <option value="trend">Trend over the years chosen above</option>
+                </select>
+              </div>
+              <div class="control">
+                <label for="map-data">Record</label>
+                <select id="map-data">
+                  <option value="raw" selected>Unadjusted</option>
+                  <option value="adjusted">Adjusted</option>
+                  <option value="difference">Adjusted minus unadjusted</option>
+                </select>
+              </div>
+              <div class="control map-year" id="map-year-holder">
+                <label for="map-year">Year <output id="map-year-value" for="map-year"></output></label>
+                <div class="control-row">
+                  <input type="range" id="map-year" step="1" data-nudge="year" />
+                  <button type="button" class="quiet-button" id="map-play" aria-pressed="false">Play</button>
+                </div>
+              </div>
+            </div>
+            <div class="map-legend" data-role="legend"></div>
+            <div class="plot map-plot" data-role="plot"><p class="plot-message">Loading the map…</p></div>
+            <figcaption data-role="caption"></figcaption>
+          </figure>
+        </section>
+
+        <!-- 4 -->
+        <section class="question" id="q-coverage" data-section="q-coverage" aria-labelledby="q4-title">
+          <h2 data-id="q4-title" id="q4-title"><span class="q-number" aria-hidden="true">4</span>How complete is the coverage?</h2>
+          <p data-id="q-coverage-lead" class="q-lead">
+            An average can only use the places that were measured. Coverage is given here two
+            ways, and they are not the same thing: the <em>share of the area</em> that lies in
+            grid boxes with data, which weights each box by its size, and the
+            <em>number</em> of stations or observations behind it.
+          </p>
+          <p data-id="q-coverage-see-also" class="see-also">
+            What gaps like these cost the average:
+            <a href="#lab-coverage">experiment 2</a>.
+          </p>
+          <figure class="figure" id="figure-coverage">
+            <div class="figure-head">
+              <p class="figure-sub" data-role="subtitle"></p>
+              <div class="figure-actions">
+                <button type="button" class="text-button" data-role="table-toggle" aria-pressed="false">Show table</button>
+                <button type="button" class="text-button" data-role="download-csv" aria-label="Download CSV"><span class="label-long">Download </span>CSV</button>
+              </div>
+            </div>
+            <div class="panels" data-role="panels">
+              <div class="panel">
+                <h3 data-role="percent-title">Share of the area covered</h3>
+                <div class="plot" data-role="plot-percent"></div>
+              </div>
+              <div class="panel" data-role="count-panel">
+                <h3 data-role="count-title">Stations reporting</h3>
+                <div class="plot" data-role="plot-stations"></div>
+              </div>
+            </div>
+            <div class="table-view" data-role="table" hidden></div>
+            <figcaption data-role="caption"></figcaption>
+          </figure>
+
+          <figure class="figure" id="figure-latitude">
+            <div class="figure-head">
+              <div>
+                <h3 data-role="title">Coverage by latitude and year</h3>
+                <p class="figure-sub" data-role="subtitle"></p>
+              </div>
+              <div class="figure-actions">
+                <button type="button" class="text-button" data-role="download-csv" aria-label="Download CSV" disabled><span class="label-long">Download </span>CSV</button>
+              </div>
+            </div>
+            <div class="map-legend" data-role="legend"></div>
+            <div class="plot heat-plot" data-role="plot"><p class="plot-message">Loading the coverage data…</p></div>
+            <figcaption data-role="caption"></figcaption>
+          </figure>
+        </section>
+        <!-- 5 -->
+        <section class="question" id="q-method" data-section="q-method" aria-labelledby="q5-title">
+          <h2 data-id="q5-title" id="q5-title"><span class="q-number" aria-hidden="true">5</span>What exactly is being compared?</h2>
+          <p data-id="q-method-lead" class="q-lead">
+            The method in full, its assumptions and its limits are on the
+            <a href="methods.html">methods page</a>. Three things matter for reading the charts above.
+          </p>
+
+          <div class="method">
+
+            <details class="method-notes fold" id="matched" open>
+              <summary><h3>The two lines are matched</h3></summary>
+              <p data-id="q-method-matched">
+                The unadjusted and adjusted lines use exactly the same stations, months and grid
+                boxes: a value enters one only if the other has it too. The gap between them is
+                then the effect of the adjustments and not of one file holding more data than
+                the other. <span id="matched-note" data-value="matched-note"></span>
+              </p>
+              <p id="validation-note"></p>
+            </details>
+          </div>
+
+
+          <div class="explainers">
+            <details class="fold" id="unadjusted" open>
+              <summary><h3>What “unadjusted” means here</h3></summary>
+              <p data-id="q-method-unadjusted-1">
+                Unadjusted does not mean untouched. Before this site sees them the observations
+                were collected, digitised, merged from many national archives and
+                quality-controlled by NOAA and the Met Office, and values that fail those checks
+                are left out. A monthly station value is already an average of daily readings,
+                and at sea the individual reports have already been gridded.
+              </p>
+              <p data-id="q-method-unadjusted-2">
+                What unadjusted leaves out is one later step: corrections for identified
+                measurement biases, such as a station moving, a new thermometer or observing
+                time, or the change from buckets to engine intakes to buoys at sea.
+              </p>
+            </details>
+
+            <details class="fold" id="uncertainty" open>
+              <summary><h3>Four kinds of uncertainty</h3></summary>
+              <ul>
+                <li data-id="q-method-uncertainty-fit">
+                  <strong>The trend fit.</strong> The ± on a trend says how well a straight
+                  line is pinned down by values that scatter and that resemble their neighbours
+                  from one year to the next. It says nothing about whether the values are right.
+                </li>
+                <li data-id="q-method-uncertainty-coverage">
+                  <strong>Coverage.</strong> Each year’s average stands for the whole region but
+                  uses only the boxes with data. The optional band on the first chart estimates
+                  what that costs. It is a lower bound.
+                </li>
+                <li data-id="q-method-uncertainty-measurement">
+                  <strong>Measurement.</strong> Individual readings carry random and systematic
+                  errors. This site does not estimate them. HadSST4 and HadCRUT5 publish
+                  ensembles that do.
+                </li>
+                <li data-id="q-method-uncertainty-method">
+                  <strong>Method and bias correction.</strong> Reasonable choices about
+                  gridding, baselines, infilling and corrections give somewhat different
+                  results. The published records in the first chart, and
+                  <a href="#lab">the experiments</a>, give a sense of the size.
+                </li>
+              </ul>
+              <p data-id="q-method-uncertainty-sum">None of these is the whole uncertainty, and they do not add up to one number.</p>
+            </details>
+          </div>
+        </section>
+      </main>
+
+      <!-- ================= Stations ================= -->
+      <main id="stations" class="stations" hidden>
+        <section class="question" id="stations-map" data-section="stations-map" aria-labelledby="stations-map-title">
+          <h2 data-id="stations-map-title" id="stations-map-title">Where are the stations, and when did they report?</h2>
+          <p data-id="stations-map-lead" class="q-lead">
+            Every land station in NOAA’s GHCN-Monthly archive that has at least one monthly value.
+            Only those with enough years in 1961–1990 to have normals can enter SimpleTemp’s record.
+          </p>
+
+          <form class="toolbar" id="stations-controls" aria-label="Which stations the map shows" data-component="stations-controls" data-label="Station map controls">
+            <div class="control">
+              <label for="stations-decade">Reporting in</label>
+              <select id="stations-decade"></select>
+            </div>
+            <div class="control">
+              <label for="stations-region">Region</label>
+              <select id="stations-region"></select>
+            </div>
+            <div class="control">
+              <label for="stations-view">Colour by</label>
+              <select id="stations-view"></select>
+            </div>
+            <fieldset class="control">
+              <legend>Stations</legend>
+              <div class="control-row">
+                <label class="check"><input type="checkbox" id="stations-usable" /> Only those with 1961–1990 normals</label>
+              </div>
+            </fieldset>
+            <div class="control stations-search">
+              <label for="stations-find">Find a station by name or id</label>
+              <input type="search" id="stations-find" autocomplete="off" spellcheck="false" placeholder="Three letters or more" />
+            </div>
+          </form>
+
+          <div class="stations-layout">
+            <figure class="figure" id="stations-figure" data-component="stations-figure" data-label="Station map">
+              <p class="figure-sub" id="stations-count" aria-live="polite"></p>
+              <div class="legend" id="stations-legend"></div>
+              <div class="plot" id="stations-plot"><p class="plot-message">Loading the stations…</p></div>
+              <figcaption data-id="stations-map-figcaption">
+                Select a point on the map to pick the station nearest to it. The world map is
+                equal-area; the regional maps are plain latitude and longitude.
+              </figcaption>
+            </figure>
+            <aside class="rail" id="stations-detail" aria-live="polite" data-component="stations-detail" data-label="Selected station">
+              <ul class="stations-results" id="stations-results" hidden></ul>
+              <h3 id="stations-name">No station selected</h3>
+              <dl class="results" id="stations-facts"></dl>
+              <p class="rail-note" id="stations-note">
+                Search for a station or select one on the map to see where it is, how long its
+                record runs and whether the record can use it.
+              </p>
+            </aside>
+          </div>
+        </section>
+
+        <section class="question" id="stations-counts" data-section="stations-counts" aria-labelledby="stations-counts-title">
+          <h2 data-id="stations-counts-title" id="stations-counts-title">How has the network changed?</h2>
+          <p data-id="stations-counts-lead" class="q-lead">
+            The number of stations reporting in each decade, and how many of those have normals.
+            A count says nothing about where the stations are; the map above does.
+          </p>
+          <figure class="figure" id="stations-decades-figure" data-component="stations-decades" data-label="Stations per decade">
+            <div class="legend">
+              <span class="legend-item"><span class="legend-swatch" style="--key: var(--seq-2)"></span>All stations reporting</span>
+              <span class="legend-item"><span class="legend-swatch" style="--key: var(--series-unadjusted)"></span>With 1961–1990 normals</span>
+            </div>
+            <div class="plot" id="stations-decades"></div>
+          </figure>
+        </section>
+
+        <section class="question" id="stations-latitude" data-section="stations-latitude" aria-labelledby="stations-latitude-title">
+          <h2 data-id="stations-latitude-title" id="stations-latitude-title">Are the stations where the land is?</h2>
+          <p data-id="stations-latitude-lead" class="q-lead">
+            Each band of latitude’s share of the world’s land, beside its share of the stations
+            that entered the record in the chosen year. If thermometers were spread evenly over
+            the land the two bars would match.
+          </p>
+          <div class="toolbar" data-component="stations-latitude-controls" data-label="Year slider">
+            <div class="control">
+              <label for="stations-year">Year <output id="stations-year-value" for="stations-year"></output></label>
+              <input type="range" id="stations-year" step="1" />
+            </div>
+          </div>
+          <figure class="figure" id="stations-bands-figure" data-component="stations-bands" data-label="Stations and land by latitude band">
+            <div class="legend">
+              <span class="legend-item"><span class="legend-swatch" style="--key: var(--seq-2)"></span>Share of land area</span>
+              <span class="legend-item"><span class="legend-swatch" style="--key: var(--series-unadjusted)"></span>Share of stations</span>
+            </div>
+            <div class="plot" id="stations-bands"></div>
+            <figcaption data-id="stations-latitude-figcaption">
+              Stations counted are those with a yearly anomaly in SimpleTemp’s unadjusted land record.
+            </figcaption>
+          </figure>
+        </section>
+      </main>
+
+      <!-- ================= Experiments ================= -->
+      <main id="lab" class="lab with-chapters" hidden>
+        <nav class="chapters" id="lab-nav" aria-label="Experiments"></nav>
+        <div class="chapter-body">
+          <header class="lede">
+            <h2 class="view-title">Six experiments on the real data</h2>
+            <p data-id="stations-latitude-deck" class="deck">
+              Each changes one analytical choice and recomputes the record in your browser, so
+              you can see how much the answer depends on it.
+            </p>
+            <p class="lab-note" id="lab-status" role="status">Loading the grid data…</p>
+          </header>
+
+
+          <form class="toolbar lab-toolbar" id="lab-controls" aria-label="Data used by the experiments">
+            <fieldset class="control">
+              <legend>Surface</legend>
+              <div class="segmented">
+                <button type="button" data-lab-surface="combined">Land and ocean</button>
+                <button type="button" data-lab-surface="land">Land</button>
+                <button type="button" data-lab-surface="ocean">Ocean</button>
+              </div>
+            </fieldset>
+            <p data-id="stations-latitude-note" class="toolbar-note">
+              The experiments use the unadjusted record unless they say otherwise. Each
+              reports the change along a trend: the rise of a straight line fitted to the
+              years named. They work from yearly averages for each 5° grid box, so their
+              totals can differ by a few hundredths of a degree from the record’s own charts,
+              which work month by month.
+            </p>
+          </form>
+
+          <section class="experiment" id="lab-sampling" data-section="lab-sampling" data-nav="Fewer places" aria-labelledby="lab-sampling-title">
+            <p data-id="lab-sampling-kicker" class="kicker">Experiment 1</p>
+            <h2 data-id="lab-sampling-title" id="lab-sampling-title">How many places need to be measured?</h2>
+            <p data-id="lab-sampling-lead" class="q-lead">
+              The record is an average over grid boxes. Keep only some of them, the same ones
+              in every year, like a thinner network of stations, and the average is worked out
+              again from those alone. Then leave out a whole region and compare.
+            </p>
+            <p data-id="lab-sampling-see-also" class="see-also">
+              Background: <a href="./#interpolation">What happens between thermometers?</a>, chapter 6 of the story.
+            </p>
+            <div class="predict" data-predict="sampling" hidden></div>
+            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
+            <div class="bench" hidden>
+              <div class="bench-main">
+                <figure class="figure" id="lab-fig-sampling">
+                  <div class="legend" data-role="legend"></div>
+                  <div class="plot" data-role="plot"></div>
+                </figure>
+                <dl class="readout" id="lab-readout-sampling"></dl>
+                <div class="bench-controls">
+                  <div class="control">
+                    <label for="lab-keep">Boxes kept, chosen at random: <output id="lab-keep-value" for="lab-keep"></output></label>
+                    <input type="range" id="lab-keep" min="0" max="6" step="1" value="3" />
+                    <div class="range-ends" aria-hidden="true"><span>Every box</span><span>1 in 100</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="bench-side">
+                <figure class="figure side-map" id="lab-map-sampling">
+                  <p class="figure-sub" data-role="subtitle"></p>
+                  <div class="plot" data-role="plot"></div>
+                </figure>
+                <div class="bench-controls">
+                  <fieldset class="control">
+                    <legend>Leave out entirely</legend>
+                    <div class="control-row" id="lab-omit"></div>
+                  </fieldset>
+                  <div class="control">
+                    <button type="button" class="quiet-button" id="lab-redraw">Draw different boxes</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="result" data-role="result" id="lab-result-sampling" aria-live="polite"></p>
+            <p data-id="lab-sampling-finding" class="notice">
+              Thinning at random mostly adds scatter. Neighbouring boxes share much of their
+              year-to-year variation, so the average does not need every one of them. Leaving
+              out a whole region is different: it removes whatever that region did, and no
+              amount of data elsewhere puts it back. A sparse network works only as far as it
+              is spread across the regions that behave differently.
+            </p>
+            <p data-id="lab-sampling-limits" class="limit">
+              <strong>Limits.</strong> This thins the grid, not the stations: a box that is
+              kept still averages every station it really had. And the boxes are dropped at
+              random, which real gaps are not. The next experiment uses a real pattern.
+            </p>
+            <div class="bench-foot">
+              <p class="bench-caption" id="lab-caption-sampling"></p>
+              <button type="button" class="text-button" data-reset="sampling">Reset this experiment</button>
+            </div>
+          </section>
+
+          <section class="experiment" id="lab-coverage" data-section="lab-coverage" data-nav="Missing observations" aria-labelledby="lab-coverage-title">
+            <p data-id="lab-coverage-kicker" class="kicker">Experiment 2</p>
+            <h2 data-id="lab-coverage-title" id="lab-coverage-title">What do the gaps in early coverage cost?</h2>
+            <p data-id="lab-coverage-lead" class="q-lead">
+              Pick a year. Its pattern of boxes with and without data is laid over every other
+              year, as if the world had only ever been observed that well, and the record is
+              worked out again.
+            </p>
+            <p data-id="lab-coverage-see-also" class="see-also">
+              Background: <a href="explorer.html#q-coverage">How complete is the coverage?</a>, among the record’s charts.
+            </p>
+            <div class="predict" data-predict="coverage" hidden></div>
+            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
+            <div class="bench" hidden>
+              <div class="bench-main">
+                <figure class="figure" id="lab-fig-coverage">
+                  <div class="legend" data-role="legend"></div>
+                  <div class="plot" data-role="plot"></div>
+                </figure>
+                <dl class="readout" id="lab-readout-coverage"></dl>
+                <div class="bench-controls">
+                  <div class="control">
+                    <label for="lab-mask-year">Use the coverage of <output id="lab-mask-year-value" for="lab-mask-year"></output></label>
+                    <input type="range" id="lab-mask-year" step="1" data-nudge="year" />
+                  </div>
+                  <div class="control">
+                    <span class="control-label" id="lab-cover-presets-label">Try</span>
+                    <div class="control-row" id="lab-cover-presets" role="group" aria-labelledby="lab-cover-presets-label"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="bench-side">
+                <figure class="figure side-map" id="lab-map-coverage">
+                  <p class="figure-sub" data-role="subtitle"></p>
+                  <div class="plot" data-role="plot"></div>
+                </figure>
+              </div>
+            </div>
+            <p class="result" data-role="result" id="lab-result-coverage" aria-live="polite"></p>
+            <p data-id="lab-coverage-finding" class="notice">
+              This is how the coverage band on the record’s first chart is estimated: lay a sparse year’s
+              coverage over well-observed years and see how far the average moves.
+            </p>
+            <p data-id="lab-coverage-limits" class="limit">
+              <strong>Limits.</strong> It measures what the gaps cost if the unobserved places
+              behaved like the places that were observed later. It cannot say anything about a
+              place that was never observed.
+            </p>
+            <div class="bench-foot">
+              <p class="bench-caption" id="lab-caption-coverage"></p>
+              <button type="button" class="text-button" data-reset="coverage">Reset this experiment</button>
+            </div>
+          </section>
+
+          <section class="experiment" id="lab-weighting" data-section="lab-weighting" data-nav="Geographic weighting" aria-labelledby="lab-weighting-title">
+            <p data-id="lab-weighting-kicker" class="kicker">Experiment 3</p>
+            <h2 data-id="lab-weighting-title" id="lab-weighting-title">Does it matter how the stations are averaged?</h2>
+            <p data-id="lab-weighting-lead" class="q-lead">
+              Four ways to turn the same station anomalies into one global land average, from a
+              plain mean of every station to the method this site uses. This experiment is for
+              land only, where there are stations to count.
+            </p>
+            <p data-id="lab-weighting-see-also" class="see-also">
+              Background: <a href="./#weighting">Not every thermometer gets an equal vote</a>, chapter 5 of the story.
+            </p>
+            <div class="predict" data-predict="weighting" hidden></div>
+            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
+            <div class="bench" hidden>
+              <div class="bench-main">
+                <figure class="figure" id="lab-fig-weighting">
+                  <p class="figure-sub">Switch each way of averaging on or off.</p>
+                  <div class="legend" data-role="legend"></div>
+                  <div class="plot" data-role="plot"></div>
+                </figure>
+                <dl class="readout" id="lab-readout-weighting"></dl>
+              </div>
+            </div>
+            <p class="result" data-role="result" id="lab-result-weighting" aria-live="polite"></p>
+            <p data-id="lab-weighting-finding" class="notice">
+              A plain mean of stations is mostly a mean of the places with the most stations.
+              Gridding gives each box one vote. Weighting by area stops a narrow polar box
+              counting as much as a wide tropical one. Averaging the hemispheres separately
+              keeps the thinly observed south from being outvoted by the north.
+            </p>
+            <p data-id="lab-weighting-limits" class="limit">
+              <strong>Limits.</strong> None of the four is the true answer. Each weights the
+              same station readings differently, and all of them leave out land that has no
+              stations.
+            </p>
+            <details class="fold evidence" open>
+              <summary><h3>The four methods, in numbers</h3></summary>
+              <div class="table-scroll" id="lab-table-weighting" tabindex="0" role="region" aria-label="Table of the four methods"></div>
+            </details>
+            <details class="fold evidence" id="lab-fig-shares" open>
+              <summary><h3>Where the stations are, and where the land is</h3></summary>
+              <figure class="figure">
+                <p class="figure-sub" data-role="subtitle"></p>
+                <div class="bars" data-role="bars"></div>
+                <div class="bench-controls">
+                  <div class="control">
+                    <label for="lab-share-year">Year <output id="lab-share-year-value" for="lab-share-year"></output></label>
+                    <input type="range" id="lab-share-year" step="1" data-nudge="year" />
+                  </div>
+                </div>
+                <figcaption data-role="note" aria-live="polite"></figcaption>
+              </figure>
+            </details>
+            <div class="bench-foot">
+              <p class="bench-caption">Unadjusted land stations, yearly, in °C from each station’s 1961–1990 average.</p>
+              <button type="button" class="text-button" data-reset="weighting">Reset this experiment</button>
+            </div>
+          </section>
+
+          <section class="experiment" id="lab-baseline" data-section="lab-baseline" data-nav="Baseline" aria-labelledby="lab-baseline-title">
+            <p data-id="lab-baseline-kicker" class="kicker">Experiment 4</p>
+            <h2 data-id="lab-baseline-title" id="lab-baseline-title">What does the reference period change?</h2>
+            <p data-id="lab-baseline-lead" class="q-lead">
+              “Changing the baseline” can mean two things. One is shifting a finished record so
+              that a different thirty years averages zero. The other is going back to the
+              stations and measuring each one’s anomalies from a different thirty years, which
+              changes which stations can be used. Both are shown here.
+            </p>
+            <p data-id="lab-baseline-see-also" class="see-also">
+              Background: <a href="./#anomalies">Temperature is relative</a>, chapter 2 of the story.
+            </p>
+            <div class="predict" data-predict="baseline" hidden></div>
+            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
+            <div class="bench" hidden>
+              <div class="bench-main">
+                <figure class="figure" id="lab-fig-baseline">
+                  <div class="legend" data-role="legend"></div>
+                  <div class="plot" data-role="plot"></div>
+                </figure>
+                <dl class="readout" id="lab-readout-baseline"></dl>
+                <div class="bench-controls">
+                  <div class="control">
+                    <span class="control-label" id="lab-reference-label">Reference period</span>
+                    <div class="control-row" id="lab-reference" role="group" aria-labelledby="lab-reference-label"></div>
+                  </div>
+                  <p class="bench-note" id="lab-baseline-surface"></p>
+                </div>
+              </div>
+            </div>
+            <p class="result" data-role="result" id="lab-result-baseline" aria-live="polite"></p>
+            <p data-id="lab-baseline-finding" class="notice">
+              Shifting moves zero and leaves the shape and the trend exactly as they were.
+              Recomputing changes the result a little, because a station needs enough years
+              inside the reference period to have a normal to be compared with. An early
+              period admits fewer stations; a recent one admits stations that opened late and
+              drops some that closed.
+            </p>
+            <p data-id="lab-baseline-limits" class="limit">
+              <strong>Limits.</strong> How many stations qualify depends on this site’s rule
+              that a station needs readings in at least 15 of the 30 years. Another rule
+              would admit a different set.
+            </p>
+            <details class="fold evidence" open>
+              <summary><h3>The records compared, in numbers</h3></summary>
+              <div class="table-scroll" id="lab-table-baseline" tabindex="0" role="region" aria-label="Table of the reference periods"></div>
+            </details>
+            <div class="bench-foot">
+              <p class="bench-caption"></p>
+              <button type="button" class="text-button" data-reset="baseline">Reset this experiment</button>
+            </div>
+          </section>
+
+          <section class="experiment" id="lab-interval" data-section="lab-interval" data-nav="Time interval" aria-labelledby="lab-interval-title">
+            <p data-id="lab-interval-kicker" class="kicker">Experiment 5</p>
+            <h2 data-id="lab-interval-title" id="lab-interval-title">How much does the choice of years matter?</h2>
+            <p data-id="lab-interval-lead" class="q-lead">
+              Choose a first and a last year, and a trend is fitted to that stretch. It is then
+              set against every stretch of the same length in the record, so you can see how
+              typical yours is.
+            </p>
+            <p data-id="lab-interval-see-also" class="see-also">
+              Background: <a href="./#record">Three things that are easy to confuse</a>, at the end of the story.
+            </p>
+            <div class="predict" data-predict="interval" hidden></div>
+            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
+            <div class="bench" hidden>
+              <div class="bench-main">
+                <figure class="figure" id="lab-fig-interval">
+                  <div class="legend" data-role="legend"></div>
+                  <div class="plot" data-role="plot"></div>
+                </figure>
+                <dl class="readout" id="lab-readout-interval"></dl>
+                <div class="bench-controls">
+                  <div class="control">
+                    <label for="lab-from">First year <output id="lab-from-value" for="lab-from"></output></label>
+                    <input type="range" id="lab-from" step="1" data-nudge="year" />
+                  </div>
+                  <div class="control">
+                    <label for="lab-to">Last year <output id="lab-to-value" for="lab-to"></output></label>
+                    <input type="range" id="lab-to" step="1" data-nudge="year" />
+                  </div>
+                  <div class="control">
+                    <span class="control-label" id="lab-interval-presets-label">Try</span>
+                    <div class="control-row" id="lab-interval-presets" role="group" aria-labelledby="lab-interval-presets-label"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="result" data-role="result" id="lab-result-interval" aria-live="polite"></p>
+            <p data-id="lab-interval-finding" class="notice">
+              Short stretches are dominated by year-to-year variability, such as El Niño, La
+              Niña and large volcanic eruptions, and their ± grows quickly as they shrink. No
+              fixed number of years is “enough”. What matters is how large the trend is next to
+              the variability, and that differs between regions and periods.
+            </p>
+            <p data-id="lab-interval-limits" class="limit">
+              <strong>Limits.</strong> The ± is two standard errors of the fitted line, widened
+              because one year resembles the next. It leaves out coverage, measurement and
+              method uncertainty.
+            </p>
+            <details class="fold evidence" id="lab-fig-windows" open>
+              <summary><h3 data-role="title">Trend of every stretch of this length</h3></summary>
+              <figure class="figure">
+                <p class="figure-sub" data-role="subtitle"></p>
+                <div class="plot" data-role="plot"></div>
+              </figure>
+            </details>
+            <div class="bench-foot">
+              <p class="bench-caption" id="lab-caption-interval"></p>
+              <button type="button" class="text-button" data-reset="interval">Reset this experiment</button>
+            </div>
+          </section>
+
+          <section class="experiment" id="lab-adjustments" data-section="lab-adjustments" data-nav="Adjustments" aria-labelledby="lab-adjustments-title">
+            <p data-id="lab-adjustments-kicker" class="kicker">Experiment 6</p>
+            <h2 data-id="lab-adjustments-title" id="lab-adjustments-title">What do the adjustments do, and since when?</h2>
+            <p data-id="lab-adjustments-lead" class="q-lead">
+              The effect of the adjustments on the trend depends on the surface and on the year
+              the trend starts from. Shown here is adjusted minus unadjusted, for the change
+              along a trend from each start year to the present. Choose a start year to read
+              it off.
+            </p>
+            <p data-id="lab-adjustments-see-also" class="see-also">
+              Background: <a href="./#homogenization">Thermometers aren’t perfect</a> and
+              <a href="./#ocean">Most of Earth is water</a>, chapters 4 and 7 of the story.
+            </p>
+            <div class="predict" data-predict="adjustments" hidden></div>
+            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
+            <div class="bench" hidden>
+              <div class="bench-main">
+                <figure class="figure" id="lab-fig-effect">
+                  <p class="figure-sub" data-role="subtitle"></p>
+                  <div class="panels three" data-role="panels"></div>
+                  <div class="one-chart" data-role="together" hidden>
+                    <div class="legend" data-role="legend"></div>
+                    <div class="plot" data-role="plot"></div>
+                  </div>
+                </figure>
+                <dl class="readout three" id="lab-readout-adjustments"></dl>
+                <div class="bench-controls">
+                  <div class="control">
+                    <label for="lab-start">Trend starts in <output id="lab-start-value" for="lab-start"></output></label>
+                    <input type="range" id="lab-start" step="1" data-nudge="year" />
+                  </div>
+                  <div class="control">
+                    <span class="control-label" id="lab-start-presets-label">Try</span>
+                    <div class="control-row" id="lab-start-presets" role="group" aria-labelledby="lab-start-presets-label"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="result" data-role="result" id="lab-result-adjustments" aria-live="polite"></p>
+            <p data-id="lab-adjustments-finding" class="notice">
+              On land the corrections mostly add warming. At sea they take it away over the
+              whole record, where early readings from buckets ran cold and are corrected
+              upwards, and add some over recent decades. So which way the adjustments move the
+              global trend depends on the year it starts from.
+            </p>
+            <p data-id="lab-adjustments-limits" class="limit">
+              <strong>Limits.</strong> This measures what the adjustments do, not whether they
+              are right. They are NOAA’s and the Met Office’s, and the tests of them are in the
+              papers listed under <a href="#further-reading">further reading</a>.
+            </p>
+            <details class="fold evidence" open>
+              <summary><h3>The effect from a range of start years</h3></summary>
+              <div class="table-scroll" id="lab-table-effect" tabindex="0" role="region" aria-label="Table of the effect by start year"></div>
+            </details>
+            <details class="fold evidence" id="lab-fig-processing" open>
+              <summary><h3>At sea: the adjustments, and everything that is not an adjustment</h3></summary>
+              <figure class="figure">
+                <p class="figure-sub" data-role="subtitle"></p>
+                <div class="panels" data-role="panels"></div>
+                <figcaption data-role="note"></figcaption>
+              </figure>
+              <p class="notice" id="lab-notice-adjustments">
+                The second panel compares two unadjusted versions of the sea surface, the Met
+                Office’s and this site’s own from ICOADS, which differ in processing and
+                coverage but not in adjustments. A comparison of raw and adjusted data from
+                different sources would fold that difference into its answer. Matching the
+                data, as the first panel does, keeps it out.
+              </p>
+            </details>
+            <div class="bench-foot">
+              <p class="bench-caption"></p>
+              <button type="button" class="text-button" data-reset="adjustments">Reset this experiment</button>
+            </div>
+          </section>
+        </div>
+      </main>
+      </div>
+
+      <footer class="colophon" data-component="footer" data-label="Page footer">
+        <p id="sources"></p>
+        <p id="updated"></p>
+        <p data-id="footer-credit">
+          SimpleTemp is made by <a href="https://alanjones.dev">Alan Jones</a>. Its land temperature
+          analysis was adapted from earlier work by Zeke Hausfather; see
+          <a href="methods.html#acknowledgments">the acknowledgments</a>. Code and replication steps
+          are on <a href="https://github.com/aljones1816/GHCNV4_Analysis">GitHub</a>.
+        </p>
+      </footer>
+    </div>
+
+    <noscript><p class="noscript">This page draws its charts with JavaScript. Turn it on to see them.</p></noscript>
+    <script>
+      // Open on the part of the explorer the address names, before the rest of the code arrives.
+      (function () {
+        var target = document.getElementById(location.hash.slice(1));
+        var main = target && target.closest('main');
+        if (!main || !main.hidden) return;
+        document.querySelectorAll('main').forEach(function (each) { each.hidden = each !== main; });
+        document.querySelectorAll('.views a').forEach(function (link) {
+          if (link.getAttribute('href') === '#' + main.id) link.setAttribute('aria-current', 'page');
+          else link.removeAttribute('aria-current');
+        });
+      })();
+    </script>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

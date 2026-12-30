@@ -1,19 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-page="story">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>simpleTemp: the global temperature record, rebuilt from its observations</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SimpleTemp: how do you take the temperature of a planet?</title>
     <meta
       name="description"
-      content="An open, reproducible reconstruction of global land and ocean temperature change from unadjusted and adjusted observations, with experiments that show what each analytical choice changes and a step-by-step walkthrough of the method."
+      content="An interactive account of how a global temperature record is built from thermometer readings: anomalies, station changes, gridding, the gaps between stations, the ocean, and the uncertainty that remains at each step."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="simpleTemp" />
-    <meta property="og:title" content="The global temperature record, rebuilt from its observations" />
+    <meta property="og:site_name" content="SimpleTemp" />
+    <meta property="og:title" content="How do you take the temperature of a planet?" />
     <meta
       property="og:description"
-      content="Land and ocean observations averaged with a short, public method, before and after corrections for known measurement biases. See what the observations show and test what each choice changes."
+      content="From one thermometer to a global record, one problem at a time, using the measurements themselves."
     />
     <meta property="og:url" content="https://simpletemp.alanjones.dev/" />
     <meta property="og:image" content="https://simpletemp.alanjones.dev/share.png" />
@@ -26,1647 +26,1313 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2313212c'/%3E%3Cpath d='M5 23l6-3 5 2 5-8 6-5' fill='none' stroke='%234a9bf0' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
+    <link rel="preload" href="fonts/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="site.css" />
     <script>
       // Apply a saved theme before first paint so the page doesn't flash.
       try {
         const saved = localStorage.getItem('theme');
         if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved;
       } catch (error) {}
+      // Addresses from the earlier site: its Lab and Data views are now the explorer, its About page the methods page.
+      (function () {
+        var old = location.hash.slice(1);
+        if (/^(lab|q-|the-data)/.test(old)) location.replace('explorer.html' + location.search + location.hash);
+        else if (/^(about|further-reading|reading)$/.test(old)) location.replace('methods.html');
+      })();
     </script>
   </head>
   <body>
-    <a class="skip" href="#content">Skip to the content</a>
-    <div class="page">
-      <header class="masthead">
-        <a class="wordmark" href="./" data-view="data">simpleTemp</a>
-        <nav class="views" aria-label="Parts of this site">
-          <a href="./" data-view="data" aria-current="page">Data</a>
-          <a href="#lab" data-view="lab">Lab</a>
-          <a href="#how-it-works" data-view="explain">Walkthrough</a>
-          <a href="#about" data-view="about">About</a>
-        </nav>
-        <button type="button" class="quiet-button" id="theme-toggle">Dark mode</button>
-      </header>
-
-      <div id="content">
-      <!-- ================= The data ================= -->
-      <main id="the-data">
-        <header class="lede">
-          <h1>The global temperature record, rebuilt from its observations</h1>
-          <p class="deck deck-long">
-            simpleTemp averages weather-station and sea-surface observations into a temperature
-            record with a short, public method. It does this twice, from the data before and
-            after corrections for known measurement biases, so you can see what the
-            observations show and what the corrections change.
-          </p>
-          <p class="deck deck-short">
-            Land and sea observations averaged with a short, public method, before and after
-            corrections for known measurement biases.
-          </p>
-          <p class="see-also">
-            New <span class="label-long">to temperature records</span><span class="label-short">here</span>?
-            <a href="#how-it-works">Start with the walkthrough</a><span class="label-long">, which builds one up from a single thermometer</span>.
-          </p>
-        </header>
-
-        <!-- On a phone the settings fold into this bar, which stays at the top and says what is on show. -->
-        <button type="button" class="viewbar" id="open-settings" aria-haspopup="dialog">
-          <span class="viewbar-summary" id="settings-summary">Global land and ocean</span>
-          <span class="viewbar-action">Change</span>
-        </button>
-
-        <form class="toolbar" id="controls" aria-label="What the charts show">
-          <fieldset class="control">
-            <legend>Surface</legend>
-            <div class="segmented surfaces">
-              <button type="button" data-choose-surface="combined">Land and ocean</button>
-              <button type="button" data-choose-surface="land">Land</button>
-              <button type="button" data-choose-surface="ocean">Ocean</button>
-            </div>
-          </fieldset>
-
-          <div class="control">
-            <label for="region">Region</label>
-            <select id="region"></select>
-          </div>
-
-          <fieldset class="control">
-            <legend>Years</legend>
-            <div class="segmented presets">
-              <button type="button" data-from="all">Since 1900</button>
-              <button type="button" data-from="1950">Since 1950</button>
-              <button type="button" data-from="1980">Since 1980</button>
-            </div>
-          </fieldset>
-
-          <div class="control control-end">
-            <button type="button" class="text-button" id="copy-link">Copy link to this view</button>
-          </div>
-
-          <details class="more-options" id="more-options">
-            <summary>More options</summary>
-            <div class="options">
-              <fieldset class="control">
-                <legend>Exact years</legend>
-                <div class="control-row">
-                  <input type="number" id="from-year" aria-label="First year" inputmode="numeric" />
-                  <span class="between">to</span>
-                  <input type="number" id="to-year" aria-label="Last year" inputmode="numeric" />
-                </div>
-              </fieldset>
-
-              <div class="control">
-                <label for="period">One point for</label>
-                <select id="period">
-                  <option value="year" selected>Each year</option>
-                  <option value="month">Each month</option>
-                  <optgroup label="One season a year">
-                    <option value="djf">December–February</option>
-                    <option value="mam">March–May</option>
-                    <option value="jja">June–August</option>
-                    <option value="son">September–November</option>
-                  </optgroup>
-                </select>
-              </div>
-
-              <div class="control">
-                <label for="baseline">Anomalies measured from</label>
-                <select id="baseline">
-                  <option value="1951-1980">The 1951–1980 average</option>
-                  <option value="1961-1990" selected>The 1961–1990 average</option>
-                  <option value="1991-2020">The 1991–2020 average</option>
-                </select>
-              </div>
-
-              <div class="control">
-                <label for="smoothing">Smoothing</label>
-                <select id="smoothing">
-                  <option value="0" selected>None</option>
-                  <option value="5">5-year average</option>
-                  <option value="10">10-year average</option>
-                  <option value="20">20-year average</option>
-                </select>
-              </div>
-
-              <fieldset class="control">
-                <legend>Draw</legend>
-                <div class="control-row">
-                  <label class="check"><input type="checkbox" id="show-annual" checked /> <span id="show-annual-label">Yearly values</span></label>
-                  <label class="check"><input type="checkbox" id="show-trend" /> Fitted trend line</label>
-                  <label class="check" id="show-band-holder"><input type="checkbox" id="show-band" /> Coverage uncertainty</label>
-                </div>
-              </fieldset>
-            </div>
-          </details>
-
-          <p class="control-message" id="controls-message" role="status"></p>
-        </form>
-
-        <!-- 1 -->
-        <section class="question" id="q-observations" aria-labelledby="q1-title">
-          <h2 id="q1-title"><span class="q-number" aria-hidden="true">1</span>What do the observations show?</h2>
-          <figure class="figure with-rail" id="figure-series">
-            <div class="figure-main">
-              <div class="figure-head">
-                <p class="figure-sub" data-role="subtitle"></p>
-                <div class="figure-actions">
-                  <button type="button" class="text-button expand-button" data-role="expand">Full screen</button>
-                  <button type="button" class="text-button" data-role="table-toggle" aria-pressed="false">Show table</button>
-                  <button type="button" class="text-button" data-role="download-png" aria-label="Download PNG"><span class="label-long">Download </span>PNG</button>
-                  <button type="button" class="text-button" data-role="download-csv" aria-label="Download CSV"><span class="label-long">Download </span>CSV</button>
-                </div>
-              </div>
-              <div class="legend" data-role="legend"></div>
-              <div class="plot" data-role="plot"><p class="plot-message">Loading temperature data…</p></div>
-              <div class="table-view" data-role="table" hidden></div>
-            </div>
-
-            <aside class="rail" id="headline" aria-labelledby="headline-title" hidden>
-              <h3 id="headline-title">Change along the fitted trend</h3>
-              <p class="rail-span" id="headline-span"></p>
-              <dl class="results" id="headline-results"></dl>
-              <p class="rail-sentence" id="headline-sentence"></p>
-              <p class="rail-note" id="headline-rounding" hidden>
-                The difference is taken before rounding, so it can be 0.01 away from the gap
-                between the two rounded figures above.
-              </p>
-              <p class="rail-note">
-                This is the rise of a straight line fitted to the values in the chart. It is
-                not warming since 1850–1900, the reference behind the 1.5 °C and 2 °C
-                targets, which needs data from before this record begins.
-                <a href="#q-method">More on what the numbers mean</a>
-              </p>
-            </aside>
-
-            <figcaption data-role="caption"></figcaption>
-          </figure>
-
-          <details class="detail" id="detail">
-            <summary>Trends and extremes for each line</summary>
-            <section class="numbers" aria-labelledby="numbers-title">
-              <h3 id="numbers-title">Numbers for the selected years</h3>
-              <div class="table-scroll" id="numbers-table" tabindex="0" role="region" aria-label="Table of trends and extremes for each line"></div>
-              <p class="table-note" id="numbers-note"></p>
-            </section>
-            <section class="numbers" id="so-far" aria-labelledby="so-far-title" hidden>
-              <h3 id="so-far-title">This year so far</h3>
-              <div class="table-scroll" id="so-far-table" tabindex="0" role="region" aria-label="Table of the year so far"></div>
-              <p class="table-note" id="so-far-note"></p>
-            </section>
-          </details>
-        </section>
-
-        <!-- 2 -->
-        <section class="question" id="q-adjustments" aria-labelledby="q2-title">
-          <h2 id="q2-title"><span class="q-number" aria-hidden="true">2</span>How do the adjusted and unadjusted records differ?</h2>
-          <p class="q-lead">
-            Both records start from the same observations. The adjusted one adds corrections
-            for known measurement biases: NOAA’s for station moves, instrument changes and
-            observing times on land, and the Met Office’s for changes in how ships and buoys
-            measure the sea. Throughout this site a difference is the other record
-            <em>minus</em> the unadjusted one, so a positive number means warmer than the
-            unadjusted record.
-          </p>
-          <p class="see-also">
-            Why observations are adjusted at all:
-            <a href="#idea-adjustments">part 4 of the walkthrough</a>.
-            How the effect depends on the years chosen:
-            <a href="#lab-adjustments">experiment 6 in the Lab</a>.
-          </p>
-
-          <figure class="figure" id="figure-difference">
-            <div class="figure-head">
-              <div>
-                <h3>Each record minus the unadjusted one</h3>
-                <p class="figure-sub" data-role="subtitle"></p>
-              </div>
-              <div class="figure-actions">
-                <button type="button" class="text-button expand-button" data-role="expand">Full screen</button>
-                <button type="button" class="text-button" data-role="table-toggle" aria-pressed="false">Show table</button>
-                <button type="button" class="text-button" data-role="download-png" aria-label="Download PNG"><span class="label-long">Download </span>PNG</button>
-                <button type="button" class="text-button" data-role="download-csv" aria-label="Download CSV"><span class="label-long">Download </span>CSV</button>
-              </div>
-            </div>
-            <div class="legend" data-role="legend"></div>
-            <div class="plot" data-role="plot"></div>
-            <div class="table-view" data-role="table" hidden></div>
-            <figcaption data-role="caption"></figcaption>
-          </figure>
-
-          <figure class="figure" id="figure-surfaces">
-            <div class="figure-head">
-              <div>
-                <h3>Land and ocean adjustments pull in different directions</h3>
-                <p class="figure-sub" data-role="subtitle"></p>
-              </div>
-            </div>
-            <div class="panels three" data-role="panels"></div>
-            <div class="one-chart" data-role="together" hidden>
-              <div class="legend" data-role="legend"></div>
-              <div class="plot" data-role="plot"></div>
-              <div class="panel-links" data-role="links"></div>
-            </div>
-            <div class="table-scroll" data-role="table" tabindex="0" role="region" aria-label="Table of the change on each surface"></div>
-            <p class="table-note" data-role="rounding" hidden>
-              Differences are taken before rounding, so a row’s last column can be 0.01 away
-              from the gap between the other two.
-            </p>
-            <figcaption data-role="caption"></figcaption>
-          </figure>
-        </section>
-
-        <!-- 3 -->
-        <section class="question" id="q-map" aria-labelledby="q3-title">
-          <h2 id="q3-title"><span class="q-number" aria-hidden="true">3</span>Where are the anomalies?</h2>
-          <p class="q-lead">
-            An anomaly is how much warmer or cooler a place was than is usual for it: here,
-            than its own 1961–1990 average. The map shows one for each grid box, a square 5°
-            of latitude by 5° of longitude.
-            <a href="#idea-anomaly">Why anomalies, and not temperatures</a>
-          </p>
-          <figure class="figure" id="figure-map">
-            <div class="figure-head">
-              <div>
-                <h3 data-role="title">Anomaly in each grid box</h3>
-                <p class="figure-sub" data-role="subtitle"></p>
-              </div>
-              <div class="figure-actions">
-                <button type="button" class="text-button expand-button" data-role="expand" disabled>Full screen</button>
-                <button type="button" class="text-button" data-role="download-csv" aria-label="Download CSV" disabled><span class="label-long">Download </span>CSV</button>
-              </div>
-            </div>
-            <div class="map-controls">
-              <div class="control">
-                <label for="map-show">Show</label>
-                <select id="map-show">
-                  <option value="anomaly" selected>Anomaly in one year</option>
-                  <option value="trend">Trend over the years chosen above</option>
-                </select>
-              </div>
-              <div class="control">
-                <label for="map-data">Record</label>
-                <select id="map-data">
-                  <option value="raw" selected>Unadjusted</option>
-                  <option value="adjusted">Adjusted</option>
-                  <option value="difference">Adjusted minus unadjusted</option>
-                </select>
-              </div>
-              <div class="control map-year" id="map-year-holder">
-                <label for="map-year">Year <output id="map-year-value" for="map-year"></output></label>
-                <div class="control-row">
-                  <input type="range" id="map-year" step="1" data-nudge="year" />
-                  <button type="button" class="quiet-button" id="map-play" aria-pressed="false">Play</button>
-                </div>
-              </div>
-            </div>
-            <div class="map-legend" data-role="legend"></div>
-            <div class="plot map-plot" data-role="plot"><p class="plot-message">Loading the map…</p></div>
-            <figcaption data-role="caption"></figcaption>
-          </figure>
-        </section>
-
-        <!-- 4 -->
-        <section class="question" id="q-coverage" aria-labelledby="q4-title">
-          <h2 id="q4-title"><span class="q-number" aria-hidden="true">4</span>How complete is the coverage?</h2>
-          <p class="q-lead">
-            An average can only use the places that were measured. Coverage is given here two
-            ways, and they are not the same thing: the <em>share of the area</em> that lies in
-            grid boxes with data, which weights each box by its size, and the
-            <em>number</em> of stations or observations behind it.
-          </p>
-          <p class="see-also">
-            What gaps like these cost the average:
-            <a href="#lab-coverage">experiment 2 in the Lab</a>.
-          </p>
-          <figure class="figure" id="figure-coverage">
-            <div class="figure-head">
-              <p class="figure-sub" data-role="subtitle"></p>
-              <div class="figure-actions">
-                <button type="button" class="text-button" data-role="table-toggle" aria-pressed="false">Show table</button>
-                <button type="button" class="text-button" data-role="download-csv" aria-label="Download CSV"><span class="label-long">Download </span>CSV</button>
-              </div>
-            </div>
-            <div class="panels" data-role="panels">
-              <div class="panel">
-                <h3 data-role="percent-title">Share of the area covered</h3>
-                <div class="plot" data-role="plot-percent"></div>
-              </div>
-              <div class="panel" data-role="count-panel">
-                <h3 data-role="count-title">Stations reporting</h3>
-                <div class="plot" data-role="plot-stations"></div>
-              </div>
-            </div>
-            <div class="table-view" data-role="table" hidden></div>
-            <figcaption data-role="caption"></figcaption>
-          </figure>
-
-          <figure class="figure" id="figure-latitude">
-            <div class="figure-head">
-              <div>
-                <h3 data-role="title">Coverage by latitude and year</h3>
-                <p class="figure-sub" data-role="subtitle"></p>
-              </div>
-              <div class="figure-actions">
-                <button type="button" class="text-button" data-role="download-csv" aria-label="Download CSV" disabled><span class="label-long">Download </span>CSV</button>
-              </div>
-            </div>
-            <div class="map-legend" data-role="legend"></div>
-            <div class="plot heat-plot" data-role="plot"><p class="plot-message">Loading the coverage data…</p></div>
-            <figcaption data-role="caption"></figcaption>
-          </figure>
-        </section>
-
-        <!-- 5 -->
-        <section class="question" id="q-method" aria-labelledby="q5-title">
-          <h2 id="q5-title"><span class="q-number" aria-hidden="true">5</span>How are the results calculated?</h2>
-
-          <div class="method">
-            <div class="method-steps" data-surface="combined">
-              <h3>The method, in five steps</h3>
-              <ol>
-                <li>
-                  <strong>Start from the archived observations.</strong> On land, NOAA’s
-                  GHCN-Monthly file gives a monthly mean temperature for each weather station.
-                  At sea, the Met Office’s HadSST4 gives the sea surface temperature in each
-                  5° box of ocean, built from ship and buoy reports. Both are published in an
-                  unadjusted and an adjusted version.
-                </li>
-                <li>
-                  <strong>Compare each station with itself.</strong> Each monthly value becomes
-                  an anomaly: its difference from the same station’s 1961–1990 average for that
-                  month. That puts a mountain station and a desert station on the same footing.
-                  HadSST4 is published as anomalies already.
-                </li>
-                <li>
-                  <strong>Average the stations in each grid box.</strong> The globe is divided
-                  into boxes 5° on a side and the stations in each are averaged, so a region
-                  dense with stations counts once.
-                </li>
-                <li>
-                  <strong>Combine land and sea.</strong> A box that holds both gets a land value
-                  and a sea value, each weighted by how much of the box it covers.
-                </li>
-                <li>
-                  <strong>Average the boxes by area.</strong> Boxes shrink towards the poles and
-                  are weighted by their true area. The two hemispheres are averaged separately,
-                  then combined.
-                </li>
-              </ol>
-            </div>
-
-            <div class="method-steps" data-surface="land" hidden>
-              <h3>The method, in four steps</h3>
-              <ol>
-                <li>
-                  <strong>Start from the archived observations.</strong> NOAA’s GHCN-Monthly file
-                  gives a monthly mean temperature for each weather station, in an unadjusted
-                  and an adjusted version. Values that failed NOAA’s quality checks are left out.
-                </li>
-                <li>
-                  <strong>Compare each station with itself.</strong> Each monthly value becomes
-                  an anomaly: its difference from the same station’s 1961–1990 average for that
-                  month. That puts a mountain station and a desert station on the same footing.
-                </li>
-                <li>
-                  <strong>Average the stations in each grid box.</strong> The globe is divided
-                  into boxes 5° on a side and the stations in each are averaged, so a region
-                  dense with stations counts once.
-                </li>
-                <li>
-                  <strong>Average the boxes by area.</strong> Each box is weighted by the land it
-                  holds. The two hemispheres are averaged separately, then combined.
-                </li>
-              </ol>
-            </div>
-
-            <div class="method-steps" data-surface="ocean" hidden>
-              <h3>The method at sea</h3>
-              <ol>
-                <li>
-                  <strong>Start from the archived observations.</strong> Ships move, so there are
-                  no fixed stations. The Met Office’s HadSST4 turns ship and buoy reports into a
-                  monthly anomaly for each 5° box of ocean, measured from 1961–1990, and
-                  publishes it with and without its bias adjustments.
-                </li>
-                <li>
-                  <strong>Average the boxes by area.</strong> Each box is weighted by the sea it
-                  holds. The two hemispheres are averaged separately, then combined. This is the
-                  same last step as on land, run by the same code.
-                </li>
-                <li>
-                  <strong>Check it independently.</strong> The dashed line rebuilds the
-                  unadjusted record from NOAA’s ICOADS archive instead, treating each 2° box of
-                  ocean as a station and taking it through the same steps as the land.
-                </li>
-              </ol>
-            </div>
-
-            <details class="method-notes fold" id="matched" open>
-              <summary><h3>The two lines are matched</h3></summary>
-              <p>
-                The unadjusted and adjusted lines use exactly the same stations, months and grid
-                boxes: a value enters one only if the other has it too. The gap between them is
-                then the effect of the adjustments and not of one file holding more data than
-                the other. <span id="matched-note"></span>
-              </p>
-              <p id="validation-note"></p>
-            </details>
-          </div>
-
-          <div class="explainers">
-            <details class="fold" id="unadjusted" open>
-              <summary><h3>What “unadjusted” means here</h3></summary>
-              <p>
-                Unadjusted does not mean untouched. Before this site sees them the observations
-                were collected, digitised, merged from many national archives and
-                quality-controlled by NOAA and the Met Office, and values that fail those checks
-                are left out. A monthly station value is already an average of daily readings,
-                and at sea the individual reports have already been gridded.
-              </p>
-              <p>
-                What unadjusted leaves out is one later step: corrections for identified
-                measurement biases, such as a station moving, a new thermometer or observing
-                time, or the change from buckets to engine intakes to buoys at sea.
-              </p>
-            </details>
-
-            <details class="fold" id="uncertainty" open>
-              <summary><h3>Four kinds of uncertainty</h3></summary>
-              <ul>
-                <li>
-                  <strong>The trend fit.</strong> The ± on a trend says how well a straight
-                  line is pinned down by values that scatter and that resemble their neighbours
-                  from one year to the next. It says nothing about whether the values are right.
-                </li>
-                <li>
-                  <strong>Coverage.</strong> Each year’s average stands for the whole region but
-                  uses only the boxes with data. The optional band on the first chart estimates
-                  what that costs. It is a lower bound.
-                </li>
-                <li>
-                  <strong>Measurement.</strong> Individual readings carry random and systematic
-                  errors. This site does not estimate them. HadSST4 and HadCRUT5 publish
-                  ensembles that do.
-                </li>
-                <li>
-                  <strong>Method and bias correction.</strong> Reasonable choices about
-                  gridding, baselines, infilling and corrections give somewhat different
-                  results. The published records in the first chart, and the experiments in
-                  <a href="#lab">the Lab</a>, give a sense of the size.
-                </li>
-              </ul>
-              <p>None of these is the whole uncertainty, and they do not add up to one number.</p>
-            </details>
-
-            <details class="fold" id="limits" open>
-              <summary><h3>What a simple method leaves out</h3></summary>
-              <ul>
-                <li>
-                  <strong>Boxes without observations are left out</strong> of the average, not
-                  estimated. Institutional analyses estimate them from surrounding data, using
-                  the fact that anomalies are correlated over long distances. That matters most
-                  in the Arctic, which is thinly observed and has warmed faster than the global
-                  average in recent decades, so leaving it out lowers the recent trend.
-                </li>
-                <li>
-                  <strong>The record starts in 1900,</strong> so it cannot give warming relative
-                  to 1850–1900. The change along a trend from 1900 is a different quantity.
-                </li>
-                <li>
-                  <strong>The adjusted line relies on NOAA’s and the Met Office’s
-                  corrections.</strong> This site applies none of its own.
-                </li>
-                <li>
-                  <strong>Simple is easier to inspect, not more accurate.</strong> The value of
-                  a short method is as a transparent baseline: it shows how much of the
-                  published result is already in the observations and how much rests on later
-                  steps.
-                </li>
-              </ul>
-            </details>
-
-            <details class="fold" id="replicate" open>
-              <summary><h3>Check it yourself</h3></summary>
-              <p>
-                The code is public and short. One command downloads the source files and
-                reproduces the numbers beside the first chart; the last digit can differ by one
-                because the page works from rounded monthly values.
-                <a href="https://github.com/aljones1816/GHCNV4_Analysis#replicate-it-yourself">Replication steps on GitHub</a>
-              </p>
-              <p>
-                To see why each step is there, follow <a href="#how-it-works">the walkthrough</a>.
-                To see how much each choice matters, try <a href="#lab">the Lab</a>.
-              </p>
-            </details>
-          </div>
-        </section>
-      </main>
-
-      <!-- ================= The Lab ================= -->
-      <main id="lab" class="lab with-chapters" hidden>
-        <nav class="chapters" id="lab-nav" aria-label="Experiments"></nav>
-        <div class="chapter-body">
-          <header class="lede">
-            <h1>The Lab</h1>
-            <p class="deck">
-              Six experiments on the real data. Each changes one analytical choice and
-              recomputes the record in your browser, so you can see how much the answer
-              depends on it.
-            </p>
-            <p class="lab-note" id="lab-status" role="status">Loading the grid data…</p>
-          </header>
-
-          <form class="toolbar lab-toolbar" id="lab-controls" aria-label="Data used by the experiments">
-            <fieldset class="control">
-              <legend>Surface</legend>
-              <div class="segmented">
-                <button type="button" data-lab-surface="combined">Land and ocean</button>
-                <button type="button" data-lab-surface="land">Land</button>
-                <button type="button" data-lab-surface="ocean">Ocean</button>
-              </div>
-            </fieldset>
-            <p class="toolbar-note">
-              The experiments use the unadjusted record unless they say otherwise. Each
-              reports the change along a trend: the rise of a straight line fitted to the
-              years named. They work from yearly averages for each 5° grid box, so their
-              totals can differ by a few hundredths of a degree from the Data page, which
-              works month by month.
-            </p>
-          </form>
-
-          <section class="experiment" id="lab-sampling" data-nav="Fewer places" aria-labelledby="lab-sampling-title">
-            <p class="kicker">Experiment 1</p>
-            <h2 id="lab-sampling-title">How many places need to be measured?</h2>
-            <p class="q-lead">
-              The record is an average over grid boxes. Keep only some of them, the same ones
-              in every year, like a thinner network of stations, and the average is worked out
-              again from those alone. Then leave out a whole region and compare.
-            </p>
-            <p class="see-also">
-              Background: <a href="#idea-sample">A sample of places</a>, lesson 2 of the walkthrough.
-            </p>
-            <div class="predict" data-predict="sampling" hidden></div>
-            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
-            <div class="bench" hidden>
-              <div class="bench-main">
-                <figure class="figure" id="lab-fig-sampling">
-                  <div class="legend" data-role="legend"></div>
-                  <div class="plot" data-role="plot"></div>
-                </figure>
-                <dl class="readout" id="lab-readout-sampling"></dl>
-                <div class="bench-controls">
-                  <div class="control">
-                    <label for="lab-keep">Boxes kept, chosen at random: <output id="lab-keep-value" for="lab-keep"></output></label>
-                    <input type="range" id="lab-keep" min="0" max="6" step="1" value="3" />
-                    <div class="range-ends" aria-hidden="true"><span>Every box</span><span>1 in 100</span></div>
-                  </div>
-                </div>
-              </div>
-              <div class="bench-side">
-                <figure class="figure side-map" id="lab-map-sampling">
-                  <p class="figure-sub" data-role="subtitle"></p>
-                  <div class="plot" data-role="plot"></div>
-                </figure>
-                <div class="bench-controls">
-                  <fieldset class="control">
-                    <legend>Leave out entirely</legend>
-                    <div class="control-row" id="lab-omit"></div>
-                  </fieldset>
-                  <div class="control">
-                    <button type="button" class="quiet-button" id="lab-redraw">Draw different boxes</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <p class="result" data-role="result" id="lab-result-sampling" aria-live="polite"></p>
-            <p class="notice">
-              Thinning at random mostly adds scatter. Neighbouring boxes share much of their
-              year-to-year variation, so the average does not need every one of them. Leaving
-              out a whole region is different: it removes whatever that region did, and no
-              amount of data elsewhere puts it back. A sparse network works only as far as it
-              is spread across the regions that behave differently.
-            </p>
-            <p class="limit">
-              <strong>Limits.</strong> This thins the grid, not the stations: a box that is
-              kept still averages every station it really had. And the boxes are dropped at
-              random, which real gaps are not. The next experiment uses a real pattern.
-            </p>
-            <div class="bench-foot">
-              <p class="bench-caption" id="lab-caption-sampling"></p>
-              <button type="button" class="text-button" data-reset="sampling">Reset this experiment</button>
-            </div>
-          </section>
-
-          <section class="experiment" id="lab-coverage" data-nav="Missing observations" aria-labelledby="lab-coverage-title">
-            <p class="kicker">Experiment 2</p>
-            <h2 id="lab-coverage-title">What do the gaps in early coverage cost?</h2>
-            <p class="q-lead">
-              Pick a year. Its pattern of boxes with and without data is laid over every other
-              year, as if the world had only ever been observed that well, and the record is
-              worked out again.
-            </p>
-            <p class="see-also">
-              Background: <a href="#q-coverage">How complete is the coverage?</a>, on the Data page.
-            </p>
-            <div class="predict" data-predict="coverage" hidden></div>
-            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
-            <div class="bench" hidden>
-              <div class="bench-main">
-                <figure class="figure" id="lab-fig-coverage">
-                  <div class="legend" data-role="legend"></div>
-                  <div class="plot" data-role="plot"></div>
-                </figure>
-                <dl class="readout" id="lab-readout-coverage"></dl>
-                <div class="bench-controls">
-                  <div class="control">
-                    <label for="lab-mask-year">Use the coverage of <output id="lab-mask-year-value" for="lab-mask-year"></output></label>
-                    <input type="range" id="lab-mask-year" step="1" data-nudge="year" />
-                  </div>
-                  <div class="control">
-                    <span class="control-label" id="lab-cover-presets-label">Try</span>
-                    <div class="control-row" id="lab-cover-presets" role="group" aria-labelledby="lab-cover-presets-label"></div>
-                  </div>
-                </div>
-              </div>
-              <div class="bench-side">
-                <figure class="figure side-map" id="lab-map-coverage">
-                  <p class="figure-sub" data-role="subtitle"></p>
-                  <div class="plot" data-role="plot"></div>
-                </figure>
-              </div>
-            </div>
-            <p class="result" data-role="result" id="lab-result-coverage" aria-live="polite"></p>
-            <p class="notice">
-              This is how the coverage band on the Data page is estimated: lay a sparse year’s
-              coverage over well-observed years and see how far the average moves.
-            </p>
-            <p class="limit">
-              <strong>Limits.</strong> It measures what the gaps cost if the unobserved places
-              behaved like the places that were observed later. It cannot say anything about a
-              place that was never observed.
-            </p>
-            <div class="bench-foot">
-              <p class="bench-caption" id="lab-caption-coverage"></p>
-              <button type="button" class="text-button" data-reset="coverage">Reset this experiment</button>
-            </div>
-          </section>
-
-          <section class="experiment" id="lab-weighting" data-nav="Geographic weighting" aria-labelledby="lab-weighting-title">
-            <p class="kicker">Experiment 3</p>
-            <h2 id="lab-weighting-title">Does it matter how the stations are averaged?</h2>
-            <p class="q-lead">
-              Four ways to turn the same station anomalies into one global land average, from a
-              plain mean of every station to the method this site uses. This experiment is for
-              land only, where there are stations to count.
-            </p>
-            <p class="see-also">
-              Background: <a href="#idea-boxes">Grid boxes</a>, lesson 4 of the walkthrough.
-            </p>
-            <div class="predict" data-predict="weighting" hidden></div>
-            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
-            <div class="bench" hidden>
-              <div class="bench-main">
-                <figure class="figure" id="lab-fig-weighting">
-                  <p class="figure-sub">Switch each way of averaging on or off.</p>
-                  <div class="legend" data-role="legend"></div>
-                  <div class="plot" data-role="plot"></div>
-                </figure>
-                <dl class="readout" id="lab-readout-weighting"></dl>
-              </div>
-            </div>
-            <p class="result" data-role="result" id="lab-result-weighting" aria-live="polite"></p>
-            <p class="notice">
-              A plain mean of stations is mostly a mean of the places with the most stations.
-              Gridding gives each box one vote. Weighting by area stops a narrow polar box
-              counting as much as a wide tropical one. Averaging the hemispheres separately
-              keeps the thinly observed south from being outvoted by the north.
-            </p>
-            <p class="limit">
-              <strong>Limits.</strong> None of the four is the true answer. Each weights the
-              same station readings differently, and all of them leave out land that has no
-              stations.
-            </p>
-            <details class="fold evidence" open>
-              <summary><h3>The four methods, in numbers</h3></summary>
-              <div class="table-scroll" id="lab-table-weighting" tabindex="0" role="region" aria-label="Table of the four methods"></div>
-            </details>
-            <details class="fold evidence" id="lab-fig-shares" open>
-              <summary><h3>Where the stations are, and where the land is</h3></summary>
-              <figure class="figure">
-                <p class="figure-sub" data-role="subtitle"></p>
-                <div class="bars" data-role="bars"></div>
-                <div class="bench-controls">
-                  <div class="control">
-                    <label for="lab-share-year">Year <output id="lab-share-year-value" for="lab-share-year"></output></label>
-                    <input type="range" id="lab-share-year" step="1" data-nudge="year" />
-                  </div>
-                </div>
-                <figcaption data-role="note" aria-live="polite"></figcaption>
-              </figure>
-            </details>
-            <div class="bench-foot">
-              <p class="bench-caption">Unadjusted land stations, yearly, in °C from each station’s 1961–1990 average.</p>
-              <button type="button" class="text-button" data-reset="weighting">Reset this experiment</button>
-            </div>
-          </section>
-
-          <section class="experiment" id="lab-baseline" data-nav="Baseline" aria-labelledby="lab-baseline-title">
-            <p class="kicker">Experiment 4</p>
-            <h2 id="lab-baseline-title">What does the reference period change?</h2>
-            <p class="q-lead">
-              “Changing the baseline” can mean two things. One is shifting a finished record so
-              that a different thirty years averages zero. The other is going back to the
-              stations and measuring each one’s anomalies from a different thirty years, which
-              changes which stations can be used. Both are shown here.
-            </p>
-            <p class="see-also">
-              Background: <a href="#idea-baseline">The baseline</a>, lesson 5 of the walkthrough.
-            </p>
-            <div class="predict" data-predict="baseline" hidden></div>
-            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
-            <div class="bench" hidden>
-              <div class="bench-main">
-                <figure class="figure" id="lab-fig-baseline">
-                  <div class="legend" data-role="legend"></div>
-                  <div class="plot" data-role="plot"></div>
-                </figure>
-                <dl class="readout" id="lab-readout-baseline"></dl>
-                <div class="bench-controls">
-                  <div class="control">
-                    <span class="control-label" id="lab-reference-label">Reference period</span>
-                    <div class="control-row" id="lab-reference" role="group" aria-labelledby="lab-reference-label"></div>
-                  </div>
-                  <p class="bench-note" id="lab-baseline-surface"></p>
-                </div>
-              </div>
-            </div>
-            <p class="result" data-role="result" id="lab-result-baseline" aria-live="polite"></p>
-            <p class="notice">
-              Shifting moves zero and leaves the shape and the trend exactly as they were.
-              Recomputing changes the result a little, because a station needs enough years
-              inside the reference period to have a normal to be compared with. An early
-              period admits fewer stations; a recent one admits stations that opened late and
-              drops some that closed.
-            </p>
-            <p class="limit">
-              <strong>Limits.</strong> How many stations qualify depends on this site’s rule
-              that a station needs readings in at least 15 of the 30 years. Another rule
-              would admit a different set.
-            </p>
-            <details class="fold evidence" open>
-              <summary><h3>The records compared, in numbers</h3></summary>
-              <div class="table-scroll" id="lab-table-baseline" tabindex="0" role="region" aria-label="Table of the reference periods"></div>
-            </details>
-            <div class="bench-foot">
-              <p class="bench-caption"></p>
-              <button type="button" class="text-button" data-reset="baseline">Reset this experiment</button>
-            </div>
-          </section>
-
-          <section class="experiment" id="lab-interval" data-nav="Time interval" aria-labelledby="lab-interval-title">
-            <p class="kicker">Experiment 5</p>
-            <h2 id="lab-interval-title">How much does the choice of years matter?</h2>
-            <p class="q-lead">
-              Choose a first and a last year, and a trend is fitted to that stretch. It is then
-              set against every stretch of the same length in the record, so you can see how
-              typical yours is.
-            </p>
-            <p class="see-also">
-              Background: <a href="#idea-trend">The trend</a>, lesson 6 of the walkthrough.
-            </p>
-            <div class="predict" data-predict="interval" hidden></div>
-            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
-            <div class="bench" hidden>
-              <div class="bench-main">
-                <figure class="figure" id="lab-fig-interval">
-                  <div class="legend" data-role="legend"></div>
-                  <div class="plot" data-role="plot"></div>
-                </figure>
-                <dl class="readout" id="lab-readout-interval"></dl>
-                <div class="bench-controls">
-                  <div class="control">
-                    <label for="lab-from">First year <output id="lab-from-value" for="lab-from"></output></label>
-                    <input type="range" id="lab-from" step="1" data-nudge="year" />
-                  </div>
-                  <div class="control">
-                    <label for="lab-to">Last year <output id="lab-to-value" for="lab-to"></output></label>
-                    <input type="range" id="lab-to" step="1" data-nudge="year" />
-                  </div>
-                  <div class="control">
-                    <span class="control-label" id="lab-interval-presets-label">Try</span>
-                    <div class="control-row" id="lab-interval-presets" role="group" aria-labelledby="lab-interval-presets-label"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <p class="result" data-role="result" id="lab-result-interval" aria-live="polite"></p>
-            <p class="notice">
-              Short stretches are dominated by year-to-year variability, such as El Niño, La
-              Niña and large volcanic eruptions, and their ± grows quickly as they shrink. No
-              fixed number of years is “enough”. What matters is how large the trend is next to
-              the variability, and that differs between regions and periods.
-            </p>
-            <p class="limit">
-              <strong>Limits.</strong> The ± is two standard errors of the fitted line, widened
-              because one year resembles the next. It leaves out coverage, measurement and
-              method uncertainty.
-            </p>
-            <details class="fold evidence" id="lab-fig-windows" open>
-              <summary><h3 data-role="title">Trend of every stretch of this length</h3></summary>
-              <figure class="figure">
-                <p class="figure-sub" data-role="subtitle"></p>
-                <div class="plot" data-role="plot"></div>
-              </figure>
-            </details>
-            <div class="bench-foot">
-              <p class="bench-caption" id="lab-caption-interval"></p>
-              <button type="button" class="text-button" data-reset="interval">Reset this experiment</button>
-            </div>
-          </section>
-
-          <section class="experiment" id="lab-adjustments" data-nav="Adjustments" aria-labelledby="lab-adjustments-title">
-            <p class="kicker">Experiment 6</p>
-            <h2 id="lab-adjustments-title">What do the adjustments do, and since when?</h2>
-            <p class="q-lead">
-              The effect of the adjustments on the trend depends on the surface and on the year
-              the trend starts from. Shown here is adjusted minus unadjusted, for the change
-              along a trend from each start year to the present. Choose a start year to read
-              it off.
-            </p>
-            <p class="see-also">
-              Background: <a href="#idea-adjustments">A station that moved</a> and
-              <a href="#idea-ocean">Buckets, intakes and buoys</a>, lessons 7 and 8 of the walkthrough.
-            </p>
-            <div class="predict" data-predict="adjustments" hidden></div>
-            <p class="plot-message bench-waiting" role="status">Loading this experiment…</p>
-            <div class="bench" hidden>
-              <div class="bench-main">
-                <figure class="figure" id="lab-fig-effect">
-                  <p class="figure-sub" data-role="subtitle"></p>
-                  <div class="panels three" data-role="panels"></div>
-                  <div class="one-chart" data-role="together" hidden>
-                    <div class="legend" data-role="legend"></div>
-                    <div class="plot" data-role="plot"></div>
-                  </div>
-                </figure>
-                <dl class="readout three" id="lab-readout-adjustments"></dl>
-                <div class="bench-controls">
-                  <div class="control">
-                    <label for="lab-start">Trend starts in <output id="lab-start-value" for="lab-start"></output></label>
-                    <input type="range" id="lab-start" step="1" data-nudge="year" />
-                  </div>
-                  <div class="control">
-                    <span class="control-label" id="lab-start-presets-label">Try</span>
-                    <div class="control-row" id="lab-start-presets" role="group" aria-labelledby="lab-start-presets-label"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <p class="result" data-role="result" id="lab-result-adjustments" aria-live="polite"></p>
-            <p class="notice">
-              On land the corrections mostly add warming. At sea they take it away over the
-              whole record, where early readings from buckets ran cold and are corrected
-              upwards, and add some over recent decades. So which way the adjustments move the
-              global trend depends on the year it starts from.
-            </p>
-            <p class="limit">
-              <strong>Limits.</strong> This measures what the adjustments do, not whether they
-              are right. They are NOAA’s and the Met Office’s, and the tests of them are in the
-              papers listed under <a href="#further-reading">further reading</a>.
-            </p>
-            <details class="fold evidence" open>
-              <summary><h3>The effect from a range of start years</h3></summary>
-              <div class="table-scroll" id="lab-table-effect" tabindex="0" role="region" aria-label="Table of the effect by start year"></div>
-            </details>
-            <details class="fold evidence" id="lab-fig-processing" open>
-              <summary><h3>At sea: the adjustments, and everything that is not an adjustment</h3></summary>
-              <figure class="figure">
-                <p class="figure-sub" data-role="subtitle"></p>
-                <div class="panels" data-role="panels"></div>
-                <figcaption data-role="note"></figcaption>
-              </figure>
-              <p class="notice" id="lab-notice-adjustments">
-                The second panel compares two unadjusted versions of the sea surface, the Met
-                Office’s and this site’s own from ICOADS, which differ in processing and
-                coverage but not in adjustments. A comparison of raw and adjusted data from
-                different sources would fold that difference into its answer. Matching the
-                data, as the first panel does, keeps it out.
-              </p>
-            </details>
-            <div class="bench-foot">
-              <p class="bench-caption"></p>
-              <button type="button" class="text-button" data-reset="adjustments">Reset this experiment</button>
-            </div>
-          </section>
-        </div>
-      </main>
-
-      <!-- ================= The walkthrough ================= -->
-      <main id="how-it-works" class="explain with-chapters" hidden>
-        <nav class="chapters" id="explain-nav" aria-label="Chapters"></nav>
-        <div class="chapter-body">
-        <header class="lede">
-          <h1>From local weather to a global temperature record</h1>
-          <p class="deck">
-            A thermometer reading is mostly a record of where the thermometer stands and what
-            month it is. This walkthrough follows the steps that turn millions of such readings
-            into a record of change, and shows what each step is for. The small examples use
-            invented numbers and say so. Charts of real data say that too.
-          </p>
-          <p class="resume" id="resume" hidden></p>
-        </header>
-
-        <section class="part" id="part-1" data-nav="One thermometer" aria-labelledby="part-1-title">
-          <h2 class="part-title" id="part-1-title"><span>Part 1</span> One thermometer</h2>
-
-          <article class="idea" id="idea-anomaly" data-nav="Anomalies">
-            <h3>1. An anomaly is a reading compared with what is usual</h3>
-            <p>
-              A thermometer reading on its own says little about change. 12 °C is a mild month
-              on a mountain and a cold one in a desert, and every station swings through the
-              seasons by far more than the climate has changed.
-            </p>
-            <p>
-              So each reading is compared with what is usual for that station in that month.
-              On this site, usual means the station’s own average for that month over 1961 to
-              1990.
-            </p>
-            <figure class="figure lesson-figure" id="fig-anomaly">
-              <p class="figure-sub"><span class="data-kind">Invented data</span> A mountain village, monthly readings in °C</p>
-              <div class="legend"></div>
-              <div class="stage"></div>
-              <ol class="steps">
-                <li>
-                  Five years of monthly readings at an invented mountain village. They run from
-                  <span data-value="coldest">−6.0 °C</span> to <span data-value="hottest">12.8 °C</span>.
-                  Almost all of that is summer and winter. Whether these years were warm or
-                  cool for the village is hard to see.
-                </li>
-                <li data-do="Show what’s usual">
-                  The dashed line is what each month usually reads here. In
-                  <span data-value="month">October 2018</span> the village read
-                  <span data-value="read">7.4 °C</span>. Its <span data-value="months">Octobers</span>
-                  usually average <span data-value="usual">5.3 °C</span>. The gap,
-                  <span data-value="gap">+2.1 °C</span>, is the anomaly.
-                </li>
-                <li data-do="Subtract the usual">
-                  Take the usual value away from every reading and the seasons drop out. What is
-                  left is how much warmer or cooler than usual each month was. On this scale it
-                  is nearly flat.
-                </li>
-                <li data-do="Zoom in">
-                  The same line, closer. The anomalies stay between
-                  <span data-value="lowest">−1.4 °C</span> and <span data-value="highest">+2.1 °C</span>,
-                  with more months above zero than below. These five years ran a little warmer
-                  than usual.
-                </li>
-                <li data-do="Add the other two stations">
-                  A coastal town and a desert airfield, treated the same way. Their readings run
-                  from <span data-value="others-coldest">8.7 °C</span> to
-                  <span data-value="others-hottest">35.0 °C</span>. Their anomalies sit on the same
-                  footing as the mountain’s, a few degrees either side of zero.
-                </li>
-              </ol>
-            </figure>
-            <p class="takeaway">
-              An anomaly is how much warmer or cooler than usual it was, in that place, at that
-              time of year. Everything below is built from anomalies.
-            </p>
-          </article>
-        </section>
-
-        <section class="part" id="part-2" data-nav="Many thermometers" aria-labelledby="part-2-title">
-          <h2 class="part-title" id="part-2-title"><span>Part 2</span> Many thermometers</h2>
-
-          <article class="idea" id="idea-sample" data-nav="A sample of places">
-            <h3>2. A few stations say little about the temperature and much more about the change</h3>
-            <p>
-              Suppose the truth were known. This invented region has 48 squares, each with a
-              climate of its own: cold in the north and on the mountains, hot in the south. In
-              real life only some squares have a thermometer.
-            </p>
-            <figure class="figure lesson-figure" id="fig-sample">
-              <p class="figure-sub"><span class="data-kind">Invented data</span> A region with north at the top. Ringed squares have a station.</p>
-              <div class="sample">
-                <div class="misses" data-role="misses"></div>
-                <div class="sample-grid" data-role="grid"></div>
-              </div>
-              <ol class="steps">
-                <li>
-                  Every square shows this year’s temperature. All
-                  <span data-value="count">48</span> average
-                  <span data-value="truth-reading">16.0 °C</span>, which is
-                  <span data-value="truth-anomaly">1.0 °C</span> warmer than usual. Suppose only
-                  eight, all in the hot south, had a thermometer.
-                </li>
-                <li data-do="Keep only 8 stations">
-                  Their straight average is <span data-value="hot-reading">23.3 °C</span>. That is
-                  <span data-value="hot-off">7.3 °C</span> too high. It tells you where the
-                  stations are, not what kind of year it was.
-                </li>
-                <li data-do="Compare each with its own usual">
-                  Now each square shows its anomaly. The patchwork is gone: nearly every square
-                  was about a degree warmer than usual. The eight stations average
-                  <span data-value="hot-anomaly">+0.85 °C</span> against a true
-                  <span data-value="truth-anomaly-signed">+1.00 °C</span>.
-                </li>
-                <li data-do="Move them to the cold north">
-                  Eight stations in the coldest squares instead. The straight average swings
-                  <span data-value="swing">15 °C</span>, to
-                  <span data-value="cold-off">7.9 °C</span> too low. The anomaly average moves
-                  <span data-value="anomaly-swing">0.3 °C</span>, to
-                  <span data-value="cold-anomaly">+1.17 °C</span>: a little high, because the north
-                  warmed slightly more.
-                </li>
-                <li data-do="Your turn">
-                  Your turn. Tap squares to move the stations. In this region eight stations can
-                  put the straight average out by nearly 8 °C and the anomaly average by about
-                  0.2 °C. How close to that can you get?
-                </li>
-              </ol>
-            </figure>
-            <p class="takeaway">
-              A handful of stations is a poor guide to a region’s temperature and a much better
-              guide to how it changed.
-            </p>
-            <p>
-              The anomaly average was still a little off each time, and in the direction you
-              would expect: the stations missed whichever part of the region warmed
-              differently. How well a sample works depends on how it is spread, and it says
-              nothing about squares nobody measured.
-              <a href="./?lsurf=land&amp;keep=5#lab-sampling">Try this on the real grid in the Lab</a>
-            </p>
-          </article>
-
-          <article class="idea" id="idea-stations" data-nav="Stations come and go">
-            <h3>3. Anomalies keep the average steady when stations open and close</h3>
-            <p>The same thing happens over time, because stations open and close.</p>
-            <figure class="figure lesson-figure" id="fig-stations">
-              <p class="figure-sub"><span class="data-kind">Invented data</span> Three stations, one point per year, in °C</p>
-              <div class="legend"></div>
-              <div class="stage"></div>
-              <ol class="steps">
-                <li>
-                  Three invented stations, each warming 0.2 °C a decade, and the average of their
-                  readings in blue. Nothing here warms faster than that. Now suppose the coldest
-                  one shuts.
-                </li>
-                <li data-do="Close the mountain station"
-                    data-predict="What will the average of the readings do when the coldest station closes?|Jump up|Hardly move|Drop"
-                    data-outcome="0">
-                  From <span data-value="closes">1990</span> the average is of two warm stations
-                  instead of three. It jumps <span data-value="jump">5.5 °C</span>, although no
-                  thermometer read any differently.
-                </li>
-                <li data-do="Do it with anomalies">
-                  Each station compared with its own 1961–1990 average. All three sit near zero,
-                  so the average hardly notices when one drops out. The warming it shows is the
-                  stations’ own.
-                </li>
-              </ol>
-            </figure>
-            <p>
-              Losing a hot station would make a straight average drop instead. To be compared
-              with itself a station needs a usual value. On this site that takes readings in at
-              least 15 of the 30 years from 1961 to 1990, and stations without them are left
-              out. That rule is a choice with consequences of its own, which
-              <a href="#lab-baseline">the baseline experiment in the Lab</a> measures.
-            </p>
-          </article>
-
-          <article class="idea" id="idea-boxes" data-nav="Grid boxes">
-            <h3>4. Grid boxes stop crowded places counting extra</h3>
-            <p>
-              Stations are not spread evenly. Europe and the United States have thousands, and
-              much of Africa, the Amazon and the Arctic have a handful.
-            </p>
-            <figure class="figure lesson-figure" id="fig-boxes">
-              <p class="figure-sub"><span class="data-kind">Invented data</span> Four boxes of land. Each dot is a station.</p>
-              <p class="box-answer" data-role="answer"></p>
-              <div class="boxes" data-role="boxes"></div>
-              <ol class="steps">
-                <li>
-                  Four invented boxes of land, all the same size. They warmed by
-                  <span data-value="changes">2.0, 1.0, 0.6 and 0.4</span> °C. With one station in
-                  each, the average of the stations is <span data-value="even">+1.00 °C</span>, and
-                  that is right.
-                </li>
-                <li data-do="Add 11 stations to Box A"
-                    data-predict="Box A warmed the most. What will eleven more stations there do to the average of all stations?|Raise it|Leave it alone|Lower it"
-                    data-outcome="0">
-                  Box A now has <span data-value="most">12</span> of the
-                  <span data-value="total">15</span> stations. The average of every station rises
-                  to <span data-value="crowded">+1.73 °C</span>. No box warmed any more than
-                  before. Box A just got more votes.
-                </li>
-                <li data-do="Average each box first">
-                  Average the stations inside each box, then average the four boxes. Box A counts
-                  once, however many stations it has. The answer is back to
-                  <span data-value="boxed">+1.00 °C</span>.
-                </li>
-              </ol>
-            </figure>
-            <p>
-              The site divides the globe into boxes 5° on a side and does this. A box with no
-              stations is left out of the average. Other analyses estimate such boxes from the
-              surrounding data, which is a statistical method with a tested error of its own,
-              and one that matters most where stations are thin.
-              <a href="#lab-weighting">See what gridding does to the real land record</a>
-            </p>
-
-            <h4 id="idea-area">Boxes near the poles are smaller, so they count for less</h4>
-            <p>
-              A box 5° on a side is about 556 km from south to north wherever it is. From west to
-              east it narrows to nothing at the poles, so each box is weighted by its true area.
-              The map on this site draws every box the same size to stay readable. This picture
-              draws them to scale.
-            </p>
-            <figure class="figure lesson-figure" id="fig-area">
-              <p class="figure-sub">Every 5° box on the globe, drawn at its true width</p>
-              <div class="legend">
-                <span class="legend-item"><span class="legend-swatch" style="--key: var(--series-adjusted)"></span><span>At the equator: about <span data-value="equator-width">556 km</span> wide</span></span>
-                <span class="legend-item"><span class="legend-swatch" style="--key: var(--series-unadjusted)"></span><span>At 60–65°N: <span data-value="north-width">257 km</span> wide, counts for <span data-value="north-share">46%</span></span></span>
-              </div>
-              <div class="globe">
-                <div class="globe-marks" aria-hidden="true"><span>North Pole</span><span>Equator</span><span>South Pole</span></div>
-                <div class="plot" data-role="plot"></div>
-              </div>
-            </figure>
-            <p class="idea-note">
-              A box also counts by how much of it is land, or sea in the ocean view. And the
-              northern and southern halves of the world are averaged separately and then
-              combined, so that the better-covered north does not stand in for the gaps in the
-              south.
-            </p>
-          </article>
-        </section>
-
-        <section class="part" id="part-3" data-nav="One line" aria-labelledby="part-3-title">
-          <h2 class="part-title" id="part-3-title"><span>Part 3</span> One line</h2>
-          <p class="part-lead">
-            Average the boxes, month by month, and the readings have become one line. From here
-            on most of the data is real.
-          </p>
-
-          <article class="idea" id="idea-baseline" data-nav="The baseline">
-            <h3>5. Shifting the baseline moves zero and leaves the shape alone</h3>
-            <p>
-              Usual has to mean the average over some fixed run of years. That run is the
-              baseline, or reference period. This site starts on 1961–1990, when weather
-              stations covered more of the land than in any other thirty years.
-            </p>
-            <figure class="figure lesson-figure" id="fig-baseline">
-              <p class="figure-sub"><span class="data-kind">Real data</span> Global land and ocean, unadjusted, one point per year, in °C</p>
-              <p class="plot-message">Loading temperature data…</p>
-              <div class="stage"></div>
-              <ol class="steps">
-                <li>
-                  The real line: the whole globe from unadjusted observations. The shaded years,
-                  1961–1990, average zero by definition. Measured from there,
-                  <span data-value="last">2025</span> was <span data-value="on-1961">+0.93 °C</span>,
-                  and the line rises <span data-value="slope">0.12 °C</span> a decade.
-                </li>
-                <li data-do="Use NASA’s 1951–1980"
-                    data-predict="Measured from 1951–1980 instead, what will change?|Only the level of the line|Its slope as well|Nothing"
-                    data-outcome="0">
-                  Against 1951–1980 the same year reads <span data-value="on-1951">+1.00 °C</span>.
-                  The whole line slid up a little. Its shape is the same and it still rises
-                  <span data-value="slope">0.12 °C</span> a decade.
-                </li>
-                <li data-do="Use 1991–2020">
-                  Against 1991–2020, <span data-value="last">2025</span> reads
-                  <span data-value="on-1991">+0.46 °C</span>. Same thermometers, same year, a later
-                  zero. Still <span data-value="slope">0.12 °C</span> a decade. Drag the baseline
-                  anywhere to check.
-                </li>
-              </ol>
-              <div data-role="own" hidden>
-                <label class="visually-hidden" for="baseline-start">First year of the baseline</label>
-                <input type="range" id="baseline-start" min="1900" max="1996" step="1" value="1991" />
-              </div>
-            </figure>
-            <p class="takeaway">
-              Sliding a finished line like this changes nothing but the labels on the axis.
-            </p>
-            <p>
-              NASA publishes its record against 1951–1980 and the UK against 1961–1990, which is
-              why the site puts every line on one baseline before comparing them.
-            </p>
-            <p>
-              Choosing the period that each station’s own anomalies are measured from is a
-              different decision. A station needs enough years inside that period to be used at
-              all, so the choice changes which stations take part, and the result with them.
-              <a href="./?lsurf=land&amp;ref=1951-1980#lab-baseline">The Lab shows both kinds of change side by side</a>
-            </p>
-          </article>
-
-          <article class="idea" id="idea-trend" data-nav="The trend">
-            <h3>6. One measure of the change: the rise along a fitted line</h3>
-            <p>
-              One year can be warm or cool for reasons that have nothing to do with the long run.
-              So the change is not read off any single year.
-            </p>
-            <figure class="figure lesson-figure" id="fig-trend">
-              <p class="figure-sub"><span class="data-kind">Real data</span> The same line, against the 1961–1990 average, in °C</p>
-              <div class="legend"></div>
-              <p class="plot-message">Loading temperature data…</p>
-              <div class="stage"></div>
-              <ol class="steps">
-                <li>
-                  Yearly values since <span data-value="first">1900</span>. They wobble from one
-                  year to the next. How much has it warmed? Comparing two years would depend on
-                  which two you picked.
-                </li>
-                <li data-do="Fit a straight line">
-                  The best-fitting straight line rises
-                  <span data-value="whole-slope">0.12 ± 0.02 °C</span> a decade. Over
-                  <span data-value="span">1900–2025</span> that comes to
-                  <span data-value="whole-rise">+1.46 °C</span>, the unadjusted number beside the
-                  first chart on the Data page. The thin shaded wedge is the ±: the range of
-                  slopes that the wobble from year to year leaves room for.
-                </li>
-                <li data-do="Only 1998–2012">
-                  The <span data-value="short-years">15</span> years from 1998 to 2012 give
-                  <span data-value="short-slope">+0.03 ± 0.11 °C</span> a decade. The ± is bigger
-                  than the trend, so the wedge has room for a line that falls and for one that
-                  rises as fast as the long-run rate. On its own this stretch settles very
-                  little.
-                </li>
-                <li data-do="Since 1980">
-                  Over the <span data-value="recent-years">46</span> years since 1980 the line
-                  rises <span data-value="recent-slope">0.19 ± 0.03 °C</span> a decade,
-                  <span data-value="recent-rise">+0.84 °C</span> in all. Here the ± is small next
-                  to the trend. It is that comparison, and not a set number of years, that says
-                  whether a stretch is long enough.
-                </li>
-              </ol>
-            </figure>
-            <p>
-              The rise along the line is the number shown
-              <a href="./" data-view="data">beside the first chart on the Data page</a>. The
-              slope is the change per decade, and the ± covers only how well the line is pinned
-              down, not errors in the values themselves.
-            </p>
-            <p>
-              A fitted line is a summary. The warming has not been steady, and another summary,
-              such as the difference between two thirty-year averages, gives a somewhat
-              different number. Neither is “warming since pre-industrial times”, which is
-              measured from the 1850–1900 average and needs data from before this record
-              starts. <a href="./?lfrom=1998&amp;lto=2012#lab-interval">Try other stretches of years in the Lab</a>
-            </p>
-          </article>
-        </section>
-
-        <section class="part" id="part-4" data-nav="Changing instruments" aria-labelledby="part-4-title">
-          <h2 class="part-title" id="part-4-title"><span>Part 4</span> Changing instruments</h2>
-          <p class="part-lead">
-            Everything so far assumed that a thermometer reads the same way for a century. Few
-            do. This part is about what happens when the way of measuring changes, on land and
-            at sea, and what is done about it.
-          </p>
-
-          <article class="idea" id="idea-adjustments" data-nav="A station that moved">
-            <h3>7. When the station changes and the weather does not</h3>
-            <p>
-              Over a century almost every station changes in some way. It is moved up the hill,
-              gets a new kind of thermometer, or starts taking its readings at a different time
-              of day. Each change can shift everything it reports afterwards by a fraction of a
-              degree.
-            </p>
-            <figure class="figure lesson-figure" id="fig-adjustment">
-              <p class="figure-sub"><span class="data-kind">Invented data</span> One station and the average of its neighbours, yearly anomalies in °C</p>
-              <div class="legend"></div>
-              <div class="stage"></div>
-              <ol class="steps">
-                <li>
-                  An invented station and the average of its neighbours. The station warms
-                  <span data-value="reported">0.05 °C</span> a decade and its neighbours
-                  <span data-value="neighbours">0.23 °C</span>. Something is off, but it is hard to
-                  see where.
-                </li>
-                <li data-do="Subtract the neighbours">
-                  Neighbours share the same weather, so taking their average away leaves a nearly
-                  flat line. Except for a step of <span data-value="step">0.78 °C</span> in
-                  <span data-value="moved">1982</span>, the year this station was moved. Weather
-                  didn’t do that.
-                </li>
-                <li data-do="Shift the earlier years">
-                  The adjustment estimates the size of the step and shifts every reading before
-                  <span data-value="moved">1982</span> by that much. The line is flat. Nothing
-                  after the move was touched.
-                </li>
-                <li data-do="Back to the readings">
-                  The corrected station beside its neighbours. It now warms
-                  <span data-value="corrected">0.22 °C</span> a decade against their
-                  <span data-value="neighbours">0.23 °C</span>. Before, it showed
-                  <span data-value="reported">0.05 °C</span>. Here the adjustment added warming,
-                  because the move had hidden it.
-                </li>
-                <li data-do="A jump the other way">
-                  Had the move gone the other way, the station would report
-                  <span data-value="up-reported">0.39 °C</span> a decade, more than its
-                  neighbours. The same correction brings it down to
-                  <span data-value="up-corrected">0.22 °C</span>. Corrections go both ways.
-                </li>
-              </ol>
-            </figure>
-            <p>
-              The unadjusted line on this site skips this step for every station. The adjusted
-              line uses NOAA’s result of doing it, with an automatic procedure that compares
-              each station with many of its neighbours. The size of each step is an estimate,
-              and small steps can be missed. The procedure is tested on records with known
-              shifts planted in them, and against a newer network of stations built to need no
-              adjustment; both are listed under <a href="#further-reading">further reading</a>.
-            </p>
-          </article>
-
-          <article class="idea" id="idea-ocean" data-nav="Buckets, intakes and buoys">
-            <h3>8. At sea, the way of measuring changed more than once</h3>
-            <p>
-              There are no fixed stations at sea. For most of the record the temperature of the
-              sea surface comes from ships, and the way ships took it changed with their
-              technology: a bucket of water hauled on deck, then a thermometer in the pipe that
-              takes in cooling water for the engine, then sensors on drifting and moored buoys.
-            </p>
-            <p>
-              Each reads a little differently from the others for physical reasons. Water in an
-              uninsulated bucket cools by evaporation before the thermometer goes in. An engine
-              room is warm. A buoy has neither problem.
-            </p>
-            <p>
-              So when the mix of methods changes, the average shifts even if the sea does not.
-              This invented ocean shows how that plays out when the true warming is known.
-            </p>
-            <figure class="figure lesson-figure" id="fig-ocean">
-              <p class="figure-sub"><span class="data-kind">Invented data</span> An ocean with a known, steady warming, measured by a fleet whose methods change. One point per year, in °C from the ocean’s true 1961–1990 average.</p>
-              <div class="legend"></div>
-              <div class="stage"></div>
-              <div class="fleet">
-                <p class="fleet-title"><span class="data-kind">Invented data</span> Share of each year’s readings taken by each method</p>
-                <div class="plot" data-role="fleet"></div>
-              </div>
-              <ol class="steps">
-                <li>
-                  An invented ocean that warms <span data-value="true-slope">0.08 °C</span> a
-                  decade, <span data-value="true-rise">+0.96 °C</span> from
-                  <span data-value="first">1900</span> to <span data-value="last">2020</span>.
-                  If every reading were exact, the fleet’s average would show just that. The
-                  lower chart shows who was doing the measuring.
-                </li>
-                <li data-do="Measure with buckets">
-                  Until the late 1930s nearly every reading here comes from a bucket, and a
-                  bucket reads <span data-value="bucket-bias">0.2 °C</span> cold. The whole early
-                  record sits that much too low. A constant error like this would not change the
-                  trend at all, if it stayed constant.
-                </li>
-                <li data-do="Switch to engine intakes"
-                    data-predict="Around 1940 most of the fleet switches from buckets to engine intakes. What will the measured average do?|Jump warmer|Stay on course|Jump cooler"
-                    data-outcome="0">
-                  Engine intakes read <span data-value="intake-bias">0.2 °C</span> warm. As they
-                  take over, the measured average jumps
-                  <span data-value="war-jump">0.3 °C</span> in a few years. The sea did nothing
-                  of the kind.
-                </li>
-                <li data-do="Add the buoys">
-                  From the 1980s buoys take over from ships. They read cooler than engine
-                  intakes, so the measured average is pulled back down towards the truth while
-                  the sea itself keeps warming.
-                </li>
-                <li data-do="Compare the trends">
-                  Over the whole record the measured line rises
-                  <span data-value="measured-rise">+1.29 °C</span> against a true
-                  <span data-value="true-rise">+0.96 °C</span>: too much. Since
-                  <span data-value="recent">1980</span> it rises
-                  <span data-value="measured-recent">+0.23 °C</span> against a true
-                  <span data-value="true-recent">+0.32 °C</span>: too little. The same changes
-                  of instrument exaggerate one trend and mute the other.
-                </li>
-                <li data-do="Correct each method">
-                  Take each method’s bias away from its own readings and the fleet’s average
-                  falls back onto the truth. Over the whole record the correction removes
-                  warming. Since <span data-value="recent">1980</span> it adds some.
-                </li>
-                <li data-do="Change the biases">
-                  The correction is only as good as what is known about each method. Change the
-                  size of the two biases and see how much the uncorrected line depends on them.
-                </li>
-              </ol>
-              <div data-role="own" class="bias-controls" hidden>
-                <label for="bias-bucket">Buckets read <output id="bias-bucket-value" for="bias-bucket"></output></label>
-                <input type="range" id="bias-bucket" min="0" max="0.6" step="0.05" value="0.2" />
-                <label for="bias-intake">Engine intakes read <output id="bias-intake-value" for="bias-intake"></output></label>
-                <input type="range" id="bias-intake" min="0" max="0.4" step="0.05" value="0.2" />
-              </div>
-            </figure>
-            <p>
-              The sizes used here are round numbers of about the size found in the real record.
-              The real biases vary with the ship, the season, the kind of bucket and the
-              decade, and ships’ logs often do not say which method was used. Working that out
-              is where much of the uncertainty in the real corrections lies. The sudden change
-              of fleet around 1940 is modelled on a real one during the Second World War.
-            </p>
-            <p data-role="ocean-real" class="real-link"></p>
-          </article>
-
-          <article class="idea" id="idea-result" data-nav="What it adds up to">
-            <h3>9. What the adjustments add up to</h3>
-            <p>
-              On land the corrections mostly add warming. At sea they take it away over the
-              whole record and add it over recent decades, as in the invented ocean. There is
-              more sea than land, so the two partly cancel in the global figure.
-            </p>
-            <figure class="figure lesson-figure" id="fig-result">
-              <p class="figure-sub"><span class="data-kind">Real data</span> Global land and ocean, unadjusted and adjusted, one point per year, in °C</p>
-              <div class="legend"></div>
-              <p class="plot-message">Loading temperature data…</p>
-              <div class="stage"></div>
-              <div class="table-scroll" data-role="result-table" tabindex="0" role="region" aria-label="Table of the change on land, at sea and for both"></div>
-              <p class="table-note" data-role="result-rounding" hidden>
-                Differences are taken before rounding, so a row’s third column can be 0.01
-                away from the gap between the first two.
-              </p>
-              <p class="lesson-caption" data-role="result" aria-live="polite"></p>
-            </figure>
-            <div class="idea-end">
-              <a class="quiet-button share-button" href="./" data-view="data">Explore the data</a>
-              <a class="quiet-button" href="#lab">Run the experiments</a>
-            </div>
-          </article>
-        </section>
-        </div>
-      </main>
-
-      <!-- ================= About ================= -->
-      <main id="about" class="about" hidden>
-        <header class="lede">
-          <h1>About simpleTemp</h1>
-          <p class="deck">
-            A small, open reconstruction of the instrumental temperature record, with the tools
-            to take it apart.
-          </p>
-        </header>
-
-        <div class="prose">
-          <section aria-labelledby="about-what">
-            <h2 id="about-what">What this is</h2>
-            <p>
-              simpleTemp rebuilds a record of global temperature change from public archives of
-              land and sea-surface observations, using a method short enough to read in one
-              sitting. Everything on the site is computed by code in a public repository, from
-              files anyone can download, and one command reproduces the headline numbers.
-            </p>
-            <p>
-              It is meant as a place to look closely at the record and to test it: to see what
-              the observations show before and after corrections for measurement biases, where
-              and when the data are thin, and how much the result depends on each choice made
-              along the way. It is not a replacement for the records published by NOAA, NASA,
-              the Met Office or Berkeley Earth, which do considerably more.
-            </p>
-          </section>
-
-          <section aria-labelledby="about-origin">
-            <h2 id="about-origin">Where it came from</h2>
-            <p>
-              simpleTemp began in April 2021 as a few hundred lines of Python that rebuilt a
-              recognisable record of global land temperature from the Global Historical
-              Climatology Network’s station file. That first analysis was adapted from an
-              earlier one by Zeke Hausfather, written in R; see the acknowledgments below. The
-              first version did only that. The project’s
-              <a href="https://github.com/aljones1816/GHCNV4_Analysis/commits/main">history on GitHub</a>
-              records how it grew: the method written up later in 2021, a first dashboard in
-              2024, and in 2026 the sea surface, the combined land and ocean record, the
-              matched comparison of adjusted and unadjusted data, the Lab and the walkthrough.
-            </p>
-          </section>
-
-          <section aria-labelledby="about-author">
-            <h2 id="about-author">Who made it</h2>
-            <p>
-              simpleTemp is made by <a href="https://alanjones.dev">Alan Jones</a>, a software
-              engineer with a background in earth science and data engineering and a master’s
-              degree in Earth Science. It is an independent project.
-            </p>
-          </section>
-
-          <section aria-labelledby="about-thanks">
-            <h2 id="about-thanks">Acknowledgments</h2>
-            <p>
-              The original simpleTemp analysis, from 2021, was adapted from an earlier analysis
-              by the climate scientist Zeke Hausfather, written in R, which rebuilt a
-              temperature record from unadjusted observations. I no longer have access to that
-              original code, so I cannot say precisely how much of the 2021 analysis was
-              adapted from it and how much was changed in the move to Python.
-            </p>
-            <p>
-              That reconstruction is the starting point for everything else here. The Lab, the
-              walkthrough and the rest of the site were built around it later.
-            </p>
-          </section>
-
-          <section aria-labelledby="about-reproduce">
-            <h2 id="about-reproduce">Reproduce it</h2>
-            <ul>
-              <li><a href="https://github.com/aljones1816/GHCNV4_Analysis">Source code on GitHub</a></li>
-              <li><a href="https://github.com/aljones1816/GHCNV4_Analysis#replicate-it-yourself">Replication steps</a>: one command that downloads the source files and prints the headline numbers</li>
-              <li><a href="https://github.com/aljones1816/GHCNV4_Analysis#how-the-record-is-built">The method in full</a>, with what changed and why</li>
-            </ul>
-            <p id="updated"></p>
-          </section>
-
-          <section aria-labelledby="about-data">
-            <h2 id="about-data">Data</h2>
-            <ul class="references">
-              <li><a href="https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-monthly">GHCN-Monthly version 4</a>, NOAA National Centers for Environmental Information: monthly mean temperature at land stations, unadjusted (QCU) and adjusted (QCF).</li>
-              <li><a href="https://www.metoffice.gov.uk/hadobs/hadsst4/">HadSST.4.2.0.0</a>, Met Office Hadley Centre: gridded sea surface temperature anomalies, with and without bias adjustments, and the number of observations in each box. Crown copyright, used under the Open Government Licence v3.</li>
-              <li><a href="https://psl.noaa.gov/data/gridded/data.coads.2deg.html">ICOADS 2° monthly summaries</a>, provided by NOAA PSL: the independent check on the unadjusted sea surface.</li>
-              <li><a href="https://data.giss.nasa.gov/gistemp/">GISTEMP v4</a>, NASA Goddard Institute for Space Studies, and <a href="https://crudata.uea.ac.uk/cru/data/temperature/">HadCRUT5 and CRUTEM5</a>, Met Office Hadley Centre and the Climatic Research Unit, University of East Anglia: published records shown for comparison.</li>
-              <li>Land outline from <a href="https://www.naturalearthdata.com/">Natural Earth</a>.</li>
-            </ul>
-          </section>
-
-          <section aria-labelledby="further-reading" id="reading">
-            <h2 id="further-reading">Sources and further reading</h2>
-            <p>
-              The papers below describe the datasets used here and the science the site
-              explains. They are where to go for the full treatment.
-            </p>
-
-            <h3>The datasets and how they are built</h3>
-            <ul class="references">
-              <li>Menne, M. J., Williams, C. N., Gleason, B. E., Rennie, J. J. and Lawrimore, J. H. (2018). The Global Historical Climatology Network Monthly Temperature Dataset, Version 4. <i>Journal of Climate</i>, 31, 9835–9854. <a href="https://doi.org/10.1175/JCLI-D-18-0094.1">doi:10.1175/JCLI-D-18-0094.1</a></li>
-              <li>Kennedy, J. J., Rayner, N. A., Atkinson, C. P. and Killick, R. E. (2019). An ensemble data set of sea surface temperature change from 1850: the Met Office Hadley Centre HadSST.4.0.0.0 data set. <i>Journal of Geophysical Research: Atmospheres</i>, 124, 7719–7763. <a href="https://doi.org/10.1029/2018JD029867">doi:10.1029/2018JD029867</a></li>
-              <li>Freeman, E. and co-authors (2017). ICOADS Release 3.0: a major update to the historical marine climate record. <i>International Journal of Climatology</i>, 37, 2211–2232. <a href="https://doi.org/10.1002/joc.4775">doi:10.1002/joc.4775</a></li>
-              <li>Morice, C. P. and co-authors (2021). An updated assessment of near-surface temperature change from 1850: the HadCRUT5 data set. <i>Journal of Geophysical Research: Atmospheres</i>, 126, e2019JD032361. <a href="https://doi.org/10.1029/2019JD032361">doi:10.1029/2019JD032361</a></li>
-              <li>Osborn, T. J. and co-authors (2021). Land surface air temperature variations across the globe updated to 2019: the CRUTEM5 data set. <i>Journal of Geophysical Research: Atmospheres</i>, 126, e2019JD032352. <a href="https://doi.org/10.1029/2019JD032352">doi:10.1029/2019JD032352</a></li>
-              <li>Lenssen, N. J. L. and co-authors (2019). Improvements in the GISTEMP uncertainty model. <i>Journal of Geophysical Research: Atmospheres</i>, 124, 6307–6326. <a href="https://doi.org/10.1029/2018JD029522">doi:10.1029/2018JD029522</a></li>
-              <li>Hansen, J., Ruedy, R., Sato, M. and Lo, K. (2010). Global surface temperature change. <i>Reviews of Geophysics</i>, 48, RG4004. <a href="https://doi.org/10.1029/2010RG000345">doi:10.1029/2010RG000345</a></li>
-            </ul>
-
-            <h3>Measurement biases and adjustments</h3>
-            <ul class="references">
-              <li>Menne, M. J. and Williams, C. N. (2009). Homogenization of temperature series via pairwise comparisons. <i>Journal of Climate</i>, 22, 1700–1717. <a href="https://doi.org/10.1175/2008JCLI2263.1">doi:10.1175/2008JCLI2263.1</a></li>
-              <li>Williams, C. N., Menne, M. J. and Thorne, P. W. (2012). Benchmarking the performance of pairwise homogenization of surface temperatures in the United States. <i>Journal of Geophysical Research</i>, 117, D05116. <a href="https://doi.org/10.1029/2011JD016761">doi:10.1029/2011JD016761</a></li>
-              <li>Vose, R. S., Williams, C. N., Peterson, T. C., Karl, T. R. and Easterling, D. R. (2003). An evaluation of the time of observation bias adjustment in the U.S. Historical Climatology Network. <i>Geophysical Research Letters</i>, 30, 2046. <a href="https://doi.org/10.1029/2003GL018111">doi:10.1029/2003GL018111</a></li>
-              <li>Hausfather, Z., Cowtan, K., Menne, M. J. and Williams, C. N. (2016). Evaluating the impact of U.S. Historical Climatology Network homogenization using the U.S. Climate Reference Network. <i>Geophysical Research Letters</i>, 43, 1695–1701. <a href="https://doi.org/10.1002/2015GL067640">doi:10.1002/2015GL067640</a></li>
-              <li>Folland, C. K. and Parker, D. E. (1995). Correction of instrumental biases in historical sea surface temperature data. <i>Quarterly Journal of the Royal Meteorological Society</i>, 121, 319–367. <a href="https://doi.org/10.1002/qj.49712152206">doi:10.1002/qj.49712152206</a></li>
-              <li>Kennedy, J. J., Rayner, N. A., Smith, R. O., Parker, D. E. and Saunby, M. (2011). Reassessing biases and other uncertainties in sea surface temperature observations measured in situ since 1850: 2. Biases and homogenization. <i>Journal of Geophysical Research</i>, 116, D14104. <a href="https://doi.org/10.1029/2010JD015220">doi:10.1029/2010JD015220</a></li>
-              <li>Thompson, D. W. J., Kennedy, J. J., Wallace, J. M. and Jones, P. D. (2008). A large discontinuity in the mid-twentieth century in observed global-mean surface temperature. <i>Nature</i>, 453, 646–649. <a href="https://doi.org/10.1038/nature06982">doi:10.1038/nature06982</a></li>
-              <li>Kent, E. C. and co-authors (2017). A call for new approaches to quantifying biases in observations of sea surface temperature. <i>Bulletin of the American Meteorological Society</i>, 98, 1601–1616. <a href="https://doi.org/10.1175/BAMS-D-15-00251.1">doi:10.1175/BAMS-D-15-00251.1</a></li>
-              <li>Hausfather, Z. and co-authors (2017). Assessing recent warming using instrumentally homogeneous sea surface temperature records. <i>Science Advances</i>, 3, e1601207. <a href="https://doi.org/10.1126/sciadv.1601207">doi:10.1126/sciadv.1601207</a></li>
-            </ul>
-
-            <h3>Coverage, trends and reference periods</h3>
-            <ul class="references">
-              <li>Jones, P. D., Osborn, T. J. and Briffa, K. R. (1997). Estimating sampling errors in large-scale temperature averages. <i>Journal of Climate</i>, 10, 2548–2568. <a href="https://doi.org/10.1175/1520-0442(1997)010%3C2548:ESEILS%3E2.0.CO;2">doi:10.1175/1520-0442(1997)010&lt;2548:ESEILS&gt;2.0.CO;2</a></li>
-              <li>Cowtan, K. and Way, R. G. (2014). Coverage bias in the HadCRUT4 temperature series and its impact on recent temperature trends. <i>Quarterly Journal of the Royal Meteorological Society</i>, 140, 1935–1944. <a href="https://doi.org/10.1002/qj.2297">doi:10.1002/qj.2297</a></li>
-              <li>Santer, B. D. and co-authors (2008). Consistency of modelled and observed temperature trends in the tropical troposphere. <i>International Journal of Climatology</i>, 28, 1703–1722. <a href="https://doi.org/10.1002/joc.1756">doi:10.1002/joc.1756</a> (the correction for year-to-year persistence used in the ± on trends here)</li>
-              <li>Hawkins, E. and co-authors (2017). Estimating changes in global temperature since the preindustrial period. <i>Bulletin of the American Meteorological Society</i>, 98, 1841–1856. <a href="https://doi.org/10.1175/BAMS-D-16-0007.1">doi:10.1175/BAMS-D-16-0007.1</a></li>
-              <li>Gulev, S. K. and co-authors (2021). Changing state of the climate system. Chapter 2 of <i>Climate Change 2021: The Physical Science Basis</i>, IPCC Sixth Assessment Report. <a href="https://doi.org/10.1017/9781009157896.004">doi:10.1017/9781009157896.004</a></li>
-            </ul>
-
-            <h3>Other explanations of the same subject</h3>
-            <p>
-              simpleTemp is one of several public efforts to explain how temperature records
-              are made and what adjustments do. These are independent of this site and well
-              worth reading alongside it.
-            </p>
-            <ul class="references">
-              <li>Zeke Hausfather, <a href="https://hausfath.github.io/global-temperature-explainer/">Does a “global temperature” even exist? Build one and find out</a>: an interactive explainer.</li>
-              <li>Carbon Brief, <a href="https://www.carbonbrief.org/explainer-how-data-adjustments-affect-global-temperature-records/">Explainer: How data adjustments affect global temperature records</a>.</li>
-              <li>The Climate Brink, <a href="https://www.theclimatebrink.com/p/the-raw-temperature-deal">The raw temperature deal</a>.</li>
-              <li>Berkeley Earth, <a href="https://berkeleyearth.org/methodology/">methodology</a>: an independent record built with a different statistical approach.</li>
-            </ul>
-          </section>
-        </div>
-      </main>
-      </div>
-
-      <footer class="colophon">
-        <p id="sources"></p>
-        <p>
-          <a href="#about">About simpleTemp</a>, with sources and further reading.
-          Code and replication steps:
-          <a href="https://github.com/aljones1816/GHCNV4_Analysis">github.com/aljones1816/GHCNV4_Analysis</a>
+    <a class="skip" href="#content">Skip to the story</a>
+
+    <header class="masthead" data-component="masthead" data-label="Site header">
+      <a class="wordmark" href="./" data-id="nav-wordmark">SimpleTemp</a>
+      <nav class="site-nav" aria-label="Site" data-component="site-nav" data-label="Site navigation">
+        <a href="./" aria-current="page" data-id="nav-story">The story</a>
+        <a href="explorer.html" data-id="nav-explorer">Data explorer</a>
+        <a href="methods.html" data-id="nav-methods">Methods &amp; sources</a>
+      </nav>
+      <button type="button" class="theme-toggle" id="theme-toggle">Dark</button>
+    </header>
+
+    <nav class="rail" id="rail" aria-label="Chapters" data-component="chapter-rail" data-label="Chapter list in the margin">
+      <ol>
+        <li><a href="#thermometer" data-id="rail-thermometer">It starts with a thermometer</a></li>
+        <li><a href="#anomalies" data-id="rail-anomalies">Temperature is relative</a></li>
+        <li><a href="#network" data-id="rail-network">Thousands of thermometers</a></li>
+        <li><a href="#homogenization" data-id="rail-homogenization">Thermometers aren’t perfect</a></li>
+        <li><a href="#weighting" data-id="rail-weighting">Not every thermometer gets an equal vote</a></li>
+        <li><a href="#interpolation" data-id="rail-interpolation">What happens between thermometers?</a></li>
+        <li><a href="#ocean" data-id="rail-ocean">Most of Earth is water</a></li>
+        <li><a href="#record" data-id="rail-record">Put it all together</a></li>
+      </ol>
+    </nav>
+
+    <main id="content">
+      <!-- ================= Opening ================= -->
+      <section class="opening flow" id="opening" data-section="opening" data-flow>
+        <h1 data-id="opening-title">How do you take the temperature of a planet?</h1>
+        <p data-id="opening-p1">
+          We have thousands of thermometers, scattered unevenly across the land, and millions of
+          readings taken from ships and buoys at sea. They were made at different times, in
+          different places, with different instruments.
         </p>
-      </footer>
-    </div>
+        <p data-id="opening-p2">
+          Somehow they become a single line on a chart: the record of Earth’s changing surface
+          temperature. This is an account of how that is done, one problem at a time, using the
+          measurements themselves.
+        </p>
+        <p class="turn" data-id="opening-turn">It starts with a thermometer.</p>
+      </section>
 
-    <noscript><p class="noscript">This page draws its charts with JavaScript. Turn it on to see them.</p></noscript>
-    <script>
-      // Open on the part of the site the address names, before the rest of the code arrives.
-      (function () {
-        var target = document.getElementById(location.hash.slice(1));
-        var main = target && target.closest('main');
-        if (!main || !main.hidden) return;
-        document.querySelectorAll('main').forEach(function (each) { each.hidden = each !== main; });
-        document.querySelectorAll('.views a').forEach(function (link) {
-          if (link.getAttribute('href') === '#' + main.id) link.setAttribute('aria-current', 'page');
-          else link.removeAttribute('aria-current');
-        });
-      })();
-    </script>
-    <script type="module" src="app.js"></script>
+      <!-- ================= 1 ================= -->
+      <section class="chapter flow" id="thermometer" data-section="thermometer" data-flow aria-labelledby="thermometer-title">
+        <p class="chapter-number" data-id="thermometer-kicker">Chapter 1</p>
+        <h2 id="thermometer-title" data-id="thermometer-title">It starts with a thermometer</h2>
+
+        <p data-id="thermometer-p1">
+          In Central Park, New York, there is a weather station that has been read every day
+          since 1869. Like most of the world’s stations it records two numbers a day: the highest
+          and the lowest temperature of the air, measured in the shade about two metres above the
+          ground. That height is the convention everywhere, and it is what “surface temperature”
+          means over land: the air people live in, not the ground itself.
+        </p>
+        <p data-id="thermometer-p2">
+          Two numbers a day, every day, for a century and a half. Here is one year of them.
+        </p>
+
+        <figure class="fig" id="fig-year-of-readings" data-figure="year-of-readings" data-component="fig-year-of-readings"
+                data-label="A year of daily readings at Central Park" data-source="public/story/figures/thermometer.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="thermometer-fig-year-title">One station, one year: 365 days become twelve numbers</h3>
+            <p class="fig-sub" data-id="thermometer-fig-year-sub">
+              <span class="kind">Observations</span> Central Park, New York, <span data-value="year">2025</span>.
+              Daily low to daily high, in °C.
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item" data-key="range"><span class="legend-swatch" style="--key: var(--seq-2)"></span><span data-id="thermometer-fig-year-key-range">Each day, low to high</span></span>
+            <span class="legend-item" data-key="mean"><span class="legend-key" style="--key: var(--series-unadjusted)"></span><span data-id="thermometer-fig-year-key-mean">Monthly mean</span></span>
+          </div>
+          <div class="stage"><p class="plot-message">Loading the readings…</p></div>
+          <ol class="steps">
+            <li data-id="thermometer-fig-year-step1">
+              Each bar is one day, from its low to its high. The hottest afternoon reached
+              <span data-value="hottest">37.2 °C</span> on <span data-value="hottest-day">24 June</span> and
+              the coldest night fell to <span data-value="coldest">−12.7 °C</span> on
+              <span data-value="coldest-day">22 January</span>. From one day to the next the readings
+              jump by several degrees. This is weather.
+            </li>
+            <li data-id="thermometer-fig-year-step2">
+              <button type="button" class="btn step-do" data-id="thermometer-fig-year-do2">Average each month</button>
+              Take the average of a month’s highs and the average of its lows, and the point halfway
+              between them. That is the month’s mean temperature. <span data-value="month-name">July</span>’s
+              <span data-value="month-days">31</span> days come to <span data-value="month-mean">26.4 °C</span>.
+            </li>
+            <li data-id="thermometer-fig-year-step3">
+              <button type="button" class="btn step-do" data-id="thermometer-fig-year-do3">Keep only the monthly means</button>
+              Twelve numbers now stand for the year. They are all that this station contributes to
+              a global record. Worked out here from the daily readings, they match the values in
+              NOAA’s monthly archive to within <span data-value="agreement">0.01 °C</span>.
+            </li>
+          </ol>
+          <figcaption class="fig-note" data-id="thermometer-fig-year-note">
+            Daily readings from NOAA’s GHCN-Daily. Days that failed NOAA’s quality checks are left out.
+          </figcaption>
+        </figure>
+
+        <p data-id="thermometer-p3">
+          A monthly mean is steadier than a day, but it is still weather. To see what the station
+          says about climate, take the same calendar month in every year of its record.
+        </p>
+
+        <figure class="fig" id="fig-one-month" data-figure="one-month" data-component="fig-one-month"
+                data-label="One calendar month across the whole record" data-source="public/story/figures/thermometer.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="thermometer-fig-month-title">The same month, every year since <span data-value="first">1869</span></h3>
+            <p class="fig-sub" data-id="thermometer-fig-month-sub">
+              <span class="kind">Observations</span> Central Park, mean temperature of each
+              <span data-value="month">July</span>, in °C.
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item" data-key="months"><span class="legend-key thin" style="--key: var(--series-unadjusted)"></span><span data-id="thermometer-fig-month-key-months">Each year’s value</span></span>
+            <span class="legend-item" data-key="climate"><span class="legend-key" style="--key: var(--mark)"></span><span data-id="thermometer-fig-month-key-climate">Average of the surrounding 30 years</span></span>
+          </div>
+          <div class="stage"><p class="plot-message">Loading the record…</p></div>
+          <div class="controls" data-component="fig-one-month-controls" data-label="Month picker">
+            <div class="control grow">
+              <label for="one-month-pick"><span data-id="thermometer-fig-month-control">Month</span> <output id="one-month-value" for="one-month-pick">July</output></label>
+              <input type="range" id="one-month-pick" min="0" max="11" step="1" value="6" />
+            </div>
+          </div>
+          <p class="readout" data-id="thermometer-fig-month-readout" aria-live="polite">
+            Central Park’s <span data-value="months">Julys</span> have ranged from
+            <span data-value="low">21.8 °C</span> (<span data-value="low-year">1888</span>) to
+            <span data-value="high">27.7 °C</span> (<span data-value="high-year">1999</span>). A typical one
+            differs from the year before by <span data-value="jump">1.2 °C</span>. The thirty-year
+            average has moved by <span data-value="drift">+2.1 °C</span> over the whole record.
+          </p>
+          <figcaption class="fig-note" data-id="thermometer-fig-month-note">
+            Monthly means from NOAA’s GHCN-Monthly, unadjusted. The station has not stood still for
+            157 years: instruments and surroundings changed, and the city grew around the park.
+            Chapter 4 is about what to do with that.
+          </figcaption>
+        </figure>
+
+        <p data-id="thermometer-p4">
+          The thin line is weather: any one year can sit a degree or two from the year before for no
+          lasting reason. The heavy line is closer to what is meant by climate, the average
+          conditions over decades, and by convention climate is described over thirty years. It
+          moves slowly, and the changes in it are small beside the year-to-year scatter.
+        </p>
+        <p class="caveat" data-id="thermometer-caveat">
+          A monthly mean is not a perfect measure even of its own spot. The midpoint of the daily
+          high and low is not quite the average over all 24 hours, thermometers are read to a
+          limited precision, and some days go missing. For a record of change these matter less
+          than they might seem, because the same imperfection repeated every year cancels out of
+          the comparison. They start to matter when the way of measuring changes.
+        </p>
+      </section>
+
+      <!-- ================= 2 ================= -->
+      <section class="chapter flow" id="anomalies" data-section="anomalies" data-flow aria-labelledby="anomalies-title">
+        <p class="chapter-number" data-id="anomalies-kicker">Chapter 2</p>
+        <h2 id="anomalies-title" data-id="anomalies-title">Temperature is relative</h2>
+
+        <p data-id="anomalies-p1">
+          One station describes one place. To say anything about the planet, its readings have to
+          be combined with those of stations in entirely different climates, and that is harder
+          than it sounds. Take three: Yakutsk in eastern Siberia, Manaus on the Amazon, and Alice
+          Springs in the Australian desert.
+        </p>
+
+        <figure class="fig" id="fig-three-climates" data-figure="three-climates" data-component="fig-three-climates"
+                data-label="Three stations: readings, normals and anomalies" data-source="public/story/figures/anomalies.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="anomalies-fig-climates-title">Three thermometers with almost nothing in common</h3>
+            <p class="fig-sub">
+              <span class="kind" data-id="anomalies-fig-climates-kind">Observations</span>
+              <span data-id="anomalies-fig-climates-sub-readings" data-when="step:1 step:2">Monthly mean temperature, 2011–2020, in °C.</span>
+              <span data-id="anomalies-fig-climates-sub-anomalies" data-when="step:3 step:4" hidden>Monthly anomalies, 2011–2020: each reading minus its station’s 1961–1990 normal for that month, in °C.</span>
+              <span data-id="anomalies-fig-climates-sub-yearly" data-when="step:5" hidden>Yearly anomalies since <span data-value="first-year">1951</span>, in °C, with a straight line fitted to each.</span>
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item" data-key="s0"><span class="legend-key" style="--key: var(--place-1)"></span><span data-id="anomalies-fig-climates-key-s0">Yakutsk, Siberia</span></span>
+            <span class="legend-item" data-key="s1"><span class="legend-key" style="--key: var(--place-2)"></span><span data-id="anomalies-fig-climates-key-s1">Manaus, Brazil</span></span>
+            <span class="legend-item" data-key="s2"><span class="legend-key" style="--key: var(--place-3)"></span><span data-id="anomalies-fig-climates-key-s2">Alice Springs, Australia</span></span>
+            <span class="legend-item" data-key="normal"><span class="legend-key dashed" style="--key: var(--ink-secondary)"></span><span data-id="anomalies-fig-climates-key-normal">Normal for the month, 1961–1990</span></span>
+          </div>
+          <div class="stage"><p class="plot-message">Loading the stations…</p></div>
+          <ol class="steps">
+            <li data-id="anomalies-fig-climates-step1">
+              Ten years of monthly readings. Yakutsk swings through
+              <span data-value="yakutsk-swing">60 °C</span> between winter and summer; Manaus barely
+              moves; Alice Springs is hottest in January, when Yakutsk is at
+              <span data-value="yakutsk-january">−41 °C</span>. An average of these numbers would mostly
+              tell you which stations were in it.
+            </li>
+            <li data-id="anomalies-fig-climates-step2">
+              <button type="button" class="btn step-do" data-id="anomalies-fig-climates-do2">Show what is normal</button>
+              For each station, average all its Januaries from 1961 to 1990, then all its Februaries,
+              and so on. Those twelve numbers are the station’s reference climatology: what each
+              calendar month is normally like there. The dashed lines repeat them year after year.
+            </li>
+            <li data-id="anomalies-fig-climates-step3">
+              <button type="button" class="btn step-do" data-id="anomalies-fig-climates-do3">Subtract the normal</button>
+              Each reading minus its own station’s normal for that calendar month. The result is an
+              anomaly: how much warmer or cooler than usual that month was, in that place. On the
+              old scale the three stations collapse onto one line near zero.
+            </li>
+            <li data-id="anomalies-fig-climates-step4">
+              <button type="button" class="btn step-do" data-id="anomalies-fig-climates-do4">Look closer</button>
+              The same anomalies with the axis stretched. The seasons are gone and the three climates
+              are on a common footing, but they are not alike: a month in Yakutsk can sit
+              <span data-value="yakutsk-extreme">8 °C</span> from normal, while Manaus rarely strays
+              <span data-value="manaus-extreme">2 °C</span>.
+            </li>
+            <li data-id="anomalies-fig-climates-step5">
+              <button type="button" class="btn step-do" data-id="anomalies-fig-climates-do5">Take the long view</button>
+              Yearly averages of the anomalies since <span data-value="first-year">1951</span>. All three
+              stations have warmed, and not at the same pace: Yakutsk by
+              <span data-value="trend-s0">0.4 °C</span> a decade, Manaus by
+              <span data-value="trend-s1">0.2 °C</span> and Alice Springs by
+              <span data-value="trend-s2">0.2 °C</span>.
+            </li>
+          </ol>
+          <figcaption class="fig-note" data-id="anomalies-fig-climates-note">
+            NOAA GHCN-Monthly, unadjusted. Normals are each station’s own 1961–1990 average for the
+            calendar month. Trends are straight lines fitted to the yearly values.
+          </figcaption>
+        </figure>
+
+        <p data-id="anomalies-p2">
+          An anomaly is a relative measure. It does not say whether a place is warm or cold: a
+          Yakutsk January that is 5 °C above normal is still far below freezing. It says how that
+          month compared with the same month at the same station during the reference period, and
+          it is meaningless without knowing which period that is.
+        </p>
+        <p data-id="anomalies-p3">
+          The normals are kept separately for each calendar month for a reason. A single yearly
+          normal would leave the seasons in the data, and a station that lost its winter readings
+          one year would look as if it had warmed. With a normal for every month, a missing
+          January removes one anomaly and biases nothing.
+        </p>
+        <p data-id="anomalies-p4">
+          The choice of reference period is a convention. This site uses 1961–1990, the thirty
+          years in which the station network covered the most land. Choose another and every
+          anomaly at a station shifts by a constant amount, while the shape of its record, and any
+          trend in it, stays the same.
+        </p>
+        <p class="caveat" data-id="anomalies-caveat">
+          The method has a price. A station needs enough years inside the reference period to have
+          normals at all; here, at least 15 of the 30, month by month. Of the
+          <span data-value="stations-total">27,866</span> stations in NOAA’s archive,
+          <span data-value="stations-usable">15,205</span> qualify. The rest, many of them opened
+          after 1990 or closed before 1961, go unused by this simple approach. Other methods are
+          built to keep them, and the <a href="methods.html#limits">methods page</a> describes how.
+        </p>
+      </section>
+
+      <!-- ================= 3 ================= -->
+      <section class="chapter flow" id="network" data-section="network" data-flow aria-labelledby="network-title">
+        <p class="chapter-number" data-id="network-kicker">Chapter 3</p>
+        <h2 id="network-title" data-id="network-title">Thousands of thermometers</h2>
+
+        <p data-id="network-p1">
+          Central Park, Yakutsk, Manaus and Alice Springs are four of the roughly 28,000 land
+          stations whose monthly records NOAA has gathered from national weather services into one
+          archive, the Global Historical Climatology Network. This is where they are.
+        </p>
+
+        <figure class="fig" id="fig-network" data-figure="network" data-component="fig-network"
+                data-label="Map of the station network by decade" data-source="public/story/figures/network.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="network-fig-map-title">Where the thermometers were, decade by decade</h3>
+            <p class="fig-sub" data-id="network-fig-map-sub">
+              <span class="kind">Observations</span> Every station with at least one monthly value in the
+              <span data-value="decade">1950s</span>. Equal-area map: every part of the surface is drawn at its true share.
+            </p>
+          </div>
+          <div class="stage"><p class="plot-message">Loading the stations…</p></div>
+          <div class="controls" data-component="fig-network-controls" data-label="Decade slider and play button">
+            <div class="control grow">
+              <label for="network-decade"><span data-id="network-fig-map-control">Decade</span> <output id="network-decade-value" for="network-decade">1950s</output></label>
+              <input type="range" id="network-decade" min="0" max="17" step="1" value="10" />
+            </div>
+            <button type="button" class="btn" id="network-play" aria-pressed="false" data-id="network-fig-map-play">Play from 1850</button>
+          </div>
+          <p class="readout" data-id="network-fig-map-readout" aria-live="polite">
+            <strong><span data-value="count">13,889</span> stations</strong> reported in the
+            <span data-value="decade">1950s</span>. <span data-value="us-share">44%</span> of them were in the
+            contiguous United States, which is under 2% of the planet’s surface, and
+            <span data-value="south-share">9%</span> were south of the equator.
+          </p>
+          <figcaption class="fig-note" data-id="network-fig-map-note">
+            NOAA GHCN-Monthly version 4. A dot is a station, not a measure of how good its record is.
+          </figcaption>
+        </figure>
+
+        <p data-id="network-p2">
+          The network was never designed. Stations were set up where people needed forecasts and
+          crop reports and where a government or a company could pay someone to read an
+          instrument: ports, farms, railway towns and, later, airfields. Deserts, rainforests, high
+          mountains and the polar regions were measured late and thinly. Antarctica has almost
+          nothing before 1957.
+        </p>
+        <p data-id="network-p3">
+          Stations also come and go. Half of the records in the archive are shorter than
+          <span data-value="median-span">49</span> years; about
+          <span data-value="century">4,100</span> run for a century or more. The thinning of the map
+          after the 1990s is partly real, as networks were cut back and automated, and partly an
+          artefact of the archive: older records were collected and digitised in large retrospective
+          efforts, and recent ones arrive only from stations that share their data routinely.
+        </p>
+        <p data-id="network-p4">
+          The number of stations is large. That does not make them representative. Tens of
+          thousands of thermometers say a great deal about the eastern United States and much less
+          about the Sahara, and a count of readings cannot tell those two situations apart. Two
+          problems follow from this map, and the next two chapters take them in turn: whether each
+          station can be trusted over its lifetime, and how to stop the crowded places from
+          drowning out the empty ones.
+        </p>
+      </section>
+
+      <!-- ================= 4 ================= -->
+      <section class="chapter flow" id="homogenization" data-section="homogenization" data-flow aria-labelledby="homogenization-title">
+        <p class="chapter-number" data-id="homogenization-kicker">Chapter 4</p>
+        <h2 id="homogenization-title" data-id="homogenization-title">Thermometers aren’t perfect</h2>
+
+        <p data-id="homogenization-p1">
+          A record of climate needs each station to measure the same thing, the same way, for a
+          century. Almost none has. Over a lifetime, a station is likely to see some of these:
+        </p>
+        <ul data-id="homogenization-causes">
+          <li>It is <strong>moved</strong>, across town or up a hillside, to a spot that is naturally a little warmer or cooler.</li>
+          <li>Its <strong>instrument is replaced</strong>, a glass thermometer in a wooden shelter giving way to an electronic sensor in a different housing.</li>
+          <li>Its <strong>routine changes</strong>. Reading and resetting a max–min thermometer in the late afternoon instead of the morning shifts the monthly mean by several tenths of a degree.</li>
+          <li>Its <strong>surroundings change</strong>: trees grow, a car park is laid, a city spreads around it.</li>
+        </ul>
+        <p data-id="homogenization-p2">
+          None of these is a change in the climate, and any of them can shift a station’s readings
+          by as much as the climate has changed. Station logbooks record some of these events and
+          miss many. But the readings themselves hold a clue, because a station’s neighbours live
+          through the same weather.
+        </p>
+
+        <figure class="fig" id="fig-break" data-figure="break" data-component="fig-break"
+                data-label="Finding a break in one station’s record by comparing it with its neighbours" data-source="public/story/figures/homogenization.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="homogenization-fig-break-title">A station that changed, and the neighbours that give it away</h3>
+            <p class="fig-sub" data-id="homogenization-fig-break-sub">
+              <span class="kind">Observations</span> Garmisch-Partenkirchen, Bavarian Alps, and
+              <span data-value="neighbour-count">15</span> stations within 100 km.
+              Yearly values in °C.
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item" data-key="station"><span class="legend-key" style="--key: var(--series-unadjusted)"></span><span data-id="homogenization-fig-break-key-station">Garmisch, as recorded</span></span>
+            <span class="legend-item" data-key="neighbours"><span class="legend-key thin" style="--key: var(--ink-secondary)"></span><span data-id="homogenization-fig-break-key-neighbours">Average of its neighbours</span></span>
+            <span class="legend-item" data-key="difference"><span class="legend-key" style="--key: var(--series-unadjusted)"></span><span data-id="homogenization-fig-break-key-difference">Garmisch minus its neighbours</span></span>
+            <span class="legend-item" data-key="each"><span class="legend-key thin" style="--key: var(--context)"></span><span data-id="homogenization-fig-break-key-each">Garmisch minus each neighbour</span></span>
+            <span class="legend-item" data-key="levels"><span class="legend-key dashed" style="--key: var(--mark)"></span><span data-id="homogenization-fig-break-key-levels">Average before and after</span></span>
+            <span class="legend-item" data-key="adjusted"><span class="legend-key" style="--key: var(--series-adjusted)"></span><span data-id="homogenization-fig-break-key-adjusted">Garmisch, earlier years shifted</span></span>
+            <span class="legend-item" data-key="noaa"><span class="legend-key dot" style="--key: var(--series-adjusted)"></span><span data-id="homogenization-fig-break-key-noaa">NOAA’s adjusted record</span></span>
+          </div>
+          <div class="stage"><p class="plot-message">Loading the stations…</p></div>
+          <ol class="steps">
+            <li data-id="homogenization-fig-break-step1">
+              Garmisch-Partenkirchen since <span data-value="first-year">1936</span>, beside the average
+              of its neighbours. Year by year the two rise and fall together: same valleys, same
+              weather. Over the whole period, though, Garmisch warms by
+              <span data-value="station-trend">0.08 °C</span> a decade and its neighbours by
+              <span data-value="neighbour-trend">0.24 °C</span>.
+            </li>
+            <li data-id="homogenization-fig-break-step2">
+              <button type="button" class="btn step-do" data-id="homogenization-fig-break-do2">Subtract the neighbours</button>
+              Garmisch minus its neighbours’ average. The weather they share cancels, and what is
+              left should be a flat, slightly noisy line. It is flat twice, at two different levels.
+            </li>
+            <li data-id="homogenization-fig-break-step3">
+              <button type="button" class="btn step-do" data-id="homogenization-fig-break-do3">Check each neighbour</button>
+              The same subtraction against each neighbour on its own. Every line steps down in the
+              same year. Had one neighbour changed, only its line would show it;
+              <span data-value="neighbour-count">15</span> stations do not all change at once. The
+              change was at Garmisch.
+            </li>
+            <li data-id="homogenization-fig-break-step4">
+              <button type="button" class="btn step-do" data-id="homogenization-fig-break-do4">Find the break</button>
+              Drag the marker. On each side of it the line is replaced by its average, and the
+              reading below says how much scatter that leaves. The year that leaves the least is the
+              best estimate of when the station changed.
+            </li>
+            <li data-id="homogenization-fig-break-step5">
+              <button type="button" class="btn step-do" data-id="homogenization-fig-break-do5">Shift the earlier years</button>
+              Every reading before <span data-value="break-year">1968</span> is moved by the size of
+              the step, <span data-value="step">−1.10 °C</span>, so that the whole record is on the
+              footing of the station as it is today. It now warms by
+              <span data-value="adjusted-trend">0.25 °C</span> a decade, against its neighbours’
+              <span data-value="neighbour-trend">0.24 °C</span>. NOAA’s algorithm, working
+              independently from monthly data, puts a break in the same year and shifts the earlier
+              years by <span data-value="noaa-step">−1.13 °C</span>.
+            </li>
+          </ol>
+          <div class="controls" data-role="own" data-component="fig-break-controls" data-label="Break-year slider" hidden>
+            <div class="control grow">
+              <label for="break-year"><span data-id="homogenization-fig-break-control">Break before</span> <output id="break-year-value" for="break-year">1968</output></label>
+              <input type="range" id="break-year" step="1" />
+            </div>
+          </div>
+          <p class="readout" data-role="own-readout" data-id="homogenization-fig-break-readout" aria-live="polite" hidden>
+            A break before <span data-value="try-year">1955</span> gives a step of
+            <span data-value="try-step">−0.62 °C</span> and leaves
+            <span data-value="try-scatter">0.31 °C</span> of scatter.
+            The least possible is <span data-value="best-scatter">0.14 °C</span>, with the break
+            before <span data-value="best-year">1968</span>.
+          </p>
+          <figcaption class="fig-note" data-id="homogenization-fig-break-note">
+            NOAA GHCN-Monthly, unadjusted and adjusted. Anomalies from each station’s 1961–1990
+            normals. This station was chosen because its break is unusually clean. The file does not
+            say what happened in 1968.
+          </figcaption>
+        </figure>
+
+        <p data-id="homogenization-p3">
+          This is homogenization: finding the points where a station’s record shifts for reasons
+          that have nothing to do with climate, and removing the shift. It is worth being exact
+          about what it does not do. It does not smooth anything: every wiggle in the Garmisch
+          record is still there, and the years before 1968 have simply all been moved by the same
+          amount. And it does not force stations to agree. A station that warmed faster than its
+          neighbours, steadily, would be left alone. Only an abrupt change that none of the
+          neighbours share is treated as an artefact.
+        </p>
+        <p data-id="homogenization-p4">
+          The demonstration is a simplification. It used yearly values, one average of the
+          neighbours and a single break. The procedure NOAA applies to every station, the pairwise
+          homogenization algorithm, works on monthly values, compares each station with each
+          neighbour separately, tests every one of those difference series for breaks, and assigns
+          a break to the station that is implicated in the most pairs. Most stations have several
+          breaks, most of them far smaller than this one.
+        </p>
+        <p class="caveat" data-id="homogenization-caveat">
+          Homogenization is imperfect. A shift of a tenth of a degree is hard to tell from noise,
+          so small breaks are missed or misdated. Every adjustment is an estimate with an error of
+          its own. A slow drift shared by a whole neighbourhood, such as a region’s stations all
+          being gradually surrounded by buildings, gives the method little to work with. And where
+          stations are few, there are no close neighbours to compare against. Tests on artificial
+          records with known faults planted in them show that the algorithm moves trends towards
+          the truth without removing all of the error. SimpleTemp applies no corrections of its
+          own: it builds its record twice, from NOAA’s unadjusted and adjusted files, so the effect
+          of the adjustments can be seen.
+        </p>
+      </section>
+
+      <!-- ================= 5 ================= -->
+      <section class="chapter flow" id="weighting" data-section="weighting" data-flow aria-labelledby="weighting-title">
+        <p class="chapter-number" data-id="weighting-kicker">Chapter 5</p>
+        <h2 id="weighting-title" data-id="weighting-title">Not every thermometer gets an equal vote</h2>
+
+        <p data-id="weighting-p1">
+          Suppose every station’s anomalies can now be trusted. The obvious next step is to average
+          them. Here is what that does, in two patches of land of exactly the same size.
+        </p>
+
+        <figure class="fig" id="fig-two-regions" data-figure="two-regions" data-component="fig-two-regions"
+                data-label="Two regions of equal area with very different numbers of stations" data-source="public/story/figures/weighting.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="weighting-fig-regions-title">Same area, forty times the thermometers</h3>
+            <p class="fig-sub" data-id="weighting-fig-regions-sub">
+              <span class="kind">Observations</span> Stations with a yearly anomaly in
+              <span data-value="year">2020</span>, in two regions of
+              <span data-value="area">1.19 million km²</span> each.
+            </p>
+          </div>
+          <div class="pair uneven">
+            <div class="stage"><p class="plot-message">Loading the stations…</p></div>
+            <div>
+              <table class="sums" data-component="fig-two-regions-table" data-label="Table of the two averages">
+                <thead>
+                  <tr>
+                    <th scope="col"></th>
+                    <th scope="col" data-id="weighting-fig-regions-col-stations">Stations</th>
+                    <th scope="col" data-id="weighting-fig-regions-col-anomaly">Anomaly</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row" data-id="weighting-fig-regions-row-a">Central Europe</th>
+                    <td><span data-value="count-a">190</span></td>
+                    <td><span data-value="anomaly-a">+2.26 °C</span></td>
+                  </tr>
+                  <tr>
+                    <th scope="row" data-id="weighting-fig-regions-row-b">The Congo Basin</th>
+                    <td><span data-value="count-b">5</span></td>
+                    <td><span data-value="anomaly-b">+1.28 °C</span></td>
+                  </tr>
+                  <tr class="total">
+                    <th scope="row" data-id="weighting-fig-regions-row-pooled">Every station counted once</th>
+                    <td><span data-value="count-all">195</span></td>
+                    <td><span data-value="pooled">+2.25 °C</span></td>
+                  </tr>
+                  <tr class="total">
+                    <th scope="row" data-id="weighting-fig-regions-row-regions">Each region counted once</th>
+                    <td></td>
+                    <td><span data-value="by-region">+1.77 °C</span></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="controls" data-component="fig-two-regions-controls" data-label="Year slider">
+                <div class="control grow">
+                  <label for="regions-year"><span data-id="weighting-fig-regions-control">Year</span> <output id="regions-year-value" for="regions-year">2020</output></label>
+                  <input type="range" id="regions-year" step="1" />
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption class="fig-note" data-id="weighting-fig-regions-note">
+            NOAA GHCN-Monthly, unadjusted; anomalies from 1961–1990. The rectangle on the equator is
+            narrower in longitude because a degree of longitude is longer there.
+          </figcaption>
+        </figure>
+
+        <p data-id="weighting-p2">
+          Count every station once and the answer is Europe’s, to within a few hundredths of a
+          degree. The Congo Basin covers as much of the Earth and has a fortieth of the say. The
+          plain average measures where the thermometers are, which is a fact about history and
+          money and not about climate.
+        </p>
+        <p data-id="weighting-p3">
+          The usual remedy is a grid. The globe is divided into boxes, here 5° of latitude by 5° of
+          longitude; the stations inside each box are averaged; and then the boxes are averaged. A
+          box counts once however many stations it holds.
+        </p>
+        <p data-id="weighting-p4">
+          One more correction is needed, because the boxes are not the same size. Lines of
+          longitude converge towards the poles, so a 5° box that is 556 km wide at the equator is
+          half that at 60° and vanishes at the pole.
+        </p>
+
+        <figure class="fig" id="fig-grid-area" data-figure="grid-area" data-component="fig-grid-area"
+                data-label="Every 5° grid box drawn at its true width" data-source="public/story/figures/weighting.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="weighting-fig-area-title">A 5° box is not a fixed amount of Earth</h3>
+            <p class="fig-sub" data-id="weighting-fig-area-sub">
+              <span class="kind">Illustration</span> Every 5° box on the globe, drawn at its true width.
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><span class="legend-swatch" style="--key: var(--series-adjusted)"></span><span data-id="weighting-fig-area-key-equator">At the equator: <span data-value="equator-width">556 km</span> wide</span></span>
+            <span class="legend-item"><span class="legend-swatch" style="--key: var(--series-unadjusted)"></span><span data-id="weighting-fig-area-key-north">At 60–65°N: <span data-value="north-width">257 km</span> wide, <span data-value="north-share">46%</span> of the area</span></span>
+          </div>
+          <div class="stage globe"></div>
+        </figure>
+
+        <p data-id="weighting-p5">
+          So each box is weighted by its true area, and, on land, by how much of it is land. Done
+          to the real station data, the difference is not subtle.
+        </p>
+
+        <figure class="fig" id="fig-weighting" data-figure="weighting" data-component="fig-weighting"
+                data-label="Global land temperature: plain mean of stations against the area-weighted grid" data-source="public/story/figures/weighting.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="weighting-fig-global-title">The same readings, averaged two ways</h3>
+            <p class="fig-sub" data-id="weighting-fig-global-sub">
+              <span class="kind">Calculated from observations</span> Global land, unadjusted, yearly anomalies in °C from 1961–1990.
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item" data-key="stations"><span class="legend-key thin" style="--key: var(--ink-secondary)"></span><span data-id="weighting-fig-global-key-stations">Plain mean of every station</span></span>
+            <span class="legend-item" data-key="hemispheres"><span class="legend-key" style="--key: var(--series-unadjusted)"></span><span data-id="weighting-fig-global-key-grid">Stations gridded, boxes weighted by land area</span></span>
+          </div>
+          <div class="stage"><p class="plot-message">Loading the record…</p></div>
+          <p class="readout" data-id="weighting-fig-global-readout">
+            Along a straight line fitted to each from <span data-value="first">1900</span> to
+            <span data-value="last">2025</span>, the plain mean rises
+            <span data-value="plain-rise">1.20 °C</span> and the area-weighted grid
+            <span data-value="grid-rise">1.54 °C</span>.
+          </p>
+          <figcaption class="fig-note" data-id="weighting-fig-global-note">
+            Both lines use exactly the same station anomalies. The plain mean is dominated by the
+            contiguous United States, where around half the stations are, and which warmed less over
+            this period than the land as a whole.
+          </figcaption>
+        </figure>
+
+        <p class="caveat" data-id="weighting-caveat">
+          Gridding stops crowded regions from counting many times over. It cannot add information
+          where there is none. A box with one station is trusted as much as a box with fifty, and
+          a box with no station is left out altogether, which quietly assumes that it behaved like
+          the average of the boxes that were measured. The size of the boxes is a choice, too:
+          smaller boxes follow local detail and leave more of the map empty.
+        </p>
+      </section>
+
+      <!-- ================= 6 ================= -->
+      <section class="chapter flow" id="interpolation" data-section="interpolation" data-flow aria-labelledby="interpolation-title">
+        <p class="chapter-number" data-id="interpolation-kicker">Chapter 6</p>
+        <h2 id="interpolation-title" data-id="interpolation-title">What happens between thermometers?</h2>
+
+        <p data-id="interpolation-p1">
+          A grid sorts stations into boxes, and a box with no station gets no value. On a map of
+          coverage it shows up as a hole. Here is a stretch of the Sahara and the Sahel, where the
+          network is thin enough for the holes to be easy to see.
+        </p>
+
+        <figure class="fig" id="fig-grid-shift" data-figure="grid-shift" data-component="fig-grid-shift"
+                data-label="Moving the grid over fixed stations changes which boxes count as observed" data-source="public/story/figures/gridshift.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="interpolation-fig-shift-title">Do we know nothing about a box because no thermometer falls inside its lines?</h3>
+            <p class="fig-sub" data-id="interpolation-fig-shift-sub">
+              <span class="kind">Observations</span> Stations reporting in the 2010s across northern
+              Africa, under a 5° grid. Move the grid; the stations stay where they are.
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><span class="legend-swatch round" style="--key: var(--mark)"></span><span data-id="interpolation-fig-shift-key-station">Station</span></span>
+            <span class="legend-item"><span class="legend-swatch" style="--key: var(--seq-2)"></span><span data-id="interpolation-fig-shift-key-observed">Box with at least one station</span></span>
+            <span class="legend-item"><span class="legend-swatch dotted" style="--key: var(--ink-secondary)"></span><span data-id="interpolation-fig-shift-key-empty">Box with none</span></span>
+          </div>
+          <div class="stage"><p class="plot-message">Loading the stations…</p></div>
+          <div class="controls" data-component="fig-grid-shift-controls" data-label="Grid position sliders">
+            <div class="control grow">
+              <label for="shift-east"><span data-id="interpolation-fig-shift-control-east">Slide the grid east by</span> <output id="shift-east-value" for="shift-east">0°</output></label>
+              <input type="range" id="shift-east" min="0" max="4.5" step="0.5" value="0" />
+            </div>
+            <div class="control grow">
+              <label for="shift-north"><span data-id="interpolation-fig-shift-control-north">Slide the grid north by</span> <output id="shift-north-value" for="shift-north">0°</output></label>
+              <input type="range" id="shift-north" min="0" max="4.5" step="0.5" value="0" />
+            </div>
+          </div>
+          <p class="readout" data-id="interpolation-fig-shift-readout" aria-live="polite">
+            <strong>Boxes that hold a station cover <span data-value="observed">78%</span> of this area.</strong>
+            Across every position of the grid that figure runs from <span data-value="fewest">70%</span>
+            to <span data-value="most">88%</span>, and no station has moved.
+          </p>
+          <figcaption class="fig-note" data-id="interpolation-fig-shift-note">
+            NOAA GHCN-Monthly station positions. Boxes are cut off at the edge of the frame, and a
+            box counts as holding a station if one lies anywhere inside it, in or out of the frame.
+          </figcaption>
+        </figure>
+
+        <p data-id="interpolation-p2">
+          Nothing about the atmosphere changed when the grid moved, and no reading was added or
+          lost. Yet boxes flipped between “observed” and “empty”. The lines of a grid are
+          bookkeeping. A station twenty kilometres outside a box says nearly as much about it as a
+          station twenty kilometres inside.
+        </p>
+        <p data-id="interpolation-p3">
+          That is not, by itself, a reason to fill empty boxes in. It only shows that “inside the
+          lines” is the wrong test of what is known. The right one is a question about the
+          atmosphere, and it can be answered with data: how far from a thermometer does its
+          reading still tell you something?
+        </p>
+
+        <h3 data-id="interpolation-h-correlation">Neighbours share their anomalies</h3>
+        <p data-id="interpolation-p4">
+          Start with one station, Vienna, and four others at increasing distances from it.
+        </p>
+
+        <figure class="fig" id="fig-neighbours" data-figure="neighbours" data-component="fig-neighbours"
+                data-label="Vienna’s anomalies beside those of stations at increasing distance" data-source="public/story/figures/correlation.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="interpolation-fig-neighbours-title">The further away, the less two stations have in common</h3>
+            <p class="fig-sub" data-id="interpolation-fig-neighbours-sub">
+              <span class="kind">Observations</span> Monthly anomalies, 2001–2010, in °C. Vienna in grey in every panel.
+            </p>
+          </div>
+          <div class="stage panels-four"><p class="plot-message">Loading the stations…</p></div>
+          <figcaption class="fig-note" data-id="interpolation-fig-neighbours-note">
+            NOAA GHCN-Monthly, unadjusted. The number in each panel is the correlation between the
+            two stations’ monthly anomalies over 1981–2010: 1 would mean they move in step, 0 that
+            they are unrelated.
+          </figcaption>
+        </figure>
+
+        <p data-id="interpolation-p5">
+          Bratislava, an hour down the Danube, is almost a copy of Vienna, though the two cities’
+          actual temperatures differ. Munich follows closely. Madrid shares the occasional
+          continent-wide heatwave and little else. New York is on another weather system
+          altogether. The same comparison can be made for thousands of pairs of stations at once.
+        </p>
+
+        <figure class="fig" id="fig-correlation" data-figure="correlation" data-component="fig-correlation"
+                data-label="Correlation between pairs of stations against the distance between them" data-source="public/story/figures/correlation.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="interpolation-fig-correlation-title">How far a thermometer’s information reaches</h3>
+            <p class="fig-sub" data-id="interpolation-fig-correlation-sub">
+              <span class="kind">Calculated from observations</span> Correlation of monthly anomalies,
+              1991–2020, between pairs of stations chosen at random.
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item" data-key="pairs"><span class="legend-swatch round" style="--key: var(--context)"></span><span data-id="interpolation-fig-correlation-key-pairs">One pair of stations</span></span>
+            <span class="legend-item" data-key="median"><span class="legend-key" style="--key: var(--mark)"></span><span data-id="interpolation-fig-correlation-key-median">Typical pair at that distance</span></span>
+            <span class="legend-item" data-key="spread"><span class="legend-swatch" style="--key: var(--seq-2)"></span><span data-id="interpolation-fig-correlation-key-spread">Middle half of pairs</span></span>
+            <span class="legend-item" data-key="overall" hidden><span class="legend-key thin" style="--key: var(--axis)"></span><span data-id="interpolation-fig-correlation-key-overall">All pairs, all months</span></span>
+            <span class="legend-item" data-key="cold" hidden><span class="legend-key" style="--key: var(--map-cool-4)"></span><span data-id="interpolation-fig-correlation-key-cold">Winter months only</span></span>
+            <span class="legend-item" data-key="warm" hidden><span class="legend-key" style="--key: var(--map-warm-4)"></span><span data-id="interpolation-fig-correlation-key-warm">Summer months only</span></span>
+            <span class="legend-item" data-key="extratropics" hidden><span class="legend-key" style="--key: var(--mark)"></span><span data-id="interpolation-fig-correlation-key-extratropics">Both stations outside the tropics</span></span>
+            <span class="legend-item" data-key="tropics" hidden><span class="legend-key" style="--key: var(--place-3)"></span><span data-id="interpolation-fig-correlation-key-tropics">Both stations in the tropics</span></span>
+          </div>
+          <p class="axis-y" data-id="interpolation-fig-correlation-axis-y">Correlation</p>
+          <div class="stage"><p class="plot-message">Loading the pairs…</p></div>
+          <p class="axis-x" data-id="interpolation-fig-correlation-axis-x">Distance between the two stations, km</p>
+          <div class="controls" data-component="fig-correlation-controls" data-label="Which pairs to show">
+            <div class="control">
+              <span class="control-label" id="correlation-view-label" data-id="interpolation-fig-correlation-control">Show</span>
+              <div class="segmented" role="group" aria-labelledby="correlation-view-label">
+                <button type="button" data-view="all" aria-pressed="true" data-id="interpolation-fig-correlation-view-all">All pairs</button>
+                <button type="button" data-view="season" aria-pressed="false" data-id="interpolation-fig-correlation-view-season">Winter and summer</button>
+                <button type="button" data-view="zone" aria-pressed="false" data-id="interpolation-fig-correlation-view-zone">Tropics and beyond</button>
+              </div>
+            </div>
+          </div>
+          <p class="readout" data-id="interpolation-fig-correlation-readout-all" data-when="view:all">
+            Stations less than <span data-value="near-km">250</span> km apart typically correlate at
+            <span data-value="near">0.89</span>. At around <span data-value="half-km">1,100</span> km the
+            figure is 0.5, and beyond about <span data-value="zero-km">2,700</span> km there is nothing left.
+          </p>
+          <p class="readout" data-id="interpolation-fig-correlation-readout-season" data-when="view:season" hidden>
+            Between <span data-value="quoted-from">750</span> and <span data-value="quoted-to">1,000</span> km
+            apart, a typical pair correlates at <span data-value="cold">0.70</span> in its winter months
+            and <span data-value="warm">0.53</span> in its summer months. Winter weather is organised
+            on a larger scale.
+          </p>
+          <p class="readout" data-id="interpolation-fig-correlation-readout-zone" data-when="view:zone" hidden>
+            Between <span data-value="quoted-from">750</span> and <span data-value="quoted-to">1,000</span> km
+            apart, a typical pair outside the tropics correlates at
+            <span data-value="extratropics">0.66</span>; a pair inside the tropics at
+            <span data-value="tropics">0.40</span>. There are far fewer tropical pairs to judge from.
+          </p>
+          <figcaption class="fig-note" data-id="interpolation-fig-correlation-note">
+            <span data-value="pair-count">30,000</span> pairs were drawn, the same number in every
+            250 km of distance; the dots are a sample of them. Cold and warm season are each
+            station’s three winter and three summer months.
+          </figcaption>
+        </figure>
+
+        <p data-id="interpolation-p6">
+          This is the scientific basis for estimating temperature between stations. It is called
+          spatial correlation, and it exists because the things that make a month unusually warm
+          or cold, such as a stalled high-pressure system or a persistent wind from the south, are
+          hundreds or thousands of kilometres across. It is a property of anomalies and not of
+          temperatures themselves: a mountain station and the valley below differ by many degrees
+          and still have their warm months together.
+        </p>
+        <p data-id="interpolation-p7">
+          The reach is not a constant. It is longer in winter outside the tropics, when large
+          weather systems dominate, and shorter in summer, when local conditions matter more. It
+          is shorter in the tropics. Mountains and coastlines cut it short. And it depends on the
+          timescale: yearly averages stay correlated over longer distances than monthly ones, and
+          daily values over much shorter ones. At every distance there is scatter, too. Even a
+          correlation of 0.9 leaves room for two neighbours to disagree in any given month.
+        </p>
+
+        <h3 data-id="interpolation-h-withheld">A test: hide a thermometer</h3>
+        <p data-id="interpolation-p8">
+          If nearby anomalies really carry information, it should be possible to remove a station,
+          estimate what it read from its neighbours alone, and then check. The estimate used here
+          is deliberately plain: an average of the nearest stations, up to eight of them within
+          1,200 km, with nearer ones counting for more.
+        </p>
+
+        <figure class="fig" id="fig-withheld" data-figure="withheld" data-component="fig-withheld"
+                data-label="Withheld-station experiment" data-source="public/story/figures/withheld.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="interpolation-fig-withheld-title">Guess a station’s reading from its neighbours, then look</h3>
+            <p class="fig-sub" data-id="interpolation-fig-withheld-sub">
+              <span class="kind">Calculated from observations</span>
+              <span data-value="station">Asker, Norway</span>, <span data-value="month">January 2010</span>.
+              Monthly anomalies in °C.
+            </p>
+          </div>
+          <div class="pair">
+            <div>
+              <p class="panel-title" data-id="interpolation-fig-withheld-map-title">The hidden station and the neighbours used</p>
+              <div class="scale" data-role="scale" aria-hidden="true"></div>
+              <div class="stage" data-role="map"><p class="plot-message">Loading the stations…</p></div>
+              <dl class="verdict" data-component="fig-withheld-verdict" data-label="Estimate, actual value and miss">
+                <div style="--key: var(--estimate)"><dt data-id="interpolation-fig-withheld-label-estimate">Estimate</dt><dd><span data-value="estimate">−4.1</span></dd></div>
+                <div style="--key: var(--series-unadjusted)"><dt data-id="interpolation-fig-withheld-label-actual">It recorded</dt><dd data-role="actual"><span data-value="actual">?</span></dd></div>
+                <div><dt data-id="interpolation-fig-withheld-label-miss">Miss</dt><dd data-role="miss"><span data-value="miss">?</span></dd></div>
+              </dl>
+            </div>
+            <div>
+              <p class="panel-title" data-id="interpolation-fig-withheld-scatter-title">Every month, 2001–2020: estimate against what was recorded</p>
+              <div class="legend">
+                <span class="legend-item"><span class="legend-swatch round" style="--key: var(--context)"></span><span data-id="interpolation-fig-withheld-key-months">One month</span></span>
+                <span class="legend-item"><span class="legend-swatch round" style="--key: var(--estimate)"></span><span data-id="interpolation-fig-withheld-key-this">The month shown</span></span>
+                <span class="legend-item"><span class="legend-key thin" style="--key: var(--ink-secondary)"></span><span data-id="interpolation-fig-withheld-key-perfect">A perfect estimate</span></span>
+              </div>
+              <p class="axis-y" data-id="interpolation-fig-withheld-axis-y">What the station recorded, °C</p>
+              <div class="stage" data-role="scatter"></div>
+              <p class="axis-x" data-id="interpolation-fig-withheld-axis-x">Estimate from its neighbours, °C</p>
+            </div>
+          </div>
+          <div class="controls" data-component="fig-withheld-controls" data-label="Reveal, month and station controls">
+            <button type="button" class="btn primary" data-role="reveal" data-id="interpolation-fig-withheld-reveal">Reveal the reading</button>
+            <button type="button" class="btn" data-role="another-month" data-id="interpolation-fig-withheld-another-month">Another month</button>
+            <button type="button" class="btn" data-role="another-station" data-id="interpolation-fig-withheld-another-station">Another station</button>
+          </div>
+          <p class="readout" data-id="interpolation-fig-withheld-readout" aria-live="polite">
+            This station’s nearest neighbour is <span data-value="nearest-km">19 km</span> away. Over
+            all <span data-value="months">240</span> months the estimate misses by
+            <span data-value="station-miss">0.45 °C</span> in a typical month. Assuming every month
+            was normal would miss by <span data-value="station-normal">2.23 °C</span>.
+          </p>
+          <div data-component="fig-withheld-sample" data-label="All 24 sampled stations by distance to nearest neighbour">
+            <p class="panel-title" data-id="interpolation-fig-withheld-sample-title" style="margin-top: 1.25rem">
+              All <span data-value="sample-count">24</span> stations in the sample: typical miss against distance to the nearest neighbour
+            </p>
+            <div class="legend">
+              <span class="legend-item"><span class="legend-swatch round" style="--key: var(--estimate)"></span><span data-id="interpolation-fig-withheld-key-rmse">Typical miss of the estimate</span></span>
+              <span class="legend-item"><span class="legend-swatch round hollow" style="--key: var(--ink-secondary)"></span><span data-id="interpolation-fig-withheld-key-spread">Typical miss if every month is assumed normal</span></span>
+            </div>
+            <p class="axis-y" data-id="interpolation-fig-withheld-sample-axis-y">Typical miss, °C</p>
+            <div class="stage" data-role="sample"></div>
+            <p class="axis-x" data-id="interpolation-fig-withheld-sample-axis-x">Distance to the station’s nearest neighbour</p>
+          </div>
+          <figcaption class="fig-note" data-id="interpolation-fig-withheld-note">
+            The <span data-value="sample-count">24</span> stations were drawn at random, four from each
+            of six bands of distance to the nearest neighbour, so that isolated stations are shown
+            alongside well-surrounded ones. Select a dot to see that station. The estimate is
+            recomputed in your browser from the neighbours’ readings.
+          </figcaption>
+        </figure>
+
+        <p data-id="interpolation-p9">
+          For a station surrounded by others, the estimate is usually within about half a degree in
+          a month when the anomaly itself is typically two. For an isolated station it is worse,
+          and for a few it fails: on small tropical islands, where anomalies are small and the
+          nearest neighbour is hundreds of kilometres of ocean away, the neighbours do no better
+          than assuming a normal month.
+        </p>
+        <p data-id="interpolation-p10">
+          One station proves little either way, and neither do twenty-four. Repeated for every
+          station with a nearly complete record over 1991–2020, all
+          <span data-value="loo-stations">3,889</span> of them, the typical miss is
+          <span data-value="loo-rmse">0.58 °C</span> against a typical anomaly of
+          <span data-value="loo-spread">1.99 °C</span>, and the estimate beats the assumption of a
+          normal month at <span data-value="loo-better">99.6%</span> of stations. That is a test of
+          this plain method, for monthly values, over these years. The methods used in published
+          records are more careful, weighing stations by how well they have agreed in the past
+          and attaching an uncertainty to every estimate, and they are tested in the same way: by
+          hiding observations and trying to recover them.
+        </p>
+
+        <h3 data-id="interpolation-h-fill">Filling the gaps</h3>
+        <p data-id="interpolation-p11">
+          Now back to the grid. The same estimate can be made for a box with no stations, from the
+          boxes around it that have them.
+        </p>
+
+        <figure class="fig" id="fig-fill" data-figure="fill" data-component="fig-fill"
+                data-label="Land grid boxes: observed, estimated from neighbours, and too far to estimate" data-source="public/story/figures/fill.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="interpolation-fig-fill-title">Observed, estimated, and unknown</h3>
+            <p class="fig-sub" data-id="interpolation-fig-fill-sub">
+              <span class="kind">Calculated from observations</span> Land boxes, yearly anomaly in
+              <span data-value="year">1925</span>, in °C from 1961–1990.
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><span class="legend-swatch" style="--key: var(--map-warm-2)"></span><span data-id="interpolation-fig-fill-key-observed">Box with stations: observed</span></span>
+            <span class="legend-item"><span class="legend-swatch hatched" style="--key: var(--estimate)"></span><span data-id="interpolation-fig-fill-key-estimated">No stations: estimated from boxes within <span data-value="radius">1,200 km</span></span></span>
+            <span class="legend-item"><span class="legend-swatch" style="--key: var(--map-missing)"></span><span data-id="interpolation-fig-fill-key-unknown">No stations and none near enough: left empty</span></span>
+          </div>
+          <div class="scale" data-role="scale" aria-hidden="true"></div>
+          <div class="stage"><p class="plot-message">Loading the grid…</p></div>
+          <div class="controls" data-component="fig-fill-controls" data-label="Year, estimate toggle and reach">
+            <div class="control grow">
+              <label for="fill-year"><span data-id="interpolation-fig-fill-control-year">Year</span> <output id="fill-year-value" for="fill-year">1925</output></label>
+              <input type="range" id="fill-year" step="1" />
+            </div>
+            <div class="control">
+              <span class="control-label" id="fill-mode-label" data-id="interpolation-fig-fill-control-mode">Boxes without stations</span>
+              <div class="segmented" role="group" aria-labelledby="fill-mode-label">
+                <button type="button" data-mode="empty" aria-pressed="false" data-id="interpolation-fig-fill-mode-empty">Leave empty</button>
+                <button type="button" data-mode="fill" aria-pressed="true" data-id="interpolation-fig-fill-mode-fill">Estimate</button>
+              </div>
+            </div>
+            <div class="control">
+              <span class="control-label" id="fill-reach-label" data-id="interpolation-fig-fill-control-reach">Reach of an estimate</span>
+              <div class="segmented" role="group" aria-labelledby="fill-reach-label">
+                <button type="button" data-reach="600" aria-pressed="false">600 km</button>
+                <button type="button" data-reach="1200" aria-pressed="true">1,200 km</button>
+              </div>
+            </div>
+          </div>
+          <p class="readout" data-id="interpolation-fig-fill-readout" aria-live="polite">
+            In <span data-value="year">1925</span>, <span data-value="observed-share">52%</span> of the
+            land area was in boxes with stations. Estimates add
+            <span data-value="estimated-share">31%</span>, and
+            <span data-value="unknown-share">17%</span> stays unknown. The average over observed boxes
+            alone is <span data-value="mean-observed">−0.21 °C</span>; with the estimates it is
+            <span data-value="mean-filled">−0.24 °C</span>.
+          </p>
+          <figcaption class="fig-note" data-id="interpolation-fig-fill-note">
+            Each estimate is an average of the observed boxes within reach, weighted by closeness, as
+            in the experiment above. The hatching marks a value that was not measured. It is not a
+            statement of how uncertain that value is: an estimate far from any station is less
+            certain than one beside several, and this picture does not show that.
+          </figcaption>
+        </figure>
+
+        <p data-id="interpolation-p12">
+          Three kinds of box, and the distinction matters. An observed box has thermometers in it.
+          An estimated box has a number that rests on the measured relationship between
+          neighbours, and is less certain the further it is from any of them. An unknown box has
+          nothing within reach, and no method can change that: before the 1950s most of Antarctica
+          is simply blank.
+        </p>
+        <p data-id="interpolation-p13">
+          Published records differ in how they treat the gaps. NASA’s GISTEMP spreads each
+          station’s anomaly over 1,200 km, much as above. Berkeley Earth and the Met Office’s
+          HadCRUT5 use statistical interpolation that also yields an uncertainty for every
+          estimate. All of them matter most in the Arctic, which has few stations and has warmed
+          faster than anywhere else in recent decades, so that leaving it out lowers the global
+          trend.
+        </p>
+        <p class="caveat" data-id="interpolation-caveat">
+          SimpleTemp’s own record does not fill gaps. The estimates in this chapter are
+          demonstrations. In the record a box without observations is left out of the average,
+          which is simple to check and has a known cost: the missing boxes are in effect assumed
+          to have warmed as much as the rest of their hemisphere. The last chapter shows what
+          difference that makes.
+        </p>
+      </section>
+
+      <!-- ================= 7 ================= -->
+      <section class="chapter flow" id="ocean" data-section="ocean" data-flow aria-labelledby="ocean-title">
+        <p class="chapter-number" data-id="ocean-kicker">Chapter 7</p>
+        <h2 id="ocean-title" data-id="ocean-title">Most of Earth is water</h2>
+
+        <p data-id="ocean-p1">
+          Everything so far has been about land, and land is 29% of the planet’s surface. A record
+          built from weather stations alone is a record of land temperature, not global
+          temperature, and the two are not interchangeable: land warms faster than ocean. For the
+          other 71% there are no stations at all.
+        </p>
+        <p data-id="ocean-p2">
+          What there is, for most of the record, is ships. Since the middle of the nineteenth
+          century merchant and naval vessels have logged the temperature of the sea as they
+          sailed, and those millions of logbook entries, later joined by buoys, are the marine half
+          of the temperature record.
+        </p>
+
+        <figure class="fig" id="fig-ocean-coverage" data-figure="ocean-coverage" data-component="fig-ocean-coverage"
+                data-label="Map of where the sea surface was measured in a given year" data-source="public/story/figures/ocean.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="ocean-fig-coverage-title">Where the sea was measured</h3>
+            <p class="fig-sub" data-id="ocean-fig-coverage-sub">
+              <span class="kind">Observations</span> 5° boxes of ocean and of land with a yearly value in
+              <span data-value="year">1925</span>.
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><span class="legend-swatch" style="--key: var(--series-unadjusted)"></span><span data-id="ocean-fig-coverage-key-ocean">Ocean box with sea-surface readings</span></span>
+            <span class="legend-item"><span class="legend-swatch" style="--key: var(--seq-3)"></span><span data-id="ocean-fig-coverage-key-land">Land box with stations</span></span>
+          </div>
+          <div class="stage"><p class="plot-message">Loading the grid…</p></div>
+          <div class="controls" data-component="fig-ocean-coverage-controls" data-label="Year slider and play button">
+            <div class="control grow">
+              <label for="ocean-year"><span data-id="ocean-fig-coverage-control">Year</span> <output id="ocean-year-value" for="ocean-year">1925</output></label>
+              <input type="range" id="ocean-year" step="1" />
+            </div>
+            <button type="button" class="btn" id="ocean-play" aria-pressed="false" data-id="ocean-fig-coverage-play">Play from 1900</button>
+          </div>
+          <p class="readout" data-id="ocean-fig-coverage-readout" aria-live="polite">
+            In <span data-value="year">1925</span>, boxes with readings covered
+            <span data-value="ocean-share">58%</span> of the ocean and
+            <span data-value="land-share">52%</span> of the land.
+          </p>
+          <figcaption class="fig-note" data-id="ocean-fig-coverage-note">
+            Ocean boxes from the Met Office’s HadSST4; land boxes from SimpleTemp’s grid of GHCN
+            stations. A box needs ten months of the year to count. The early maps trace the shipping
+            lanes, and the two world wars empty them.
+          </figcaption>
+        </figure>
+
+        <p data-id="ocean-p3">
+          At sea the quantity measured is different. On land it is the air two metres up; at sea
+          it is the water near the surface. Air temperature on a ship’s deck is disturbed by the
+          ship itself, which heats up in the sun, while the sea’s surface is a steadier thing to
+          measure and was logged far more often. Over the open ocean the two track each other
+          closely from month to month, which is why global records combine air temperature over
+          land with water temperature at sea. It is an approximation, and a deliberate one.
+        </p>
+        <p data-id="ocean-p4">
+          The larger difficulty is the one from chapter 4, in a harsher form. How the sea’s
+          temperature was taken changed several times, across the whole fleet at once. Early
+          sailors hauled up a bucket of water and put a thermometer in it. From the 1930s more and
+          more ships read the temperature of the water drawn in to cool their engines. Since the
+          1980s drifting and moored buoys have taken over, and today they supply most readings.
+          Each method has a bias of its own. Water in a canvas bucket cools by evaporation on its
+          way to the deck. An engine room is warm. A buoy has neither problem.
+        </p>
+
+        <figure class="fig" id="fig-fleet" data-figure="fleet" data-component="fig-fleet"
+                data-label="Invented ocean: how changing instruments distort a known warming" data-source="public/story/figures/ocean.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="ocean-fig-fleet-title">When the whole fleet changes instruments</h3>
+            <p class="fig-sub" data-id="ocean-fig-fleet-sub">
+              <span class="kind">Illustration</span> An invented ocean with a known, steady warming,
+              measured by a fleet whose methods change. Yearly values in °C.
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item" data-key="truth"><span class="legend-key thin" style="--key: var(--ink-secondary)"></span><span data-id="ocean-fig-fleet-key-truth">The invented ocean’s true temperature</span></span>
+            <span class="legend-item" data-key="measured"><span class="legend-key" style="--key: var(--series-unadjusted)"></span><span data-id="ocean-fig-fleet-key-measured">What the fleet measured</span></span>
+            <span class="legend-item" data-key="corrected"><span class="legend-key" style="--key: var(--series-adjusted)"></span><span data-id="ocean-fig-fleet-key-corrected">After correcting each method</span></span>
+          </div>
+          <div class="stage"></div>
+          <div class="fleet" data-component="fig-fleet-shares" data-label="Share of readings by method">
+            <p class="panel-title" data-id="ocean-fig-fleet-shares-title">Share of each year’s readings taken by each method</p>
+            <div class="legend">
+              <span class="legend-item"><span class="legend-swatch" style="--key: var(--seq-2)"></span><span data-id="ocean-fig-fleet-key-bucket">Buckets</span></span>
+              <span class="legend-item"><span class="legend-swatch" style="--key: var(--seq-3)"></span><span data-id="ocean-fig-fleet-key-intake">Engine intakes</span></span>
+              <span class="legend-item"><span class="legend-swatch" style="--key: var(--seq-5)"></span><span data-id="ocean-fig-fleet-key-buoy">Buoys</span></span>
+            </div>
+            <div class="plot" data-role="fleet"></div>
+          </div>
+          <ol class="steps">
+            <li data-id="ocean-fig-fleet-step1">
+              An invented ocean that warms <span data-value="true-slope">0.08 °C</span> a decade,
+              <span data-value="true-rise">+0.96 °C</span> from <span data-value="first">1900</span> to
+              <span data-value="last">2020</span>. If every reading were exact, the fleet’s average would
+              show just that. The lower chart shows who was doing the measuring.
+            </li>
+            <li data-id="ocean-fig-fleet-step2">
+              <button type="button" class="btn step-do" data-id="ocean-fig-fleet-do2">Measure with buckets</button>
+              Until the late 1930s nearly every reading here comes from a bucket, and a bucket reads
+              <span data-value="bucket-bias">0.2 °C</span> cold. The whole early record sits that much
+              too low. A constant error would not change the trend, if it stayed constant.
+            </li>
+            <li data-id="ocean-fig-fleet-step3">
+              <button type="button" class="btn step-do" data-id="ocean-fig-fleet-do3">Switch to engine intakes</button>
+              Engine intakes read <span data-value="intake-bias">0.2 °C</span> warm. As they take over,
+              the measured average jumps <span data-value="war-jump">0.3 °C</span> in a few years. The
+              sea did nothing of the kind.
+            </li>
+            <li data-id="ocean-fig-fleet-step4">
+              <button type="button" class="btn step-do" data-id="ocean-fig-fleet-do4">Add the buoys</button>
+              From the 1980s buoys take over from ships. They read cooler than engine intakes, so the
+              measured average is pulled back down while the sea itself keeps warming. Over the whole
+              record the measured line rises <span data-value="measured-rise">+1.29 °C</span> against
+              a true <span data-value="true-rise">+0.96 °C</span>: too much. Since
+              <span data-value="recent">1980</span> it rises <span data-value="measured-recent">+0.23 °C</span>
+              against a true <span data-value="true-recent">+0.32 °C</span>: too little.
+            </li>
+            <li data-id="ocean-fig-fleet-step5">
+              <button type="button" class="btn step-do" data-id="ocean-fig-fleet-do5">Correct each method</button>
+              Take each method’s bias away from its own readings and the fleet’s average falls back
+              onto the truth. The correction removes warming from the whole record and adds some to
+              the recent part. It is only as good as what is known about each method: it assumes
+              <span data-value="bucket-bias">0.2 °C</span> for buckets and
+              <span data-value="intake-bias">0.2 °C</span> for intakes. Move the sliders to make the
+              instruments behave differently from that assumption.
+            </li>
+          </ol>
+          <div data-role="own" class="controls" data-component="fig-fleet-controls" data-label="Bias sliders" hidden>
+            <div class="control grow">
+              <label for="bias-bucket"><span data-id="ocean-fig-fleet-control-bucket">Buckets really read cold by</span> <output id="bias-bucket-value" for="bias-bucket"></output></label>
+              <input type="range" id="bias-bucket" min="0" max="0.6" step="0.05" value="0.2" />
+            </div>
+            <div class="control grow">
+              <label for="bias-intake"><span data-id="ocean-fig-fleet-control-intake">Engine intakes really read warm by</span> <output id="bias-intake-value" for="bias-intake"></output></label>
+              <input type="range" id="bias-intake" min="0" max="0.4" step="0.05" value="0.2" />
+            </div>
+          </div>
+          <figcaption class="fig-note" data-id="ocean-fig-fleet-note">
+            All of these numbers are invented, at about the size found in the real record. The real
+            biases vary with the ship, the season, the kind of bucket and the decade, and logbooks
+            often do not say which method was used. The sudden change around 1940 is modelled on a
+            real one during the Second World War.
+          </figcaption>
+        </figure>
+
+        <p data-id="ocean-p5">
+          The real corrections are worked out from the physics of each method, from ships’
+          metadata where it exists, and from comparing instruments that measured the same water.
+          This is what they do to the global ocean average.
+        </p>
+
+        <figure class="fig" id="fig-sst" data-figure="sst" data-component="fig-sst"
+                data-label="Global sea surface temperature with and without bias adjustments" data-source="public/story/figures/ocean.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="ocean-fig-sst-title">The real ocean record, before and after its corrections</h3>
+            <p class="fig-sub" data-id="ocean-fig-sst-sub">
+              <span class="kind">Published record, averaged here</span> Global sea surface temperature,
+              yearly anomalies in °C from 1961–1990.
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item" data-key="raw"><span class="legend-key" style="--key: var(--series-unadjusted)"></span><span data-id="ocean-fig-sst-key-raw">Without bias adjustments</span></span>
+            <span class="legend-item" data-key="adjusted"><span class="legend-key" style="--key: var(--series-adjusted)"></span><span data-id="ocean-fig-sst-key-adjusted">With bias adjustments</span></span>
+          </div>
+          <div class="stage"><p class="plot-message">Loading the record…</p></div>
+          <p class="readout" data-id="ocean-fig-sst-readout">
+            Along a fitted line from <span data-value="first">1900</span> to <span data-value="last">2025</span>
+            the unadjusted record rises <span data-value="raw-rise">1.38 °C</span> and the adjusted one
+            <span data-value="adjusted-rise">1.11 °C</span>. At sea, the corrections reduce the
+            warming over the century.
+          </p>
+          <figcaption class="fig-note" data-id="ocean-fig-sst-note">
+            Met Office HadSST4, published as 5° boxes with and without its bias adjustments.
+            SimpleTemp averages the boxes by ocean area; it does not process ship or buoy reports
+            itself. © British Crown copyright, Met Office, Open Government Licence v3.0.
+          </figcaption>
+        </figure>
+
+        <p data-id="ocean-p6">
+          This is where SimpleTemp stops doing the work itself, and it is worth being plain about
+          that. On land, every step from station readings to the global average is calculated
+          here. At sea, the quality control, the bias corrections and the gridding of individual
+          reports are the Met Office’s, published as HadSST4, and SimpleTemp takes over only at the
+          last step, the averaging of boxes. As a check on the unadjusted version, the ocean
+          record is also rebuilt here from a different archive, NOAA’s ICOADS, using the same code
+          as for land stations. The two agree to within
+          <span data-value="icoads-rms">0.03 °C</span> in a typical year.
+        </p>
+        <p data-id="ocean-p7">
+          Land and sea are then joined box by box. Most boxes are all land or all water. In a box
+          on a coast, the land value and the sea value are combined in proportion to how much of
+          the box each covers. Where sea ice sits over the water there is no sea-surface reading,
+          and the box stays empty.
+        </p>
+        <p class="caveat" data-id="ocean-caveat">
+          The marine record carries the largest uncertainties in the whole enterprise before about
+          1950. The bias corrections rest on assumptions about how thousands of unnamed ships made
+          their measurements, and research groups that make different assumptions arrive at
+          somewhat different histories, especially around the Second World War. Coverage of the
+          Southern Ocean was sparse until buoys and floats arrived.
+        </p>
+      </section>
+
+      <!-- ================= 8 ================= -->
+      <section class="chapter flow" id="record" data-section="record" data-flow aria-labelledby="record-title">
+        <p class="chapter-number" data-id="record-kicker">Chapter 8</p>
+        <h2 id="record-title" data-id="record-title">Put it all together</h2>
+
+        <p data-id="record-p1">
+          Every step so far answered a specific problem. Monthly means turn weather into something
+          steadier. Anomalies let unlike places be compared. Comparing neighbours exposes stations
+          that changed. A grid weighted by area stops crowded regions from dominating. Sea-surface
+          readings supply the other seven-tenths of the planet. Run in that order on the real
+          data, they produce this.
+        </p>
+
+        <figure class="fig" id="fig-record" data-figure="record" data-component="fig-record"
+                data-label="The global temperature record, built up step by step and compared with published records" data-source="public/story/figures/record.js">
+          <div class="fig-head">
+            <h3 class="fig-title" data-id="record-fig-record-title">A temperature record, assembled</h3>
+            <p class="fig-sub" data-id="record-fig-record-sub">
+              <span class="kind" data-id="record-fig-record-kind-own" data-when="step:1 step:2 step:3 step:4">SimpleTemp’s record</span>
+              <span class="kind" data-id="record-fig-record-kind-published" data-when="step:5" hidden>SimpleTemp’s record and two published records</span>
+              <span class="kind" data-id="record-fig-record-kind-filled" data-when="step:6" hidden>Records, and one demonstration</span>
+              <span data-id="record-fig-record-sub">Yearly anomalies in °C from 1961–1990.</span>
+            </p>
+          </div>
+          <div class="legend">
+            <span class="legend-item" data-key="land"><span class="legend-key thin" style="--key: var(--series-adjusted)"></span><span data-id="record-fig-record-key-land">Land</span></span>
+            <span class="legend-item" data-key="ocean"><span class="legend-key thin dashed" style="--key: var(--series-adjusted)"></span><span data-id="record-fig-record-key-ocean">Ocean</span></span>
+            <span class="legend-item" data-key="combined"><span class="legend-key" style="--key: var(--series-adjusted)"></span><span data-id="record-fig-record-key-combined">Land and ocean</span></span>
+            <span class="legend-item" data-key="raw"><span class="legend-key thin" style="--key: var(--series-unadjusted)"></span><span data-id="record-fig-record-key-raw">Without any corrections</span></span>
+            <span class="legend-item" data-key="filled"><span class="legend-key dashed" style="--key: var(--estimate)"></span><span data-id="record-fig-record-key-filled">With empty boxes estimated</span></span>
+            <span class="legend-item" data-key="hadcrut"><span class="legend-key thin long" style="--key: var(--series-published)"></span><span data-id="record-fig-record-key-hadcrut">HadCRUT5</span></span>
+            <span class="legend-item" data-key="giss"><span class="legend-key thin" style="--key: var(--series-published)"></span><span data-id="record-fig-record-key-giss">NASA GISTEMP</span></span>
+          </div>
+          <div class="stage"><p class="plot-message">Loading the record…</p></div>
+          <ol class="steps">
+            <li data-id="record-fig-record-step1">
+              The land, from station anomalies averaged into boxes and weighted by area, using
+              NOAA’s adjusted station data. Along a fitted line it rises
+              <span data-value="land-rise">1.78 °C</span> between <span data-value="first">1900</span>
+              and <span data-value="last">2025</span>.
+            </li>
+            <li data-id="record-fig-record-step2">
+              <button type="button" class="btn step-do" data-id="record-fig-record-do2">Add the ocean</button>
+              The sea surface, with its bias corrections, rises <span data-value="ocean-rise">1.11 °C</span>
+              over the same years. Water warms more slowly than land, and there is far more of it.
+            </li>
+            <li data-id="record-fig-record-step3">
+              <button type="button" class="btn step-do" data-id="record-fig-record-do3">Combine them by area</button>
+              Land and ocean joined box by box and averaged over the globe:
+              <span data-value="combined-rise">1.29 °C</span> of warming along the fitted line. The
+              combined record sits nearer the ocean’s, as it should.
+            </li>
+            <li data-id="record-fig-record-step4">
+              <button type="button" class="btn step-do" data-id="record-fig-record-do4">Remove every correction</button>
+              The same calculation from the unadjusted data on land and at sea rises
+              <span data-value="raw-rise">1.46 °C</span>. Taken together, the corrections
+              <em>reduce</em> the warming since 1900 by <span data-value="adjustment-effect">0.16 °C</span>,
+              because the correction at sea outweighs the one on land.
+            </li>
+            <li data-id="record-fig-record-step5">
+              <button type="button" class="btn step-do" data-id="record-fig-record-do5">Compare with published records</button>
+              Two records made by other groups with their own methods: HadCRUT5 from the Met Office
+              and the University of East Anglia, and GISTEMP from NASA. Over
+              <span data-value="first">1900</span>–<span data-value="last-shared">2025</span> they rise
+              <span data-value="hadcrut-rise">1.33 °C</span> and <span data-value="giss-rise">1.36 °C</span>.
+              Year by year, SimpleTemp’s line follows both with a correlation above
+              <span data-value="agreement">0.99</span>.
+            </li>
+            <li data-id="record-fig-record-step6">
+              <button type="button" class="btn step-do" data-id="record-fig-record-do6">Estimate the empty boxes</button>
+              One difference between them is what chapter 6 was about. Filling SimpleTemp’s empty
+              boxes from their neighbours, as a test, changes its warming since
+              <span data-value="recent">1980</span> from <span data-value="recent-plain">0.90 °C</span> to
+              <span data-value="recent-filled">0.93 °C</span>; HadCRUT5 and GISTEMP, which both
+              estimate unobserved regions, show <span data-value="recent-hadcrut">0.94 °C</span> and
+              <span data-value="recent-giss">0.94 °C</span>.
+            </li>
+          </ol>
+          <figcaption class="fig-note" data-id="record-fig-record-note">
+            SimpleTemp: NOAA GHCN-Monthly on land and Met Office HadSST4 at sea, averaged here.
+            HadCRUT5 and GISTEMP are shown as published and moved onto the 1961–1990 reference
+            period. Figures are the rise of a straight line fitted to the yearly values, which is
+            not the same as warming since pre-industrial times. The gap-filled line is a
+            demonstration and not part of SimpleTemp’s record.
+          </figcaption>
+        </figure>
+
+        <p data-id="record-p2">
+          Three records, three sets of choices, and one shape: little change until about 1910, a
+          rise to the 1940s, a pause, and then steady warming from the 1970s to the present.
+        </p>
+        <p data-id="record-p3">
+          It is worth being careful about what that agreement shows. The three are not independent
+          measurements. All of them start from largely the same thermometers, and SimpleTemp and
+          HadCRUT5 use the same sea-surface dataset. What differs is the method: which stations
+          are kept, how breaks are corrected, how the gaps are treated. Their agreement says that
+          the result is not sensitive to those choices, including the choice to do almost none of
+          the sophisticated things, as here. It cannot say that the thermometers themselves are
+          right. Evidence for that has to come from measurements of a different kind, such as
+          satellites, ocean floats, and the retreat of glaciers and sea ice, which is a subject
+          for another essay.
+        </p>
+
+        <h3 data-id="record-h-uncertainty">Three things that are easy to confuse</h3>
+        <p data-id="record-p4">
+          <strong>Uncertainty</strong> is how far the record might be from the truth. It has
+          sources this story has met one by one: imperfect instruments, incomplete coverage,
+          corrections that are themselves estimates. Groups that quantify all of them put the
+          global yearly average within roughly ±0.05 °C in recent decades and ±0.1 to 0.2 °C in
+          the nineteenth century. SimpleTemp estimates only the part due to coverage.
+        </p>
+        <p data-id="record-p5">
+          <strong>Sensitivity to method</strong> is how much the answer moves when a defensible
+          choice is made differently: a finer grid, another way of filling gaps, another group’s
+          ocean corrections. The spread between published records is one measure of it, and it is
+          a few hundredths of a degree per decade in recent trends.
+        </p>
+        <p data-id="record-p6">
+          <strong>Changes of convention</strong> are neither. Measuring anomalies from 1991–2020
+          instead of 1961–1990 moves every number on the axis and changes nothing about the
+          record. Quoting a trend from 1998 instead of 1980 gives a different figure for the same
+          data. These are choices about how to describe the result, and they are sometimes
+          mistaken for doubt about the result itself.
+        </p>
+      </section>
+
+      <!-- ================= Coda ================= -->
+      <section class="coda flow" id="coda" data-section="coda" data-flow>
+        <p data-id="coda-p1">
+          The line on the chart is not a measurement. No instrument has ever read the temperature
+          of the Earth. It is a construction, made from millions of ordinary readings by a
+          sequence of steps, each of which exists because of a specific, checkable problem, and
+          each of which leaves some uncertainty behind. Knowing the steps is what makes it possible
+          to judge the result.
+        </p>
+        <p data-id="coda-p2">
+          Everything here can be taken further. The data explorer has the record by region and
+          season, the maps, and experiments that change one choice at a time. The methods page has
+          the sources, the exact procedure, its limits, and the code.
+        </p>
+        <div class="onward" data-component="onward-links" data-label="Links at the end of the story">
+          <a class="btn primary" href="explorer.html" data-id="coda-link-explorer">Open the data explorer</a>
+          <a class="btn" href="methods.html" data-id="coda-link-methods">Methods &amp; sources</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="colophon" data-component="footer" data-label="Page footer">
+      <p data-id="footer-sources">
+        Data: NOAA GHCN-Monthly and GHCN-Daily, Met Office HadSST4, NOAA ICOADS; HadCRUT5 and NASA
+        GISTEMP for comparison. <span id="updated"></span>
+      </p>
+      <p data-id="footer-credit">
+        SimpleTemp is made by <a href="https://alanjones.dev">Alan Jones</a>. Its land temperature
+        analysis was adapted from earlier work by Zeke Hausfather; see
+        <a href="methods.html#acknowledgments">the acknowledgments</a>. Code and replication steps
+        are on <a href="https://github.com/aljones1816/GHCNV4_Analysis">GitHub</a>.
+      </p>
+    </footer>
+
+    <noscript><p class="noscript">The figures on this page are drawn with JavaScript. The text can be read without it.</p></noscript>
+    <script type="module" src="story/story.js"></script>
   </body>
 </html>

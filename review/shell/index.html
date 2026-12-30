@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SimpleTemp editorial review</title>
+    <meta name="claude:search" content="A private review tool that shows the SimpleTemp website inside a frame so its text can be edited in place and its charts and layout annotated with numbered pins. It has Preview, Edit copy and Annotate modes, desktop, tablet and mobile widths, a feedback panel, and exports a revision packet as Markdown or JSON. Also called an editorial review mode, copy desk or annotation overlay." />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" href="shell.css" />
+    <!-- Written by review/build.mjs and review/serve.mjs: which build of the site this is, and its pages. -->
+    <script id="review-config" type="application/json">{"revision":"unknown","dirty":false,"builtAt":null,"siteRoot":"site/","sourceRoot":"public/","pages":[{"page":"story","file":"index.html","route":"/","title":"The story","sourceFile":"public/index.html"}]}</script>
+  </head>
+  <body>
+    <header class="bar" id="bar">
+      <div class="bar-group brand">
+        <strong>SimpleTemp review</strong>
+        <span class="revision" id="revision" title="The build of the site under review"></span>
+      </div>
+
+      <div class="bar-group">
+        <label class="visually-hidden" for="page-select">Page</label>
+        <select id="page-select" class="page-select"></select>
+        <nav class="segmented pages" id="pages" aria-label="Page under review"></nav>
+        <button type="button" class="icon-button" id="reload" title="Reload this page of the site" aria-label="Reload this page of the site">↻</button>
+      </div>
+
+      <div class="bar-group grow">
+        <div class="segmented modes" id="modes" role="radiogroup" aria-label="Mode">
+          <button type="button" role="radio" data-mode="preview" title="Use the site as a reader would (Alt+1)">Preview</button>
+          <button type="button" role="radio" data-mode="edit" title="Click any text to rewrite it (Alt+2)">Edit copy</button>
+          <button type="button" role="radio" data-mode="annotate" title="Click anything to pin a note to it (Alt+3)">Annotate</button>
+        </div>
+      </div>
+
+      <div class="bar-group viewports-group">
+        <div class="segmented viewports" id="viewports" role="radiogroup" aria-label="Width of the page under review">
+          <button type="button" role="radio" data-viewport="desktop">Desktop</button>
+          <button type="button" role="radio" data-viewport="tablet">Tablet</button>
+          <button type="button" role="radio" data-viewport="mobile">Mobile</button>
+        </div>
+        <span class="width" id="width" aria-live="polite"></span>
+      </div>
+
+      <div class="bar-group">
+        <button type="button" class="panel-toggle" id="panel-toggle" aria-expanded="false" aria-controls="panel">
+          Feedback <span class="count" id="count">0</span>
+        </button>
+      </div>
+    </header>
+
+    <p class="notice" id="notice" role="status" hidden></p>
+    <p class="hint" id="hint" role="status"></p>
+
+    <div class="work" id="work">
+      <main class="stage" id="stage">
+        <div class="frame-wrap" id="frame-wrap">
+          <iframe id="site" title="The site under review"></iframe>
+        </div>
+      </main>
+
+      <aside class="panel" id="panel" aria-label="Feedback" hidden>
+        <div class="panel-head">
+          <h2>Feedback</h2>
+          <button type="button" class="icon-button" id="panel-close" aria-label="Close the feedback panel">✕</button>
+        </div>
+        <div class="filters segmented" id="filters" role="radiogroup" aria-label="Which feedback to list">
+          <button type="button" role="radio" data-filter="open">Open <span data-count="open"></span></button>
+          <button type="button" role="radio" data-filter="resolved">Resolved <span data-count="resolved"></span></button>
+          <button type="button" role="radio" data-filter="all">All</button>
+          <button type="button" role="radio" data-filter="archived">Archived <span data-count="archived"></span></button>
+        </div>
+        <div class="items" id="items"></div>
+        <div class="panel-foot">
+          <p class="saved" id="saved" role="status"></p>
+          <div class="foot-row">
+            <button type="button" class="primary" id="export-open">Export for Claude…</button>
+            <button type="button" id="import-open">Import…</button>
+          </div>
+          <div class="foot-row quiet">
+            <button type="button" class="link" id="archive" title="Move resolved items, and items the current build already shows, out of the list">Archive finished</button>
+            <button type="button" class="link danger" id="clear">Clear everything</button>
+          </div>
+          <div class="foot-row confirm" id="clear-confirm" hidden>
+            <span>Delete all feedback kept in this browser?</span>
+            <button type="button" class="danger" id="clear-yes">Delete</button>
+            <button type="button" id="clear-no">Keep</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- The note composer floats over the shell, next to where the reviewer clicked in the page. -->
+    <form class="composer" id="composer" hidden aria-label="New note">
+      <label for="composer-target">Attach to</label>
+      <select id="composer-target"></select>
+      <label for="composer-note" class="visually-hidden">Note</label>
+      <textarea id="composer-note" rows="4" placeholder="What should change here?"></textarea>
+      <fieldset class="scope">
+        <legend class="visually-hidden">Applies to</legend>
+        <label><input type="radio" name="scope" value="all" checked /> All widths</label>
+        <label><input type="radio" name="scope" value="this" /> <span id="composer-scope-this">This width only</span></label>
+      </fieldset>
+      <div class="composer-row">
+        <button type="submit" class="primary">Save note</button>
+        <button type="button" id="composer-cancel">Cancel</button>
+      </div>
+    </form>
+
+    <dialog class="sheet" id="export-dialog" aria-labelledby="export-title">
+      <div class="sheet-head">
+        <h2 id="export-title">Export for Claude</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close">✕</button>
+      </div>
+      <p class="sheet-note" id="export-summary"></p>
+      <div class="segmented" id="export-format" role="radiogroup" aria-label="Format">
+        <button type="button" role="radio" data-format="markdown">Markdown packet</button>
+        <button type="button" role="radio" data-format="json">JSON</button>
+      </div>
+      <textarea id="export-text" readonly spellcheck="false" aria-label="The revision packet"></textarea>
+      <div class="sheet-row">
+        <button type="button" class="primary" id="export-copy">Copy to clipboard</button>
+        <button type="button" id="export-download" hidden>Download file</button>
+        <span class="sheet-status" id="export-status" role="status"></span>
+      </div>
+    </dialog>
+
+    <dialog class="sheet" id="import-dialog" aria-labelledby="import-title">
+      <div class="sheet-head">
+        <h2 id="import-title">Import a revision packet</h2>
+        <button type="button" class="icon-button" data-close aria-label="Close">✕</button>
+      </div>
+      <p class="sheet-note">
+        Paste a JSON packet exported from this tool, or choose the file. It is merged with what is
+        here: nothing already in the list is lost, and edits made against text that has since
+        changed are flagged, not applied.
+      </p>
+      <textarea id="import-text" spellcheck="false" placeholder='{"schemaVersion": 1, …}' aria-label="JSON packet to import"></textarea>
+      <div class="sheet-row">
+        <button type="button" class="primary" id="import-run">Merge into this review</button>
+        <label class="file-button">Choose a file<input type="file" id="import-file" accept="application/json,.json" /></label>
+        <span class="sheet-status" id="import-status" role="status"></span>
+      </div>
+    </dialog>
+
+    <script type="module" src="shell.js"></script>
+  </body>
+</html>
