@@ -91,11 +91,23 @@ export function onFirstView(element, task, threshold = 0.55) {
  * `fraction` of the window's height: the element has been seen whole and is still mostly on screen.
  */
 export function onScrolledPast(element, task, fraction = 0.8) {
+  whenScrolled(element, task, (box) => box.bottom <= window.innerHeight * fraction);
+}
+
+/**
+ * Run a task once, when the element's upper edge has risen to `inset` pixels from the top of the window:
+ * it has been read on the way up and, if it fits the window at all, is still whole on screen.
+ */
+export function onReachedTop(element, task, inset = 84) {
+  whenScrolled(element, task, (box) => box.top <= inset);
+}
+
+function whenScrolled(element, task, reached) {
   let waiting = false;
   const check = () => {
     waiting = false;
     const box = element.getBoundingClientRect();
-    if (box.height === 0 || box.bottom > window.innerHeight * fraction) return;
+    if (box.height === 0 || !reached(box)) return;
     window.removeEventListener('scroll', listen);
     task();
   };

@@ -10,7 +10,7 @@ import { load } from './data.js';
 import { colours, drawWorld, dumbbell, plot, redrawAll, register, scatter } from './draw.js';
 import { initEarth } from './earth.js';
 import { $, fillTable as table, lineLegend as legend, pressed } from './parts.js';
-import { onFirstView, onScrolledPast, player, reducedMotion, relayoutScenes, scene, tween } from './scene.js';
+import { onFirstView, onReachedTop, onScrolledPast, player, reducedMotion, relayoutScenes, scene, tween } from './scene.js';
 
 // Where each landmass's name sits on the map, in degrees. A name moves aside when a station is there.
 const LABEL_AT = { Westland: [-118, -5], Eastland: [82, 62], Southland: [-4, -58], 'Outer Isle': [132, -72] };
@@ -48,32 +48,47 @@ function playButton(button, playing, ended) {
   render(button, playing ? 'story.pause' : ended ? 'story.replay' : 'story.play');
 }
 
-/** Wire a slider and a play button to a range of values. Plays once by itself when first seen. */
-function playable({ slider, button, canvas, ms, show, delay = 0 }) {
+/**
+ * Wire a slider and a play button to a range of values. Plays once by itself when first seen.
+ * `after` is the passage that says what the demonstration showed. Where it sits beside the figure it is
+ * held back until the reader has seen the figure play through, used a control, or scrolled on.
+ */
+function playable({ slider, button, canvas, ms, show, delay = 0, after = null }) {
   const from = Number(slider.min);
   const to = Number(slider.max);
   let touched = false;
+  const release = () => after?.classList.remove('held');
   const run = player({
     from, to, ms,
     show(value) {
       slider.value = value;
       show(value);
     },
-    changed: (playing) => playButton(button, playing, Number(slider.value) >= to),
+    changed: (playing) => {
+      const ended = Number(slider.value) >= to;
+      playButton(button, playing, ended);
+      if (!playing && ended) release();
+    },
   });
   slider.addEventListener('input', () => {
     touched = true;
+    release();
     run.pause();
     run.set(Number(slider.value));
     playButton(button, false, Number(slider.value) >= to);
   });
   button.addEventListener('click', () => {
     touched = true;
+    release();
     run.toggle();
   });
   playButton(button, false, false);
   onCopyChange(() => playButton(button, run.playing, Number(slider.value) >= to));
-  if (!reducedMotion()) onFirstView(canvas, () => setTimeout(() => { if (!touched) run.play(); }, delay), 0.7);
+  if (!reducedMotion()) {
+    after?.classList.add('held');
+    onFirstView(canvas, () => setTimeout(() => { if (!touched) run.play(); }, delay), 0.7);
+    if (after) onScrolledPast(canvas.closest('figure'), release, 0.6);
+  }
   return run;
 }
 
@@ -542,7 +557,10 @@ function gridShiftFigure() {
     $('grid-map').setAttribute('aria-label', text('figures.grid-shift.alt', { shift, occupied: inView }));
     $('grid-value').textContent = format(entry.areaWeightedC, 'd2');
   });
-  playable({ slider, button: $('grid-play'), canvas: $('grid-map'), ms: 6000, show: draw });
+  playable({
+    slider, button: $('grid-play'), canvas: $('grid-map'), ms: 6000, show: draw,
+    after: $('grid-after'),
+  });
 }
 
 // ---------------------------------------------------------------- the withheld station
@@ -939,9 +957,11 @@ function reconstructionFigure() {
     pressed($('final-error'), error);
     pressed($('final-reveal'), state.revealed);
     render($('final-reveal'), state.revealed ? 'figures.reconstruction.conceal' : 'figures.reconstruction.reveal');
+    // The headline result is part of the reveal: it waits with the known climate, and arrives with it.
     $('final-miss').textContent = state.revealed
-      ? format(figure.metrics[domain].spatial.late.againstWholeDomain.rmseC, 'a2') : text('data.hidden');
-    $('final-miss-line').classList.toggle('current', state.revealed);
+      ? format(figure.metrics[domain].spatial.late.againstWholeDomain.rmseC, 'a2') : '?';
+    $('final-result').classList.toggle('shown', state.revealed);
+    render($('final-result-text'), state.revealed ? 'reconstruction.result.text' : 'reconstruction.result.waiting');
     render($('final-coverage'), 'figures.reconstruction.coverage',
       { first: coverage[0], mid: coverage[1950 - firstYear], last: coverage[coverage.length - 1] });
 
@@ -967,11 +987,12 @@ function reconstructionFigure() {
   }
   $('final-error').addEventListener('click', () => { state.error = !state.error; if (state.error) state.revealed = true; draw(); });
   $('final-reveal').addEventListener('click', () => reveal(!state.revealed));
-  // A reader who scrolls on without pressing the button is shown the answer once, as the chart they have
-  // just read begins to leave the window. After that the button alone decides.
+  // A reader who scrolls on without pressing the button is shown the answer once, when the chart they
+  // have been reading reaches the top of the window and is still on screen to be watched. After that
+  // the button alone decides.
   let asked = false;
   $('final-reveal').addEventListener('click', () => { asked = true; }, { capture: true });
-  onScrolledPast($('final-chart').closest('figure'), () => { if (!asked) reveal(true); });
+  onReachedTop($('final-chart'), () => { if (!asked) reveal(true); });
 }
 
 /** Each land estimate against the known climate of all land: what every step did, good and bad. */
