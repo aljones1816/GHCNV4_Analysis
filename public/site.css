@@ -480,6 +480,26 @@ canvas.pickable{cursor:pointer}
 .reveal-btn{display:inline-flex;align-items:center;min-height:44px;padding:9px 16px;border:1px solid var(--ink);border-radius:3px;background:var(--ink);color:var(--paper-white);font-size:14px;font-weight:700}
 .reveal-btn[aria-pressed=true]{background:transparent;color:var(--ink);border-color:var(--rule)}
 .findings-lead{max-width:67ch;margin-top:24px}
+/* Beside its figure, the passage that interprets a demonstration waits for the demonstration. */
+.prose.rest{transition:opacity .6s}
+@media (min-width:1001px){.prose.rest.held{opacity:0}}
+/* What a scene leaves the reader with, in a sentence or two, before anything optional. */
+.after-scene{margin-top:38px}
+.after-scene>p{max-width:var(--measure)}
+.after-scene>p+p{margin-top:12px}
+.after-scene details.more.feature{margin-top:22px}
+/* The turn at the head of the last chapter. */
+.chapter-head p.turn{margin-top:14px;font-family:var(--serif);font-size:clamp(22px,2.4vw,29px);line-height:1.22;letter-spacing:-.02em}
+/* The result of the reveal: one number, given room. */
+.result{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 46px;align-items:center;margin-top:44px;padding:30px 0 34px;border-top:1px solid var(--accent);border-bottom:1px solid var(--rule)}
+.result-number{margin:0}
+.result-number b{display:block;font-family:var(--serif);font-weight:400;font-size:clamp(68px,9vw,118px);line-height:.95;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--rule);white-space:nowrap;transition:color .6s}
+.result.shown .result-number b{color:var(--ink)}
+.result-number span{display:block;margin-top:10px;font-size:13px;color:var(--muted)}
+.result-text{margin:0;max-width:34ch;font-family:var(--serif);font-size:clamp(20px,2vw,25px);line-height:1.3;letter-spacing:-.015em;color:var(--muted)}
+.result.shown .result-text{color:var(--ink)}
+.result+.findings.pair{margin-top:34px}
+.inset-after{margin-top:6px;font-size:14px;line-height:1.5}
 details.more.feature{margin-top:30px}
 details.more.feature+details.more.feature{margin-top:0;border-top:0}
 details.more.feature summary{font-size:16px;min-height:54px}
@@ -557,6 +577,10 @@ details.more[open] summary::before{content:'\2212'}
   .scene[data-mode=inline] .beat.group-start{margin-top:34px}
   .plate-note[data-role=why]{min-height:36px}
   .findings-lead{font-size:16px;margin-top:18px}
+  .after-scene{margin-top:26px}
+  .after-scene>p{font-size:16px}
+  .result{grid-template-columns:1fr;margin-top:30px;padding:24px 0 26px}
+  .result-text{max-width:none}
   details.more.feature{margin-top:22px}
   .beat-text p{font-size:17px}
   .record,.evidence.note,.chapter-grid.wide-figure,.readout{grid-template-columns:1fr}
